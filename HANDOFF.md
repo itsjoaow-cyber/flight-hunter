@@ -1,0 +1,74 @@
+# HANDOFF: Flight Hunter
+
+_Last updated: 2026-11-29 by Claude Code (Opus 5.5). All work is committed on branch `feat/flight-hunter-mvp` (not merged to `master`; no remote configured)._
+
+## Implemented
+- New Next.js 16.4 app (App Router, TS, Tailwind v4, Supabase, Zod). The repo was empty before this session.
+- **Search:** origin, up to 5 destinations or "anywhere", exact or flexible window (≤62 days, nights range), one-way, travellers, cabin, budget, currency, direct-only. Shared Zod validation on client and server (`src/lib/search/schema.ts`) with per-field explanations.
+- **Providers** (`src/lib/providers`): `FlightProvider` interface. Duffel (live offers; sandbox detection), Travelpayouts (cached fares; supports anywhere), demo (deterministic sample data). The orchestrator handles per-provider 15s timeouts, partial results, rate-limit/auth/unavailable notices, unsupported-combination notices, a same-currency budget filter, and a 5-min cache.
+- **Honesty:** every `Deal` has a `dataKind` (live/cached/test/sample) shown as a badge, a fetched-at time, an estimate flag, and a booking link out. "Below similar results" only appears with ≥5 comparable fares in the same search (`src/lib/deals/notable.ts`).
+- **Accounts:** Supabase magic link, or signed-cookie demo personas when Supabase isn't configured. Sign out.
+- **Saved:** private shortlisted fares, saved searches (re-run), price alerts with on-demand "Check now".
+- **Groups:** create, invite code + link (owner/admin only), rotate code, join, roles (owner/admin/member), promote/demote, remove/leave, group searches, group shortlist with 👍/👎 voting, notes.
+- **Deal detail** page with "why this fare" (or an explicit "no claim" message).
+- **Security:** RLS migration, server checks via `policy.ts`, HMAC-signed results, rate limits, CSP and security headers, generic errors, a privacy/security page.
+
+## Key files
+`src/app/actions.ts` (all mutations) · `src/lib/store/{types,policy,memory,supabase,demo-db}.ts` · `src/lib/auth/{session,sign}.ts` · `src/lib/providers/*` · `supabase/migrations/20261129000000_init.sql` · `supabase/tests/rls_test.sql` · `next.config.ts` (Tailwind loader + headers) · `src/proxy.ts`
+
+## Decisions & assumptions
+- **Amadeus Self-Service was shut down on 17 Jul 2026**, so Duffel and Travelpayouts were chosen instead (see README for access and cost).
+- Duffel offers are not bookable in-app (no ordering/payments implemented). Their link opens a Google Flights search for the same route and dates.
+- Duffel prices aren't currency-converted, so the budget filter applies only to same-currency fares (with a notice).
+- Travelpayouts prices are per adult and economy only: multi-adult totals are flagged as estimates, and the provider is skipped for other cabins.
+- `cacheComponents` / `partialPrefetching` from the scaffold were turned off (every page is per-user and dynamic).
+- Vitest pinned to 3.x: Vitest 5's rolldown native binary was blocked by Windows Application Control on this machine. The user later said they turned that protection off. Staying on 3 still works everywhere.
+- Owners can't leave their own group, and there's no "delete group" UI yet (the RLS delete policy exists).
+
+## Verification (actually run, 2026-11-29)
+- `npm run lint`: pass
+- `npm run typecheck`: pass
+- `npm test`: 4 files, 37 tests pass (validation, authz boundaries incl. ID tampering/roles/invites/removal, notable logic, Duffel mapping, TP window filter, HTTP→error mapping, partial results, demo fallback, token forgery, rate limiter)
+- `npm run build`: pass, no warnings
+- Manual browser run in demo mode (`npm start`): validation errors; sign-in as Ana; anywhere search; share fare to group; group page; Cleo gets 404 on the group URL; Cleo joins via invite link; voting; deal detail at 375px; no console errors.
+
+## Duffel sandbox verification (2026-11-29)
+- A `duffel_test_` token is in the Git-ignored `.env.local` (never commit it; the user should rotate it because it was pasted into a chat).
+- Ran EWR⇄LAX round trip, 29 Dec 2026 to 5 Jan 2027, 2 adults, economy, through the app UI. 3 offers came back (Duffel Airways, Frontier).
+- Cross-checked each displayed offer ID via `GET /air/offers/{id}`. `total_amount`/`total_currency` matched the stored and displayed totals to the cent (e.g. `586.66 USD` shown as `$586.66`). The offers have 2 adult passengers, `live_mode: false`, and the correct slices.
+- UI shows "total · 2 travellers" and the badge "Sandbox, not a real price".
+- **Bug found & fixed:** `formatMoney` dropped cents for amounts ≥ 100 (618.68 displayed as $619). It now shows cents unless the amount is whole; there's a test in `providers.test.ts`.
+- **Fixed:** the header banner said "sample data" even when a real provider was configured. It now only mentions demo accounts in that case.
+
+## Airport autocomplete (2026-11-29)
+- **Picker** (`src/components/airport-picker.tsx`) for From and every destination: ARIA combobox, tap/arrow keys/Enter/Escape. The selected state is a card showing the full name, a large code and city/country. Destinations are a list of cards plus an "Add another destination" picker (max 5). Hidden inputs keep the existing URL format (`origin=NYC&to=PAR,LIS`), so saved searches and links are unchanged.
+- **Data:** OurAirports (public domain) filtered to IATA + scheduled service gives 4,008 airports, plus 23 curated metros (`src/data/metros.json`). Served statically at `/api/airports` and searched in the browser. Details and update steps: `docs/airports.md`.
+- **Ranking** (`src/lib/airports/index.ts`): exact code first; metro "All airports" first, followed by its member airports; accent-insensitive.
+- **Fare search:** Duffel accepts metro codes natively (verified in sandbox: one request), so no fan-out. `runSearch` filters every provider's results to the chosen airports (outbound and return), removes duplicate offers, and shows a notice naming the hidden airports. Cards show the actual airports plus "Return X → Y" when they differ.
+- **Validation:** a destination inside the origin's metro (NYC → EWR) is rejected. Unknown codes from old saved searches still run, with a warning.
+- **Fixed:** demo data/homepage used MRK for Marrakesh (it's RAK; MRK is Marco Island). Also fixed the header "Sign in" wrapping at phone width.
+- **Browser-verified (desktop + 375px):** EWR, New York, Paris, Sao Paulo suggestions; tap/arrows/Enter/Escape; NYC→EWR clash message; saved group search LIS→RAK,ATH reopens with both destinations pre-filled; legacy MRK URL reopens with notice; Anywhere unchanged.
+- **Duffel sandbox via picker:** NYC→PAR, 29 Dec 2026 to 5 Jan 2027, 2 adults. Results used EWR/JFK ⇄ ORY with mixed return legs flagged. 3 offers cross-checked by ID with `GET /air/offers/{id}`: legs, `total_amount` to the cent (e.g. 1390.98 USD), 2 adults, `live_mode:false`. JFK→PAR returned only JFK legs. `npm run airports:check-duffel`: all 23 metros consistent.
+
+## NOT verified
+- **Supabase path end-to-end**: no project or credentials. `SupabaseStore`, the magic-link flow, `proxy.ts` refresh and the migration have not run against a real database.
+- **`supabase/tests/rls_test.sql`** has not been executed (no Docker/Supabase CLI here).
+- **Travelpayouts adapter** has not been called with a real token. The mapping follows the public docs (`GET /aviasales/v3/prices_for_dates`); field names may need adjusting. Its metro handling (`origin_airport`/`destination_airport`) is unverified; rows without those fields are dropped.
+- No "All airports" yet for cities whose code equals an airport code (IST, SHA, DFW, HOU, DXB, BKK, MEL); see docs/airports.md.
+- Screen-reader behaviour of the picker was checked via the accessibility tree only, not with a real screen reader.
+- Duffel: only the sandbox exact-date round trip has been exercised. The one-way and flexible-window paths, `max_connections` (direct only) and live mode haven't been run.
+
+## Next steps (in priority order)
+1. Create a Supabase project, run `supabase db push`, then `supabase test db`. Fix any RLS test failures. Smoke-test sign-in → save → group flows with two real accounts.
+2. Duffel round-trip mapping is verified (see above). Still to do: a one-way and a flexible-window Duffel search, and a Travelpayouts token run (check the `link` and `currency` fields).
+3. Set `APP_SECRET` in every non-demo environment.
+4. Add "delete group" for owners and ownership transfer.
+5. Background alert checks (Vercel Cron or pg_cron) plus email notifications. Move the rate limiter and cache to a shared store for multi-instance deploys.
+6. Optional: nonce-based CSP (currently `'unsafe-inline'` scripts, marked `shortcut:` in `next.config.ts`).
+
+## Search design update (isolated checkout)
+- Exact airport codes now also surface their parent metro as the second option in both airport pickers. EWR and CDG have regression coverage.
+- Added an interactive date range calendar for exact and flexible searches, including paired selection, keyboard month-boundary navigation, day limits, and a Friday-to-Monday shortcut. Existing query parameter names and provider adapters are preserved. Weekend color indicates day of week, not a fare estimate.
+- Refined the shared typography and loaded the Geist assets included in the installed Next.js distribution. Check those font paths when upgrading Next.js.
+- Verified npm run lint, npm run typecheck, and 53 Vitest tests. Tested the actual search-form components in an offline Chrome preview at 375px and 1080px, including flexible, one-way, metro suggestions, and the weekend shortcut.
+- Full Next.js production build remains unverified. Turbopack could not connect to its CSS worker in the isolated environment. After applying the patch to the active branch, run npm run check and test the normal search page.

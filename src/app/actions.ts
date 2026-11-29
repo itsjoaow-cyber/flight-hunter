@@ -1,0 +1,243 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getSession } from "@/lib/auth/session";
+import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
+import { isDemoAuth } from "@/lib/env";
+import { airports } from "@/lib/airports/server";
+import { runSearch } from "@/lib/providers";
+import { rateLimit } from "@/lib/rate-limit";
+import { parseSearch, searchToParams } from "@/lib/search/schema";
+import { DEMO_PERSONAS } from "@/lib/store/demo-db";
+import { AuthzError, UUID_RE } from "@/lib/store/policy";
+import type { DataStore } from "@/lib/store/types";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Deal } from "@/lib/types";
+
+export interface ActionState {
+  error?: string;
+  ok?: string;
+}
+
+const uuid = z.string().regex(UUID_RE);
+const optGroup = z.preprocess((v) => (v === "" || v == null ? null : v), uuid.nullable());
+
+async function clientKey(): Promise<string> {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+}
+
+/** Runs a mutation as the signed-in user and converts failures into safe, user-facing messages. */
+async function withStore(fn: (store: DataStore, userId: string) => Promise<ActionState | void>): Promise<ActionState> {
+  const s = await getSession();
+  if (!s) return { error: "Your session has expired. Please sign in again." };
+  try {
+    return (await fn(s.store, s.user.id)) ?? {};
+  } catch (e) {
+    if (e instanceof AuthzError) return { error: e.message };
+    if (e instanceof z.ZodError) return { error: "Some of the submitted values are invalid." };
+    if (e && typeof e === "object" && "digest" in e) throw e; // let redirect()/notFound() propagate
+    console.error("[action]", e);
+    return { error: "Something went wrong. Please try again." };
+  }
+}
+
+// ------------------------------------------------------------------ auth
+const safeNext = (v: FormDataEntryValue | null) => {
+  const s = typeof v === "string" ? v : "/";
+  return s.startsWith("/") && !s.startsWith("//") ? s : "/";
+};
+
+export async function signInDemo(formData: FormData) {
+  if (!isDemoAuth()) redirect("/login");
+  const persona = DEMO_PERSONAS.find((p) => p.id === formData.get("persona"));
+  if (!persona) redirect("/login");
+  (await cookies()).set(DEMO_COOKIE, signToken("demo-session", persona.id), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+  redirect(safeNext(formData.get("next")));
+}
+
+export async function signInWithEmail(_: ActionState, formData: FormData): Promise<ActionState> {
+  if (isDemoAuth()) return { error: "Email sign-in needs Supabase configured. Use a demo persona instead." };
+  const email = z.string().trim().email().max(254).safeParse(formData.get("email"));
+  if (!email.success) return { error: "Enter a valid email address." };
+  if (!rateLimit(`otp:${await clientKey()}`, 5, 15 * 60_000).ok) return { error: "Too many attempts. Try again in a few minutes." };
+  const h = await headers();
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const sb = await createSupabaseServerClient();
+  const { error } = await sb.auth.signInWithOtp({
+    email: email.data,
+    options: { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext(formData.get("next")))}` },
+  });
+  if (error) {
+    console.error("[auth] otp", error.message);
+    return { error: "We couldn't send the sign-in link. Please try again." };
+  }
+  // Same message whether or not the account exists (no account enumeration).
+  return { ok: "Check your inbox for a sign-in link." };
+}
+
+export async function signOut() {
+  if (isDemoAuth()) (await cookies()).delete(DEMO_COOKIE);
+  else await (await createSupabaseServerClient()).auth.signOut();
+  redirect("/");
+}
+
+// ------------------------------------------------------------------ searches
+export async function saveSearch(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    const parsed = parseSearch(Object.fromEntries(new URLSearchParams(String(formData.get("query") ?? ""))), new Date(), airports);
+    if (!parsed.ok) return { error: "This search is no longer valid (dates may have passed)." };
+    const name = z.string().trim().min(1).max(80).parse(formData.get("name") || "Untitled search");
+    const groupId = optGroup.parse(formData.get("groupId"));
+    await store.saveSearch(name, parsed.value, groupId);
+    revalidatePath("/saved");
+    if (groupId) revalidatePath(`/groups/${groupId}`);
+    return { ok: groupId ? "Shared with your group" : "Search saved" };
+  });
+}
+
+export async function deleteSearch(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    await store.deleteSearch(uuid.parse(formData.get("id")));
+    revalidatePath("/saved");
+    revalidatePath("/groups/[id]", "page");
+  });
+}
+
+// ------------------------------------------------------------------ deals
+// Deal tokens are signed in the search page (server component), never via an action a client could call.
+export async function saveDeal(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    const json = verifyToken("deal", String(formData.get("token") ?? ""));
+    if (!json) return { error: "This result has expired. Run the search again to save it." };
+    const deal = JSON.parse(json) as Deal;
+    const groupId = optGroup.parse(formData.get("groupId"));
+    const note = z.string().trim().max(280).parse(formData.get("note") ?? "") || null;
+    await store.saveDeal(deal, groupId, note);
+    revalidatePath("/saved");
+    if (groupId) revalidatePath(`/groups/${groupId}`);
+    return { ok: groupId ? "Shared to group shortlist" : "Added to your shortlist" };
+  });
+}
+
+export async function deleteDeal(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    await store.deleteDeal(uuid.parse(formData.get("id")));
+    revalidatePath("/saved");
+    revalidatePath("/groups/[id]", "page");
+    if (formData.get("redirect") === "1") redirect("/saved");
+  });
+}
+
+export async function reactToDeal(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    const value = z.enum(["1", "-1", "0"]).parse(formData.get("value"));
+    await store.react(uuid.parse(formData.get("id")), value === "0" ? null : (Number(value) as 1 | -1));
+    revalidatePath("/groups/[id]", "page");
+    revalidatePath("/deals/[id]", "page");
+  });
+}
+
+// ------------------------------------------------------------------ groups
+export async function createGroup(_: ActionState, formData: FormData): Promise<ActionState> {
+  let id = "";
+  const res = await withStore(async (store) => {
+    const name = z.string().trim().min(1, "Name your group").max(60).safeParse(formData.get("name"));
+    if (!name.success) return { error: "Group name must be 1 to 60 characters." };
+    id = (await store.createGroup(name.data)).id;
+  });
+  if (id) redirect(`/groups/${id}`);
+  return res;
+}
+
+export async function joinGroup(_: ActionState, formData: FormData): Promise<ActionState> {
+  let id = "";
+  const res = await withStore(async (store, userId) => {
+    // Invite codes are bearer secrets: throttle guessing.
+    if (!rateLimit(`join:${userId}`, 10, 10 * 60_000).ok) return { error: "Too many attempts. Try again in a few minutes." };
+    const code = z.string().trim().regex(/^[A-Za-z0-9_-]{8,32}$/).safeParse(formData.get("code"));
+    if (!code.success) return { error: "That doesn't look like an invite code." };
+    id = (await store.joinGroup(code.data)).id;
+  });
+  if (id) redirect(`/groups/${id}`);
+  return res;
+}
+
+export async function rotateInvite(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    const groupId = uuid.parse(formData.get("groupId"));
+    await store.rotateInvite(groupId);
+    revalidatePath(`/groups/${groupId}`);
+    return { ok: "New invite code created; the old one no longer works." };
+  });
+}
+
+export async function setMemberRole(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    const groupId = uuid.parse(formData.get("groupId"));
+    await store.setRole(groupId, uuid.parse(formData.get("userId")), z.enum(["admin", "member"]).parse(formData.get("role")));
+    revalidatePath(`/groups/${groupId}`);
+  });
+}
+
+export async function removeMember(_: ActionState, formData: FormData): Promise<ActionState> {
+  let left = false;
+  const res = await withStore(async (store, me) => {
+    const groupId = uuid.parse(formData.get("groupId"));
+    const userId = uuid.parse(formData.get("userId"));
+    await store.removeMember(groupId, userId);
+    left = userId === me;
+    revalidatePath(`/groups/${groupId}`);
+    revalidatePath("/groups");
+  });
+  if (left) redirect("/groups");
+  return res;
+}
+
+// ------------------------------------------------------------------ alerts
+export async function createAlert(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    const parsed = parseSearch(Object.fromEntries(new URLSearchParams(String(formData.get("query") ?? ""))), new Date(), airports);
+    if (!parsed.ok) return { error: "This search is no longer valid." };
+    const max = z.coerce.number().positive().max(100000).safeParse(formData.get("maxPrice"));
+    if (!max.success) return { error: "Enter a target price." };
+    const name = z.string().trim().min(1).max(80).parse(formData.get("name") || "Price alert");
+    await store.createAlert(name, parsed.value, max.data);
+    revalidatePath("/saved");
+    return { ok: "Alert saved. Check it any time from Saved." };
+  });
+}
+
+export async function checkAlert(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store, userId) => {
+    if (!rateLimit(`alert:${userId}`, 10, 60_000).ok) return { error: "Too many checks. Wait a minute." };
+    const id = uuid.parse(formData.get("id"));
+    const alert = (await store.listAlerts()).find((a) => a.id === id);
+    if (!alert) throw new AuthzError("not_found");
+    const params = parseSearch(Object.fromEntries(searchToParams(alert.params)), new Date(), airports);
+    if (!params.ok) return { error: "This alert's dates have passed. Delete it and create a new one." };
+    const outcome = await runSearch(params.value);
+    const same = outcome.deals.filter((d) => d.currency === alert.currency).map((d) => d.priceTotal);
+    const lowest = same.length ? Math.min(...same) : null;
+    const updated = await store.recordAlertCheck(id, lowest);
+    revalidatePath("/saved");
+    if (lowest == null) return { ok: outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now." };
+    return { ok: updated.triggeredAt === updated.lastCheckedAt ? "Target hit! Fares are at or below your price." : "Checked. Still above your target." };
+  });
+}
+
+export async function deleteAlert(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    await store.deleteAlert(uuid.parse(formData.get("id")));
+    revalidatePath("/saved");
+  });
+}

@@ -1,0 +1,139 @@
+export type Cabin = "economy" | "premium_economy" | "business" | "first";
+export const CABINS: Cabin[] = ["economy", "premium_economy", "business", "first"];
+export const CURRENCIES = ["EUR", "USD", "GBP"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+/** Validated search the user asked for. */
+export interface SearchInput {
+  origin: string;
+  /** IATA codes, or ["ANY"] for "anywhere". */
+  destinations: string[];
+  dateMode: "exact" | "flexible";
+  departDate?: string; // YYYY-MM-DD (exact)
+  returnDate?: string; // YYYY-MM-DD (exact, optional = one-way)
+  windowStart?: string; // flexible
+  windowEnd?: string; // flexible
+  tripMin?: number; // nights (flexible round trip)
+  tripMax?: number;
+  oneWay: boolean;
+  adults: number;
+  cabin: Cabin;
+  maxPrice?: number;
+  currency: Currency;
+  directOnly: boolean;
+}
+
+/**
+ * What kind of price this is. Only "live" is a bookable-offer price from a supplier.
+ * "cached" = price observed earlier by a provider; "test" = provider sandbox; "sample" = demo data.
+ */
+export type DataKind = "live" | "cached" | "test" | "sample";
+
+export interface Deal {
+  id: string;
+  provider: string;
+  providerName: string;
+  dataKind: DataKind;
+  /** Actual airports flown (never a metro code): outbound first departure / last arrival. */
+  origin: string;
+  destination: string;
+  /** Actual return-leg airports when they differ or are known (round trips). */
+  returnOrigin?: string;
+  returnDestination?: string;
+  departDate: string;
+  returnDate?: string;
+  /** Total for all passengers in `currency`. */
+  priceTotal: number;
+  /** True when the total was derived (e.g. per-adult cached price × adults). */
+  priceIsEstimate: boolean;
+  currency: string;
+  adults: number;
+  cabin: Cabin;
+  stops: number;
+  durationMinutes?: number;
+  carrier?: string;
+  /** When we fetched it from the provider. */
+  fetchedAt: string;
+  /** When the provider itself observed the price (cached sources). */
+  observedAt?: string;
+  bookingUrl: string;
+  bookingLabel: string;
+  notable?: Notable;
+}
+
+/** A comparison we can actually justify from data in hand. */
+export interface Notable {
+  percentBelow: number;
+  baselineMedian: number;
+  sampleSize: number;
+  basis: string;
+}
+
+export type Role = "owner" | "admin" | "member";
+
+export interface User {
+  id: string;
+  displayName: string;
+  email?: string;
+  demo: boolean;
+}
+
+export interface SavedSearch {
+  id: string;
+  ownerId: string;
+  groupId: string | null;
+  name: string;
+  params: SearchInput;
+  createdAt: string;
+}
+
+export interface SavedDeal {
+  id: string;
+  ownerId: string;
+  groupId: string | null;
+  deal: Deal;
+  note: string | null;
+  createdAt: string;
+  score?: number;
+  myReaction?: 1 | -1 | null;
+  ownerName?: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface GroupSummary extends Group {
+  myRole: Role;
+  memberCount: number;
+}
+
+export interface Member {
+  userId: string;
+  displayName: string;
+  role: Role;
+}
+
+export interface GroupDetail extends GroupSummary {
+  members: Member[];
+  searches: SavedSearch[];
+  deals: SavedDeal[];
+  /** Only present for owner/admin. */
+  inviteCode?: string;
+}
+
+export interface PriceAlert {
+  id: string;
+  ownerId: string;
+  name: string;
+  params: SearchInput;
+  maxPrice: number;
+  currency: string;
+  lastPrice: number | null;
+  lastCheckedAt: string | null;
+  triggeredAt: string | null;
+  createdAt: string;
+}

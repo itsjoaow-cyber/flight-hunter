@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import data from "@/data/airports.json";
+import { createIndex, normalize, type AirportData } from "./index";
+
+const idx = createIndex(data as unknown as AirportData);
+const codes = (q: string, n = 8) => idx.search(q, n).map((p) => p.code);
+
+describe("airport search", () => {
+  it("puts an exact code match first", () => {
+    expect(idx.search("EWR")[0]).toMatchObject({ code: "EWR", name: "Newark Liberty International Airport", city: "Newark", region: "NJ", country: "United States" });
+    expect(codes("ewr").slice(0, 2)).toEqual(["EWR", "NYC"]);
+    expect(codes("cdg").slice(0, 2)).toEqual(["CDG", "PAR"]);
+    expect(codes("NYC")[0]).toBe("NYC");
+  });
+
+  it("New York: All airports first, then JFK, LGA and EWR (Newark is across the state line)", () => {
+    const r = codes("New York");
+    expect(r[0]).toBe("NYC");
+    expect(idx.search("New York")[0].name).toBe("New York — All airports");
+    expect(r.slice(1, 4).sort()).toEqual(["EWR", "JFK", "LGA"]);
+  });
+
+  it("Paris: PAR then CDG and ORY", () => {
+    const r = codes("Paris");
+    expect(r[0]).toBe("PAR");
+    expect(r.slice(1, 3).sort()).toEqual(["CDG", "ORY"]);
+  });
+
+  it("matches without accents: Sao Paulo", () => {
+    const r = codes("Sao Paulo");
+    expect(r[0]).toBe("SAO");
+    expect(r.slice(1, 4).sort()).toEqual(["CGH", "GRU", "VCP"]);
+    expect(normalize("São Paulo")).toBe("sao paulo");
+  });
+
+  it("matches by airport name, city and partial code", () => {
+    expect(codes("heathrow")).toContain("LHR");
+    expect(codes("lisbon")[0]).toBe("LIS");
+    expect(codes("JF")).toContain("JFK");
+    expect(codes("")).toEqual([]);
+  });
+
+  it("expands metro areas and leaves airports alone", () => {
+    expect(idx.area("NYC").sort()).toEqual(["EWR", "JFK", "LGA"]);
+    expect(idx.area("JFK")).toEqual(["JFK"]);
+    expect(idx.area("ZZZ")).toEqual(["ZZZ"]);
+  });
+
+  it("dataset invariants: metro codes never collide with airport codes; members exist", () => {
+    const airportCodes = new Set(data.airports.map((a) => a[0] as string));
+    for (const [code, , , members] of data.metros as AirportData["metros"]) {
+      expect(airportCodes.has(code)).toBe(false);
+      for (const m of members) expect(airportCodes.has(m)).toBe(true);
+    }
+    expect(data.airports.length).toBeGreaterThan(3000);
+  });
+});

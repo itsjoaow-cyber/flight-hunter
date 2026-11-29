@@ -1,0 +1,203 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { annotateNotable } from "@/lib/deals/notable";
+import { formatMoney, isoDurationToMinutes } from "@/lib/format";
+import type { Deal, SearchInput } from "@/lib/types";
+import { mapDuffelOffer } from "./duffel";
+import { activeProviders, runSearch } from "./index";
+import { fitsWindow, mapTpRow } from "./travelpayouts";
+import { ProviderError, providerFetch, type FlightProvider } from "./types";
+
+const input: SearchInput = {
+  origin: "LIS", destinations: ["BCN"], dateMode: "exact", departDate: "2027-01-10", returnDate: "2027-01-14", oneWay: false,
+  adults: 2, cabin: "economy", currency: "EUR", directOnly: false,
+};
+
+const mk = (id: string, price: number, extra: Partial<Deal> = {}): Deal => ({
+  id, provider: "t", providerName: "T", dataKind: "live", origin: "LIS", destination: "BCN", departDate: "2027-01-10", returnDate: "2027-01-14",
+  priceTotal: price, priceIsEstimate: false, currency: "EUR", adults: 1, cabin: "economy", stops: 0, fetchedAt: new Date().toISOString(),
+  bookingUrl: "https://example.com", bookingLabel: "x", ...extra,
+});
+
+const fake = (over: Partial<FlightProvider>): FlightProvider => ({
+  id: "fake", name: "Fake", kind: "live", supportsAnywhere: false, economyOnly: false, configured: () => true, search: async () => [], ...over,
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("notable fares", () => {
+  it("makes no claim without a baseline of at least 5 comparable fares", () => {
+    const out = annotateNotable([mk("a", 20), mk("b", 100), mk("c", 100), mk("d", 100)]);
+    expect(out.every((d) => !d.notable)).toBe(true);
+  });
+
+  it("flags clear outliers against the median, with its basis", () => {
+    const out = annotateNotable([mk("a", 50), mk("b", 100), mk("c", 100), mk("d", 110), mk("e", 120)]);
+    const a = out.find((d) => d.id === "a")!;
+    expect(a.notable).toMatchObject({ percentBelow: 50, baselineMedian: 100, sampleSize: 5 });
+    expect(out.filter((d) => d.notable)).toHaveLength(1);
+  });
+
+  it("never compares across currencies or data kinds", () => {
+    const mixed = [mk("a", 50), mk("b", 100, { currency: "USD" }), mk("c", 100, { dataKind: "cached" }), mk("d", 100), mk("e", 100)];
+    expect(annotateNotable(mixed).some((d) => d.notable)).toBe(false);
+  });
+});
+
+describe("Duffel mapping", () => {
+  const seg = (o: string, d: string) => ({ origin: { iata_code: o }, destination: { iata_code: d } });
+
+  it("maps offer totals, stops, durations and sandbox flag", () => {
+    const d = mapDuffelOffer(
+      {
+        id: "off_1", total_amount: "245.10", total_currency: "GBP", live_mode: false, owner: { name: "Duffel Airways" },
+        slices: [{ duration: "PT2H30M", segments: [seg("LIS", "MAD"), seg("MAD", "BCN")] }, { duration: "PT2H", segments: [seg("BCN", "LIS")] }],
+      },
+      { origin: "LIS", destination: "BCN", depart: "2027-01-10", ret: "2027-01-14", input, fetchedAt: "2027-01-01T00:00:00Z" },
+    );
+    expect(d).toMatchObject({ priceTotal: 245.1, currency: "GBP", stops: 1, durationMinutes: 270, dataKind: "test", carrier: "Duffel Airways", priceIsEstimate: false });
+  });
+
+  it("reports the actual airports flown, not the metro code searched", () => {
+    const d = mapDuffelOffer(
+      { id: "off_2", total_amount: "500.00", total_currency: "USD", live_mode: false, slices: [{ segments: [seg("EWR", "LAX")] }, { segments: [seg("LAX", "JFK")] }] },
+      { origin: "NYC", destination: "LAX", depart: "2027-01-10", ret: "2027-01-14", input, fetchedAt: "2027-01-01T00:00:00Z" },
+    );
+    expect(d).toMatchObject({ origin: "EWR", destination: "LAX", returnOrigin: "LAX", returnDestination: "JFK" });
+    expect(d.bookingUrl).toContain(encodeURIComponent("from EWR to LAX"));
+  });
+
+  it("sends the metro code (NYC) or the single airport (JFK) exactly as chosen", async () => {
+    const bodies: { data: { slices: { origin: string; destination: string }[]; passengers: unknown[] } }[] = [];
+    vi.stubEnv("DUFFEL_ACCESS_TOKEN", "duffel_test_x");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ data: { offers: [] } }), { status: 200 });
+    });
+    const { duffelProvider } = await import("./duffel");
+    await duffelProvider.search({ ...input, origin: "NYC" }, AbortSignal.timeout(1000));
+    await duffelProvider.search({ ...input, origin: "JFK" }, AbortSignal.timeout(1000));
+    vi.unstubAllEnvs();
+    expect(bodies[0].data.slices).toEqual([
+      { origin: "NYC", destination: "BCN", departure_date: "2027-01-10" },
+      { origin: "BCN", destination: "NYC", departure_date: "2027-01-14" },
+    ]);
+    expect(bodies[1].data.slices[0].origin).toBe("JFK");
+    expect(bodies[1].data.slices[1].destination).toBe("JFK");
+    expect(bodies[0].data.passengers).toHaveLength(2); // one request per metro, 2 adults
+  });
+
+  it("parses ISO durations", () => {
+    expect(isoDurationToMinutes("P1DT2H5M")).toBe(1565);
+    expect(isoDurationToMinutes("garbage")).toBeUndefined();
+  });
+});
+
+describe("Travelpayouts airport mapping", () => {
+  const row = { origin: "NYC", destination: "PAR", price: 300, departure_at: "2027-01-10T10:00:00+00:00", return_at: "2027-01-14T10:00:00+00:00" };
+  it("uses the actual airports, and drops rows that don't name them", () => {
+    expect(mapTpRow({ ...row, origin_airport: "EWR", destination_airport: "ORY" }, input, "EUR", "x")).toMatchObject({ origin: "EWR", destination: "ORY", priceTotal: 600, priceIsEstimate: true });
+    expect(mapTpRow(row, input, "EUR", "x")).toBeNull();
+  });
+});
+
+describe("Travelpayouts window filter", () => {
+  const flex: SearchInput = { ...input, dateMode: "flexible", windowStart: "2027-01-05", windowEnd: "2027-01-20", tripMin: 3, tripMax: 5, departDate: undefined, returnDate: undefined };
+  it("keeps only fares inside the window and trip length", () => {
+    expect(fitsWindow({ departure_at: "2027-01-06T10:00:00+00:00", return_at: "2027-01-10T10:00:00+00:00" }, flex)).toBe(true);
+    expect(fitsWindow({ departure_at: "2027-01-06T10:00:00+00:00", return_at: "2027-01-16T10:00:00+00:00" }, flex)).toBe(false);
+    expect(fitsWindow({ departure_at: "2027-01-25T10:00:00+00:00", return_at: "2027-01-28T10:00:00+00:00" }, flex)).toBe(false);
+  });
+});
+
+describe("providerFetch error mapping", () => {
+  it.each([
+    [429, "rate_limited"],
+    [401, "auth"],
+    [422, "bad_request"],
+    [503, "unavailable"],
+  ])("HTTP %s -> %s", async (status, kind) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status }));
+    await expect(providerFetch("https://x.test", {}, "P")).rejects.toMatchObject({ kind });
+  });
+
+  it("maps timeouts", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(Object.assign(new Error("t"), { name: "TimeoutError" }));
+    await expect(providerFetch("https://x.test", {}, "P")).rejects.toMatchObject({ kind: "timeout" });
+  });
+});
+
+describe("runSearch orchestration", () => {
+  it("falls back to clearly labelled demo data when nothing is configured", async () => {
+    expect(activeProviders([fake({ configured: () => false })]).demo).toBe(true);
+    const out = await runSearch({ ...input, departDate: "2027-02-01", returnDate: "2027-02-05" }, [fake({ configured: () => false })]);
+    expect(out.demo).toBe(true);
+    expect(out.deals.length).toBeGreaterThan(0);
+    expect(out.deals.every((d) => d.dataKind === "sample")).toBe(true);
+  });
+
+  it("returns partial results with a notice when one provider fails", async () => {
+    const good = fake({ id: "good", name: "Good", search: async () => [mk("g1", 80)] });
+    const bad = fake({ id: "bad", name: "Bad", search: async () => { throw new ProviderError("timeout", "Bad took too long to respond"); } });
+    const out = await runSearch({ ...input, departDate: "2027-03-01", returnDate: "2027-03-02" }, [good, bad]);
+    expect(out.deals.map((d) => d.id)).toEqual(["g1"]);
+    expect(out.notices.some((n) => n.message.includes("Bad took too long"))).toBe(true);
+    expect(out.notices.some((n) => n.message.includes("partial"))).toBe(true);
+  });
+
+  it("skips providers that can't do 'anywhere' and says why", async () => {
+    const out = await runSearch({ ...input, destinations: ["ANY"], departDate: "2027-03-03" }, [fake({ name: "NoAny" })]);
+    expect(out.deals).toEqual([]);
+    expect(out.notices[0].message).toMatch(/anywhere/);
+  });
+
+  it("never lets a nearby airport stand in for the one chosen (Duffel treats LAX as a city)", async () => {
+    const p = fake({
+      id: "wide",
+      search: async () => [
+        mk("ok", 100, { origin: "LIS", destination: "LAX" }),
+        mk("ont", 90, { origin: "LIS", destination: "ONT" }),
+        mk("backjfk", 95, { origin: "LIS", destination: "LAX", returnOrigin: "LAX", returnDestination: "OPO" }),
+      ],
+    });
+    const out = await runSearch({ ...input, destinations: ["LAX"], departDate: "2027-03-05" }, [p]);
+    expect(out.deals.map((d) => d.id)).toEqual(["ok"]);
+    expect(out.notices.some((n) => n.message.startsWith("Hid 2 fares") && n.message.includes("(ONT, OPO)"))).toBe(true);
+  });
+
+  it("'All airports' keeps every airport in the metro, including Newark across the state line", async () => {
+    const p = fake({
+      id: "metro",
+      search: async () => [
+        mk("ewr", 100, { origin: "EWR", destination: "BCN" }),
+        mk("lga", 110, { origin: "LGA", destination: "BCN", returnOrigin: "BCN", returnDestination: "JFK" }),
+        mk("swf", 80, { origin: "SWF", destination: "BCN" }),
+        mk("ewr", 100, { origin: "EWR", destination: "BCN" }), // duplicate offer
+      ],
+    });
+    const out = await runSearch({ ...input, origin: "NYC", departDate: "2027-03-06" }, [p]);
+    expect(out.deals.map((d) => d.id).sort()).toEqual(["ewr", "lga"]);
+  });
+
+  it("demo data names real airports for a metro search", async () => {
+    const out = await runSearch({ ...input, origin: "NYC", destinations: ["PAR"], departDate: "2027-03-07", returnDate: "2027-03-10" }, [fake({ configured: () => false })]);
+    const used = new Set(out.deals.flatMap((d) => [d.origin, d.destination]));
+    expect([...used].every((c) => ["JFK", "LGA", "EWR", "CDG", "ORY", "BVA"].includes(c))).toBe(true);
+    expect(used.has("NYC") || used.has("PAR")).toBe(false);
+  });
+
+  it("applies budget only to same-currency fares and reports the rest", async () => {
+    const p = fake({ id: "cur", search: async () => [mk("e1", 90), mk("e2", 300), mk("u1", 999, { currency: "USD" })] });
+    const out = await runSearch({ ...input, maxPrice: 100, departDate: "2027-03-04" }, [p]);
+    expect(out.deals.map((d) => d.id).sort()).toEqual(["e1", "u1"]);
+    expect(out.notices.some((n) => n.message.includes("another currency"))).toBe(true);
+  });
+});
+
+describe("formatMoney", () => {
+  it("formats known and unknown currencies without throwing", () => {
+    expect(formatMoney(1234, "EUR")).toBe("€1,234");
+    expect(formatMoney(618.68, "USD")).toBe("$618.68"); // provider totals are never rounded
+    expect(formatMoney(1367.9, "USD")).toBe("$1,367.90");
+    expect(formatMoney(12.5, "ZZZZ")).toBe("12.50 ZZZZ");
+  });
+});

@@ -1,0 +1,27 @@
+import type { Deal, Group, GroupDetail, GroupSummary, PriceAlert, Role, SavedDeal, SavedSearch, SearchInput } from "@/lib/types";
+
+/** Data access for one signed-in user. Every method enforces that user's permissions. */
+export interface DataStore {
+  listSearches(): Promise<SavedSearch[]>;
+  saveSearch(name: string, params: SearchInput, groupId: string | null): Promise<SavedSearch>;
+  deleteSearch(id: string): Promise<void>;
+
+  listDeals(): Promise<SavedDeal[]>;
+  getDeal(id: string): Promise<SavedDeal | null>;
+  saveDeal(deal: Deal, groupId: string | null, note: string | null): Promise<SavedDeal>;
+  deleteDeal(id: string): Promise<void>;
+  react(dealId: string, value: 1 | -1 | null): Promise<void>;
+
+  listGroups(): Promise<GroupSummary[]>;
+  getGroup(id: string): Promise<GroupDetail | null>;
+  createGroup(name: string): Promise<Group>;
+  joinGroup(code: string): Promise<Group>;
+  rotateInvite(groupId: string): Promise<string>;
+  setRole(groupId: string, userId: string, role: Exclude<Role, "owner">): Promise<void>;
+  removeMember(groupId: string, userId: string): Promise<void>;
+
+  listAlerts(): Promise<PriceAlert[]>;
+  createAlert(name: string, params: SearchInput, maxPrice: number): Promise<PriceAlert>;
+  recordAlertCheck(id: string, lowest: number | null): Promise<PriceAlert>;
+  deleteAlert(id: string): Promise<void>;
+}

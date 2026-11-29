@@ -1,0 +1,151 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { createAlert, saveSearch } from "@/app/actions";
+import { ActionForm, Submit } from "@/components/action-form";
+import { ProviderStatus } from "@/components/provider-status";
+import { Results } from "@/components/results";
+import { SearchForm } from "@/components/search-form";
+import { Card, EmptyState, Notice, input } from "@/components/ui";
+import { getSession } from "@/lib/auth/session";
+import { signToken } from "@/lib/auth/sign";
+import { airports } from "@/lib/airports/server";
+import { runSearch } from "@/lib/providers";
+import { rateLimit } from "@/lib/rate-limit";
+import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
+
+export const metadata: Metadata = { title: "Search deals" };
+
+export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const raw = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])) as Record<string, string>;
+  const parsed = parseSearch(raw, new Date(), airports);
+  const session = await getSession();
+
+  if (!parsed.ok)
+    return (
+      <div className="mx-auto grid max-w-3xl gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Refine your search</h1>
+        <Notice tone="warning">A few details need fixing before we can search.</Notice>
+        <Card>
+          <SearchForm initial={raw} serverErrors={parsed.errors} />
+        </Card>
+      </div>
+    );
+
+  const input_ = parsed.value;
+  const h = await headers();
+  const who = session?.user.id ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  const limit = rateLimit(`search:${who}`, 20, 60_000);
+  const query = searchToParams(input_).toString();
+  const loginHref = `/login?next=${encodeURIComponent(`/search?${query}`)}`;
+
+  const [outcome, groups] = limit.ok
+    ? await Promise.all([runSearch(input_), session ? session.store.listGroups() : Promise.resolve([])])
+    : [null, []];
+  // Signed so the save action can trust what it stores (no fabricated fares).
+  const items = outcome?.deals.map((deal) => ({ deal, token: signToken("deal", JSON.stringify(deal)) })) ?? [];
+  const lowest = outcome?.deals.find((d) => d.currency === input_.currency)?.priceTotal;
+  const chosen = [input_.origin, ...input_.destinations.filter((d) => d !== "ANY")];
+  const unknown = chosen.filter((c) => !airports.get(c));
+  const label = (c: string) => {
+    const p = airports.get(c);
+    if (!p) return c;
+    return p.kind === "metro" ? `${p.city}, all airports (${c}: ${p.airports!.join(", ")})` : `${p.name} (${c})`;
+  };
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Deals</h1>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{describeSearch(input_)}</p>
+          <p className="mt-1 text-xs text-zinc-500" data-testid="searched-places">
+            From {label(input_.origin)} to {input_.destinations[0] === "ANY" ? "anywhere" : input_.destinations.map(label).join("; ")}
+          </p>
+        </div>
+        <details className="group lg:max-w-xl">
+          <summary className="inline-flex min-h-10 cursor-pointer list-none items-center rounded-full border border-zinc-300 px-4 text-sm font-medium dark:border-zinc-700">
+            Edit search
+          </summary>
+          <Card className="mt-3">
+            <SearchForm initial={raw} />
+          </Card>
+        </details>
+      </div>
+
+      {session && limit.ok && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <Card>
+            <ActionForm action={saveSearch} hidden={{ query }} className="grid gap-2">
+              <p className="text-sm font-semibold">Save this search</p>
+              <div className="flex flex-wrap gap-2">
+                <label className="sr-only" htmlFor="ss-name">Name</label>
+                <input id="ss-name" name="name" maxLength={80} placeholder="e.g. Spring weekend" className={`${input} min-w-0 flex-1`} />
+                <label className="sr-only" htmlFor="ss-group">Where</label>
+                <select id="ss-group" name="groupId" defaultValue="" className={`${input} w-auto`}>
+                  <option value="">Private</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+                <Submit variant="secondary">Save</Submit>
+              </div>
+            </ActionForm>
+          </Card>
+          <Card>
+            <ActionForm action={createAlert} hidden={{ query, name: describeSearch(input_).slice(0, 80) }} className="grid gap-2">
+              <p className="text-sm font-semibold">Price alert</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="al-max" className="text-sm text-zinc-500">
+                  Tell me when under
+                </label>
+                <input id="al-max" name="maxPrice" type="number" min={1} inputMode="decimal" required defaultValue={lowest ? Math.floor(lowest * 0.9) : ""} className={`${input} w-28`} />
+                <span className="text-sm">{input_.currency}</span>
+                <Submit variant="secondary">Create alert</Submit>
+              </div>
+              <p className="text-xs text-zinc-500">Alerts are checked on demand from Saved; there are no background notifications yet.</p>
+            </ActionForm>
+          </Card>
+        </div>
+      )}
+
+      {!limit.ok ? (
+        <Notice tone="warning">You&apos;re searching very quickly. Please wait {limit.retryAfterS}s and try again.</Notice>
+      ) : (
+        <>
+          {outcome!.demo && (
+            <Notice tone="warning">
+              <strong>Sample data.</strong> No real provider is configured, so these fares are generated for demonstration and cannot be booked.
+            </Notice>
+          )}
+          {unknown.length > 0 && (
+            <Notice tone="warning">
+              {unknown.join(", ")} {unknown.length === 1 ? "isn't" : "aren't"} in our airport list, so {unknown.length === 1 ? "it was" : "they were"} searched exactly as entered. Pick from the
+              suggestions in Edit search to be sure.
+            </Notice>
+          )}
+          {outcome!.notices.map((n, i) => (
+            <Notice key={i} tone={n.level}>
+              {n.message}
+            </Notice>
+          ))}
+          {items.length ? (
+            <>
+              <Results items={items} groups={groups} signedIn={!!session} loginHref={loginHref} />
+              <p className="text-xs text-zinc-500">
+                “Below similar results” compares a fare with the median of comparable fares in <em>this</em> search (same route, trip type and currency, at least 5 fares).
+                It is not a historical price claim. Prices and availability can change at any time; confirm on the booking site.
+              </p>
+            </>
+          ) : (
+            <EmptyState title="No fares found">
+              Try a wider date window, more destinations, “Anywhere”, or remove the budget and direct-only filters.
+            </EmptyState>
+          )}
+          <ProviderStatus />
+        </>
+      )}
+    </div>
+  );
+}

@@ -76,7 +76,7 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     return true;
   });
   if (!runnable.length)
-    notices.push({ provider: "Flight Hunter", level: "warning", message: "No configured provider supports this combination. Try specific destinations or economy." });
+    notices.push({ provider: "NIP Hunter", level: "warning", message: "No configured provider supports this combination. Try specific destinations or economy." });
 
   const settled = await Promise.allSettled(runnable.map((p) => p.search(input, AbortSignal.timeout(PROVIDER_TIMEOUT_MS))));
   let deals: Deal[] = [];
@@ -91,7 +91,7 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     }
   });
   if (settled.some((r) => r.status === "rejected") && deals.length)
-    notices.push({ provider: "Flight Hunter", level: "warning", message: "Showing partial results: at least one provider did not respond." });
+    notices.push({ provider: "NIP Hunter", level: "warning", message: "Showing partial results: at least one provider did not respond." });
 
   // Same offer can come back from overlapping requests.
   deals = [...new Map(deals.map((d) => [d.id, d])).values()];
@@ -116,7 +116,7 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
   });
   if (deals.length < before)
     notices.push({
-      provider: "Flight Hunter",
+      provider: "NIP Hunter",
       level: "info",
       message: `Hid ${before - deals.length} fare${before - deals.length === 1 ? "" : "s"} that use${before - deals.length === 1 ? "s" : ""} airports outside your selection (${[...outside].sort().join(", ")}). Providers sometimes include nearby airports.`,
     });
@@ -126,12 +126,12 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     const other = deals.filter((d) => d.currency !== input.currency).length;
     deals = deals.filter((d) => d.currency !== input.currency || d.priceTotal <= input.maxPrice!);
     if (other)
-      notices.push({ provider: "Flight Hunter", level: "info", message: `${other} fares are priced in another currency and weren't filtered by your ${input.currency} budget (we don't convert prices).` });
+      notices.push({ provider: "NIP Hunter", level: "info", message: `${other} fares are priced in another currency and weren't filtered by your ${input.currency} budget (we don't convert prices).` });
   }
   const ranked = groupComparable(annotateNotable(deals).map((deal) => ({ deal })), (a, b) => a.priceTotal - b.priceTotal);
   deals = ranked.flatMap((group) => group.items.map(({ deal }) => deal));
   if (deals.length > MAX_RESULTS) {
-    notices.push({ provider: "Flight Hunter", level: "info", message: `Showing ${MAX_RESULTS} of ${deals.length} matching fares.` });
+    notices.push({ provider: "NIP Hunter", level: "info", message: `Showing ${MAX_RESULTS} of ${deals.length} matching fares.` });
     deals = deals.slice(0, MAX_RESULTS);
   }
 

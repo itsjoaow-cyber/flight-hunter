@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { MAX_DESTINATIONS, parseSearch, type SearchErrors } from "@/lib/search/schema";
 import { CABINS, CURRENCIES, CURRENCY_LABELS, MARKET_CODES, MARKET_LABELS } from "@/lib/types";
 import { AirportPicker, resolvePlace, useAirportIndex } from "./airport-picker";
+import { Icon } from "./icons";
 import { btn, fieldLabel, input } from "./ui";
 
 import { TripCalendar } from "./trip-calendar";
@@ -42,6 +43,9 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
   const [justAdded, setJustAdded] = useState(false);
   const { idx, failed } = useAirportIndex();
   const err = (k: string) => errors[k];
+  const canSwap = Boolean(origin && dests.length === 1 && !anywhere);
+  // Advanced fields start folded unless the search already uses them or one has an error.
+  const advancedOpen = Boolean(initial.maxPrice || initial.compare || (initial.market && initial.market !== "us") || (initial.currency && initial.currency !== "USD") || err("maxPrice") || err("market") || err("compare"));
   const aria = (k: string) => (errors[k] ? { "aria-invalid": true as const, "aria-describedby": `${k}-error` } : {});
 
   return (
@@ -62,9 +66,21 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
       {source && <input type="hidden" name="source" value={source} />}
       <input type="hidden" name="origin" value={origin} />
       <input type="hidden" name="to" value={anywhere ? "ANY" : dests.join(",")} />
-      <div className="grid gap-3 md:grid-cols-[1fr_1.3fr]">
+      <div className="relative grid gap-3 md:grid-cols-[1fr_1.3fr]">
+        {canSwap && (
+          <button
+            type="button"
+            onClick={() => { setOrigin(dests[0]); setDests([origin]); }}
+            aria-label="Swap origin and destination"
+            title="Swap origin and destination"
+            className="absolute right-2 top-0 z-10 grid size-11 place-items-center rounded-full border border-line bg-soft text-accent transition-colors hover:border-accent md:left-[calc(43.5%-1.375rem)] md:right-auto md:top-6"
+          >
+            <Icon name="swap" className="size-5" />
+          </button>
+        )}
         <Field label="From" name="origin" error={err("origin")}>
           <AirportPicker
+            key={origin}
             id="origin"
             label="From"
             place={origin ? resolvePlace(idx, origin) : null}
@@ -163,7 +179,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3">
         <Field label="Travellers" name="adults" error={err("adults")}>
           <input id="adults" type="number" inputMode="numeric" min={1} max={9} name="adults" defaultValue={initial.adults ?? "1"} className={input} {...aria("adults")} />
         </Field>
@@ -176,6 +192,13 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
             ))}
           </select>
         </Field>
+      </div>
+      <details open={advancedOpen} className="group rounded-2xl border border-line bg-soft/40 px-3 [&[open]]:pb-3">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold">
+          More options: budget, market, currency
+          <span aria-hidden className="text-muted transition-transform group-open:rotate-180">▾</span>
+        </summary>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Field label="Budget (total)" name="maxPrice" error={err("maxPrice")}>
           <input id="maxPrice" type="number" inputMode="decimal" min={1} name="maxPrice" defaultValue={initial.maxPrice ?? ""} placeholder="Any" className={input} {...aria("maxPrice")} />
         </Field>
@@ -202,9 +225,10 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
           </select>
         </Field>
       </div>
-      <p className="text-xs text-muted">
+      <p className="mt-3 text-xs text-muted">
         Market changes the country point of sale for sources that support it; currency only changes the returned-price currency. Compare with prices the same trip in a second market in the same currency (exact dates, one destination). Airline residency and payment rules can still apply.
       </p>
+      </details>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">

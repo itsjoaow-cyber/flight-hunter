@@ -32,7 +32,7 @@ export default function PrivacyPage() {
       <Card>
         <h2 className="text-base font-semibold">Encryption: the honest version</h2>
         <p className="mt-2">
-          Flight Hunter is <strong>not end-to-end encrypted</strong>. Our server has to read your search to query flight providers, and group data is stored so members can see it.
+          NIP Hunter is <strong>not end-to-end encrypted</strong>. Our server has to read your search to query flight providers, and group data is stored so members can see it.
           Data is encrypted in transit (HTTPS) and at rest by our hosting and database providers, and access is restricted by authentication, row-level security, and server-side
           checks. API keys for flight providers stay on the server and are never sent to your browser.
         </p>

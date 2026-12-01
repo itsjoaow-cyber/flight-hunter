@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Flight Hunter",
-    short_name: "Flight Hunter",
-    description: "Find unusually good flight deals and shortlist them with friends.",
+    name: "NIP Hunter",
+    short_name: "NIP Hunter",
+    description: "Travel without limits. Hunt smarter, fly cheaper, live more.",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafaf9",
-    theme_color: "#ef5a2f",
-    icons: [{ src: "/favicon.ico", sizes: "any", type: "image/x-icon" }],
+    background_color: "#020b19",
+    theme_color: "#020b19",
+    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

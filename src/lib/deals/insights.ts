@@ -15,17 +15,17 @@ const cheapestBy = (deals: Deal[], key: (d: Deal) => string) => {
   return best;
 };
 
-export type PriceBand = "low" | "mid" | "high";
+export type PriceBand = "low" | "mid" | "high" | "none";
 export interface CalendarDay { date: string; deal: Deal; band: PriceBand }
 
-/** Cheapest returned fare per departure day, banded into thirds by price. Days with no fare are simply absent. */
+/** Cheapest returned fare per departure day, banded into thirds by price ("none" with under 3 days). Days with no fare are absent. */
 export function priceCalendar(deals: Deal[]): CalendarDay[] {
   const days = [...cheapestBy(deals, (d) => d.departDate)].map(([date, deal]) => ({ date, deal }));
   const prices = days.map((d) => d.deal.priceTotal).sort((a, b) => a - b);
   const cut = (q: number) => prices[Math.max(0, Math.ceil(prices.length * q) - 1)];
   const [lo, hi] = [cut(1 / 3), cut(2 / 3)];
   return days
-    .map(({ date, deal }) => ({ date, deal, band: (prices.length < 3 || deal.priceTotal <= lo ? "low" : deal.priceTotal <= hi ? "mid" : "high") as PriceBand }))
+    .map(({ date, deal }) => ({ date, deal, band: (prices.length < 3 ? "none" : deal.priceTotal <= lo ? "low" : deal.priceTotal <= hi ? "mid" : "high") as PriceBand }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 

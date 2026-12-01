@@ -15,7 +15,7 @@ describe("priceCalendar", () => {
   });
 
   it("does not grade prices when fewer than three days were returned", () => {
-    expect(priceCalendar([d("2027-03-05", 700), d("2027-03-06", 900)]).map((x) => x.band)).toEqual(["low", "low"]);
+    expect(priceCalendar([d("2027-03-05", 700), d("2027-03-06", 900)]).map((x) => x.band)).toEqual(["none", "none"]);
   });
 });
 

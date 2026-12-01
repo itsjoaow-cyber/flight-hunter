@@ -71,7 +71,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
       action="/search"
       method="get"
       noValidate
-      className="grid gap-4"
+      className="@container grid gap-4"
       onSubmit={(e) => {
         const data = Object.fromEntries(new FormData(e.currentTarget));
         const r = parseSearch(data, new Date(), idx ?? undefined);
@@ -98,8 +98,8 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
       </div>
 
       {/* One row on desktop (From · To · Dates · Travellers · Cabin · Search), stacked on phones. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_5rem_8rem_auto] lg:items-start lg:[&_input]:min-h-14">
-        <div className="relative col-span-2 lg:col-span-1">
+      <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_5rem_8rem_auto] @4xl:items-start @4xl:[&_input]:min-h-14">
+        <div className="relative col-span-2 @4xl:col-span-1">
           <Field label="From" name="origin" error={err("origin")}>
             <AirportPicker
               key={origin}
@@ -122,13 +122,13 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
               onClick={() => { setOrigin(dests[0]); setDests([origin]); }}
               aria-label="Swap origin and destination"
               title="Swap origin and destination"
-              className="absolute -bottom-[1.6rem] right-4 z-10 grid size-11 place-items-center rounded-full border border-line bg-soft text-accent shadow-md transition-colors hover:border-accent lg:-right-[1.75rem] lg:bottom-auto lg:top-[1.85rem]"
+              className="absolute -bottom-[1.6rem] right-4 z-10 grid size-11 place-items-center rounded-full border border-line bg-soft text-accent shadow-md transition-colors hover:border-accent @4xl:-right-[1.75rem] @4xl:bottom-auto @4xl:top-[1.85rem]"
             >
               <Icon name="swap" className="size-5" />
             </button>
           )}
         </div>
-        <div className="col-span-2 lg:col-span-1">
+        <div className="col-span-2 @4xl:col-span-1">
           <Field label={dests.length > 1 ? `To (${dests.length} destinations)` : "To"} name={anywhere ? "to-any" : dests.length ? "to-0" : "to-add"} error={err("to")}>
             <div className="grid gap-2">
               {anywhere ? (
@@ -179,15 +179,15 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
             </div>
           </Field>
         </div>
-        <div className="col-span-2 lg:col-span-1">
+        <div className="col-span-2 @4xl:col-span-1">
           <span className={fieldLabel} aria-hidden>{mode === "flexible" ? "Date window" : "Dates"}</span>
           <TripCalendar key={mode} initial={initial} flexible={mode === "flexible"} oneWay={oneWay} errors={errors} />
         </div>
         <Field label="Travellers" name="adults" error={err("adults")}>
-          <input id="adults" type="number" inputMode="numeric" min={1} max={9} name="adults" defaultValue={initial.adults ?? "1"} className={`${input} lg:min-h-14`} {...aria("adults")} />
+          <input id="adults" type="number" inputMode="numeric" min={1} max={9} name="adults" defaultValue={initial.adults ?? "1"} className={`${input} @4xl:min-h-14`} {...aria("adults")} />
         </Field>
         <Field label="Cabin" name="cabin">
-          <select id="cabin" name="cabin" defaultValue={initial.cabin ?? "economy"} className={`${input} lg:min-h-14`}>
+          <select id="cabin" name="cabin" defaultValue={initial.cabin ?? "economy"} className={`${input} @4xl:min-h-14`}>
             {CABINS.map((c) => (
               <option key={c} value={c}>
                 {c.replace("_", " ").replace(/^\w/, (x) => x.toUpperCase())}
@@ -195,7 +195,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
             ))}
           </select>
         </Field>
-        <button type="submit" className={`${btn.primary} col-span-2 min-h-14 text-base lg:col-span-1 lg:mt-5 lg:px-6`}>
+        <button type="submit" className={`${btn.primary} col-span-2 min-h-14 text-base @4xl:col-span-1 @4xl:mt-5 @4xl:px-6`}>
           <Icon name="search" className="size-5" /> Search flights
         </button>
       </div>

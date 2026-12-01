@@ -140,7 +140,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
       {top && (
         <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <PriceCalendar deals={topDeals} kind={top.dataKind} currency={top.currency} selected={day} onSelect={setDay} />
-          <AirportCompare deals={topDeals} currency={top.currency} selected={route} onSelect={setRoute} />
+          <AirportCompare deals={topDeals} kind={top.dataKind} currency={top.currency} selected={route} onSelect={setRoute} />
         </div>
       )}
 

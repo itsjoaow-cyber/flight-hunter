@@ -9,6 +9,7 @@ const BAND: Record<PriceBand, { cls: string; word: string }> = {
   low: { cls: "bg-success/15 text-emerald-300 border-success/40", word: "cheapest third" },
   mid: { cls: "bg-accent-soft text-accent-strong border-accent/30", word: "middle third" },
   high: { cls: "bg-amber-500/10 text-amber-300 border-amber-500/30", word: "priciest third" },
+  none: { cls: "bg-soft text-ink border-line", word: "too few days to compare" },
 };
 const WEEK = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const utc = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -74,11 +75,13 @@ export function PriceCalendar({ deals, kind, currency, selected, onSelect }: {
 }
 
 /** Cheapest fare per airport pair, e.g. JFK vs EWR vs LGA for a New York search. */
-export function AirportCompare({ deals, currency, selected, onSelect }: {
-  deals: Deal[]; currency: string; selected: string; onSelect: (route: string) => void;
+export function AirportCompare({ deals, kind, currency, selected, onSelect }: {
+  deals: Deal[]; kind: DataKind; currency: string; selected: string; onSelect: (route: string) => void;
 }) {
   const rows = airportComparison(deals);
-  if (rows.length < 2) return null;
+  // Only a like-for-like airport choice: one shared destination (or origin), not a list of different trips.
+  const oneEnd = new Set(rows.map((r) => r.destination)).size === 1 || new Set(rows.map((r) => r.origin)).size === 1;
+  if (rows.length < 2 || !oneEnd) return null;
   return (
     <details open className="rounded-2xl border border-line bg-surface text-sm" data-testid="airport-compare">
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2">
@@ -102,7 +105,7 @@ export function AirportCompare({ deals, currency, selected, onSelect }: {
           );
         })}
       </ul>
-      <p className="border-t border-line px-4 py-2 text-xs text-muted">Cheapest fare this search returned per airport pair. It does not include getting to or from the airport, so a cheaper airport is not always the better trip.</p>
+      <p className="border-t border-line px-4 py-2 text-xs text-muted">{DATA_KIND_HEADING[kind]} in {currency}: cheapest fare this search returned per airport pair. It does not include getting to or from the airport, so a cheaper airport is not always the better trip.</p>
     </details>
   );
 }

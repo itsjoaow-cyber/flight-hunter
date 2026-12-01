@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
-import { GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary } from "./serpapi";
+import { BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
@@ -86,6 +86,7 @@ describe("SerpApi Google Flights", () => {
     expect(calls[0].searchParams.get("booking_token")).toBe("book_tok_1011");
     expect(calls[0].searchParams.get("adults")).toBe("2");
     expect(c.searchedPrice).toBe(1011);
+    expect(Date.parse(c.expiresAt) - Date.parse(c.checkedAt)).toBe(BOOKING_HANDOFF_TTL_MS);
     expect(c.segments.map((s) => s.flight)).toEqual(["B6 1057", "B6 1058"]);
     expect(c.options.map((o) => [o.seller, o.fareBrand, o.price, Boolean(o.handoffToken)])).toEqual([
       ["JetBlue", "Main Base", 1011, true],

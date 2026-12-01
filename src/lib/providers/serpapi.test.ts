@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
-import { BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
+import { mapExploreDestinations, BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
@@ -163,5 +163,22 @@ describe("SerpApi Google Flights", () => {
     stubSerp({ error: "Google hasn't returned any results for this query." });
     await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/no longer offered/);
     await expect(listSerpReturns(deal({ providerRef: "x:bad" }), AbortSignal.timeout(1000))).rejects.toThrow(/Offer unavailable/);
+  });
+});
+
+describe("mapExploreDestinations", () => {
+  const input = { origin: "NYC", destinations: ["ANY"], dateMode: "flexible", windowStart: "2027-03-01", windowEnd: "2027-03-31", tripMin: 2, tripMax: 3, adults: 2, cabin: "economy", currency: "USD" } as SearchInput;
+  it("keeps real airports inside the window, cheapest per airport, never the origin metro", () => {
+    const leads = mapExploreDestinations([
+      { name: "Los Angeles", country: "United States", destination_airport: { code: "LAX" }, start_date: "2027-03-06", end_date: "2027-03-08", flight_price: 569, number_of_stops: 1 },
+      { name: "Los Angeles", destination_airport: { code: "LAX" }, start_date: "2027-03-13", end_date: "2027-03-15", flight_price: 540 },
+      { name: "Aruba", destination_airport: { code: "AUA" }, start_date: "2027-04-02", end_date: "2027-04-05", flight_price: 300 },
+      { name: "Newark", destination_airport: { code: "EWR" }, start_date: "2027-03-06", flight_price: 10 },
+      { name: "No price", destination_airport: { code: "MIA" }, start_date: "2027-03-06" },
+      { name: "Too long", destination_airport: { code: "SFO" }, start_date: "2027-03-06", end_date: "2027-03-16", flight_price: 200 },
+      { name: "No return", destination_airport: { code: "BOS" }, start_date: "2027-03-06", flight_price: 150 },
+      { name: "Over budget", destination_airport: { code: "LHR" }, start_date: "2027-03-06", end_date: "2027-03-08", flight_price: 2000 },
+    ], { ...input, maxPrice: 1000 }, new Date("2026-12-01"));
+    expect(leads.map((l) => [l.destination, l.price, l.departDate, l.returnDate])).toEqual([["LAX", 540, "2027-03-13", "2027-03-15"]]);
   });
 });

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { MAX_DESTINATIONS, parseSearch, type SearchErrors } from "@/lib/search/schema";
-import { CABINS, CURRENCIES, MARKET_CODES, MARKET_LABELS } from "@/lib/types";
+import { CABINS, CURRENCIES, CURRENCY_LABELS, MARKET_CODES, MARKET_LABELS } from "@/lib/types";
 import { AirportPicker, resolvePlace, useAirportIndex } from "./airport-picker";
 import { btn, fieldLabel, input } from "./ui";
 
@@ -189,7 +189,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         <Field label="Currency" name="currency">
           <select id="currency" name="currency" defaultValue={initial.currency ?? "USD"} className={input}>
             {CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>{c} — {CURRENCY_LABELS[c]}</option>
             ))}
           </select>
         </Field>

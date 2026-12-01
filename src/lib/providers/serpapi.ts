@@ -222,12 +222,21 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
   if (ref.kind === "d" && (!ret || !TOKEN_RE.test(ret.bookingToken))) throw new ProviderError("bad_request", "Choose a return flight first");
   const notes: string[] = [];
   const body = await serp({ ...checkParams(deal), booking_token: ref.kind === "d" ? ret!.bookingToken : ref.token }, signal);
-  const segments = (body.selected_flights ?? []).flatMap((s) => s.flights.map(toSegment));
-  if (!segments.length) throw new ProviderError("unavailable", "This itinerary is no longer offered");
-  const outbound = segments.slice(0, deal.flightNumbers?.length ?? 0).map((s) => s.flight);
-  if (deal.flightNumbers && outbound.join() !== deal.flightNumbers.join()) throw new ProviderError("unavailable", "The flights changed since the search");
-  if (ret && segments.slice(outbound.length).map((s) => s.flight).join() !== ret.flights.join())
+  const legs = (body.selected_flights ?? []).map((leg) => leg.flights.map(toSegment));
+  if (!legs.length) throw new ProviderError("unavailable", "This itinerary is no longer offered");
+  if (legs.length !== (deal.returnDate ? 2 : 1))
+    throw new ProviderError("unavailable", "The flights changed since the search");
+  function matchesLeg(segments: BookingSegment[], flights: string[] | undefined, from: string, to: string, day: string) {
+    return flights?.length === segments.length && segments.length > 0 &&
+      segments.every((segment, i) => segment.flight === flights[i]) &&
+      segments[0].from === from && segments.at(-1)?.to === to && segments[0].depart.slice(0, 10) === day;
+  }
+  if (!matchesLeg(legs[0], deal.flightNumbers, deal.origin, deal.destination, deal.departDate))
+    throw new ProviderError("unavailable", "The flights changed since the search");
+  if (deal.returnDate && !matchesLeg(legs[1], ret?.flights, deal.returnOrigin ?? deal.destination,
+    deal.returnDestination ?? deal.origin, deal.returnDate))
     throw new ProviderError("unavailable", "The return flights changed since you picked them");
+  const segments = legs.flat();
   if (String(body.search_parameters?.adults) !== String(deal.adults) || body.search_parameters?.currency !== deal.currency)
     throw new ProviderError("unavailable", "The booking check did not match your party size or currency");
 

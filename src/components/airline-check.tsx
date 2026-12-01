@@ -52,7 +52,7 @@ function ReturnPicker({ state, token, action, currency }: { state: BookingCheckS
   );
 }
 
-function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void }) {
+function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, lowestComparable = false }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void; lowestComparable?: boolean }) {
   const avg = perTravellerAverage(o.price, adults);
   return (
     <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-surface p-3">
@@ -65,6 +65,8 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired }
       </div>
       <div className="ml-auto text-right">
         <p className="text-lg font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
+        <p className="text-xs text-muted">base fare total</p>
+        {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest with the same reported baggage policy</p>}
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
         {o.handoffToken && handoffActive ? (
           <form
@@ -107,8 +109,8 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
     return () => window.clearTimeout(timer);
   }, [expiresAt]);
   const expired = Boolean(expiresAt && expiredAt === expiresAt);
-  const { online: airline, offline, agencies: others } = groupBookingOptions(c?.options ?? []);
-  const cheapest = airline[0];
+  const { online: airline, offline, agencies: others, lowestComparable, coverage } = groupBookingOptions(c?.options ?? []);
+  const lowestBaseFare = airline[0];
   const started = Boolean(state.returns || c);
   return (
     <div className="grid gap-2">
@@ -131,11 +133,19 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
         <div className="grid gap-3 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="booking-check">
           <p role="status" className="text-xs text-muted">
             Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · {c.currency}
-            {cheapest ? ` · ${airline.length} online airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(cheapest.price, c.currency)}` : " · no online airline fare returned"}
+            {lowestBaseFare ? ` · ${airline.length} online airline base fare${airline.length > 1 ? "s" : ""} from ${formatMoney(lowestBaseFare.price, c.currency)}` : " · no online airline fare returned"}
           </p>
           {expired && (
             <Notice tone="warning">
               This airline quote expired. Refresh it before opening checkout so the flights and price are checked again.
+            </Notice>
+          )}
+          {airline.length > 0 && (
+            <Notice tone={coverage.baggageComparable ? "info" : "warning"}>
+              {coverage.baggageComparable && lowestComparable
+                ? `Lowest comparable airline fare: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}; all report the same baggage policy.`
+                : `No cheapest all-in airline is labeled. These are base fares: baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares and the policies differ or are incomplete.`}
+              {" "}Coverage: {coverage.airlineSellers} airline seller{coverage.airlineSellers !== 1 ? "s" : ""}; fare rules reported for {coverage.termsConfirmed} of {coverage.onlineFares}. Agencies are excluded.
             </Notice>
           )}
           <ul className="grid gap-0.5">
@@ -145,16 +155,16 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
               </li>
             ))}
           </ul>
-          {cheapest && cheapest.price !== c.searchedPrice && (
+          {lowestBaseFare && lowestBaseFare.price !== c.searchedPrice && (
             <Notice tone="warning">
-              Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline quote returned is {formatMoney(cheapest.price, c.currency)} before optional extras.
+              Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline base fare returned is {formatMoney(lowestBaseFare.price, c.currency)} before optional extras.
             </Notice>
           )}
           {airline.length ? (
             <div className="grid gap-2">
               <p className="font-semibold">Book directly with the airline</p>
               {airline.slice(0, 3).map((o, i) => (
-                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} />
+                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} lowestComparable={o === lowestComparable} />
               ))}
               {airline.length > 3 && (
                 <details>
@@ -163,7 +173,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
                   </summary>
                   <div className="mt-2 grid gap-2">
                     {airline.slice(3).map((o, i) => (
-                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} />
+                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} lowestComparable={o === lowestComparable} />
                     ))}
                   </div>
                 </details>
@@ -180,7 +190,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
               <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
                 Airline quotes without online checkout ({offline.length})
               </summary>
-              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} />)}
+              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} lowestComparable={o === lowestComparable} />)}
             </details>
           )}
           {others.length > 0 && (

@@ -24,7 +24,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-exo2), var(--font-inter), sans-serif;
   --font-mono: var(--font-geist-mono);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -61,7 +62,7 @@ body {
   }
 }
 
-h1, h2 { text-wrap: balance; letter-spacing: -.03em; }
+h1, h2 { text-wrap: balance; letter-spacing: -.02em; font-family: var(--font-display); }
 
 /* Horizontal chip rows scroll on phones instead of stacking. */
 .chip-row { scrollbar-width: none; }

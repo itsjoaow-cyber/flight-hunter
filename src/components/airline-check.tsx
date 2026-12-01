@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { checkAirlineBooking, checkTwinBooking, type BookingCheckState, type TwinCheckState } from "@/app/actions";
 import type { BookingCheck, BookingOption } from "@/lib/providers/serpapi";
 import { groupBookingOptions } from "@/lib/deals/booking-options";
@@ -60,19 +60,33 @@ function ReturnPicker({ state, token, action, currency, searchedPrice }: { state
   );
 }
 
+function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2">
+      <span aria-hidden className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${ok ? "bg-success text-[#021022]" : "bg-amber-400 text-[#021022]"}`}>{ok ? "✓" : "!"}</span>
+      <span><span className="sr-only">{ok ? "Confirmed: " : "Not confirmed: "}</span>{children}</span>
+    </li>
+  );
+}
+
 function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, lowestComparable = false }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void; lowestComparable?: boolean }) {
   const avg = perTravellerAverage(o.price, adults);
   return (
-    <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-surface p-3">
-      <div className="min-w-[14rem] flex-1">
+    <div className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-surface p-3 sm:p-4 ${lowestComparable ? "border-accent/50" : "border-line"}`}>
+      <div className="flex min-w-[14rem] flex-1 gap-3">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-soft font-display text-sm font-bold italic text-accent-strong">{o.seller.slice(0, 2).toUpperCase()}</span>
+        <div className="min-w-0">
         <p className="font-semibold">
           {o.seller}
           {o.fareBrand && <span className="font-normal text-muted"> · {o.fareBrand}</span>}
         </p>
-        <p className="mt-0.5 text-xs text-muted">{[...(o.baggage.length ? o.baggage : ["Baggage allowance unconfirmed"]), ...(o.terms.length ? o.terms : ["Fare rules unconfirmed"])].join(" · ")}</p>
+        <ul className="mt-1 grid gap-0.5 text-xs text-muted">
+          {[...(o.baggage.length ? o.baggage : ["Baggage allowance unconfirmed"]), ...(o.terms.length ? o.terms : ["Fare rules unconfirmed"])].map((t) => <li key={t}>· {t}</li>)}
+        </ul>
+        </div>
       </div>
       <div className="ml-auto text-right">
-        <p className="text-lg font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
+        <p className="font-display text-2xl font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
         <p className="text-xs text-muted">party total incl. taxes, before bags</p>
         {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest with the same reported baggage policy</p>}
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
@@ -90,7 +104,7 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
             }}
           >
             <input type="hidden" name="u" value={o.handoffToken} />
-            <button type="submit" className={btn.primary}>
+            <button type="submit" className={`${btn.primary} w-full sm:w-auto`}>
               Continue to {o.seller}
               <span aria-hidden>↗</span>
               <span className="sr-only"> (opens in a new tab)</span>
@@ -189,8 +203,6 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
   const [state, action] = useActionState(stamped(checkAirlineBooking), {} as BookingCheckState & { receivedAt?: number });
   const c = state.check;
   const { expiresAt, expired, expire } = useQuoteExpiry(c, state.receivedAt);
-  const { online: airline, offline, agencies: others, lowestComparable, coverage } = groupBookingOptions(c?.options ?? []);
-  const lowestFare = airline[0];
   const started = Boolean(state.returns || c);
   return (
     <div className="grid gap-2">
@@ -212,93 +224,127 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
       {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
       {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} searchedPrice={searchedPrice} />}
       {c && (
-        <div className="grid gap-3 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="booking-check">
-          <p role="status" className="text-xs text-muted">
-            Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · market {c.market.toUpperCase()} · {c.currency}
-            {lowestFare ? ` · ${airline.length} online airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(lowestFare.price, c.currency)}` : " · no online airline fare returned"}
-          </p>
-          <p className="text-xs text-muted">
-            Market is the supplier&apos;s country setting, not a claim that you are located there or eligible for every local payment rule.
-          </p>
-          {expired && (
-            <Notice tone="warning">
-              This airline quote expired. Refresh it before opening checkout so the flights and price are checked again.
-            </Notice>
-          )}
-          {airline.length > 0 && (
-            <Notice tone={coverage.baggageComparable ? "info" : "warning"}>
-              {coverage.baggageComparable && lowestComparable
-                ? `Lowest comparable airline fare: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}; all report the same baggage policy.`
-                : `No cheapest all-in airline is labeled. Totals exclude bag fees: baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares and the policies differ or are incomplete.`}
-              {" "}Coverage: {coverage.airlineSellers} airline seller{coverage.airlineSellers !== 1 ? "s" : ""}; fare rules reported for {coverage.termsConfirmed} of {coverage.onlineFares}. Agencies are excluded.
-            </Notice>
-          )}
-          <ul className="grid gap-0.5">
-            {c.segments.map((s) => (
-              <li key={s.flight + s.depart}>
-                <span className="font-semibold">{s.flight}</span> {s.from} {s.depart} → {s.to} {s.arrive} <span className="text-muted">({s.airline})</span>
-              </li>
-            ))}
-          </ul>
-          {lowestFare && lowestFare.price !== c.searchedPrice && (
-            <Notice tone="warning">
-              Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline total returned is {formatMoney(lowestFare.price, c.currency)} before optional extras.
-            </Notice>
-          )}
-          {airline.length ? (
-            <div className="grid gap-2">
-              <p className="font-semibold">Book directly with the airline</p>
-              {airline.slice(0, 3).map((o, i) => (
-                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />
-              ))}
-              {airline.length > 3 && (
-                <details>
-                  <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent-strong">
-                    Show {airline.length - 3} more fare type{airline.length - 3 > 1 ? "s" : ""}
-                  </summary>
-                  <div className="mt-2 grid gap-2">
-                    {airline.slice(3).map((o, i) => (
-                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />
-                    ))}
-                  </div>
-                </details>
-              )}
-              <p className="text-xs text-muted">
-                Opens the airline&apos;s cart in a new tab with these flights through Google&apos;s booking link. Google shows whole-unit prices, so the airline&apos;s total can differ by cents. Check the total there before paying.
-              </p>
-            </div>
-          ) : (
-            <p>This check returned no online airline checkout for the selected flights.</p>
-          )}
-          {offline.length > 0 && (
-            <details>
-              <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
-                Airline quotes without online checkout ({offline.length})
-              </summary>
-              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />)}
-            </details>
-          )}
-          {others.length > 0 && (
-            <details>
-              <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
-                Other sellers ({others.length}, not the airline, no booking link)
-              </summary>
-              <ul className="text-muted">
-                {others.map((o, i) => (
-                  <li key={i}>
-                    {o.seller}: {formatMoney(o.price, c.currency)}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {twin && !expired && <MarketCompare key={c.checkedAt} token={token} twin={twin} primary={c} primaryMarket={c.market} />}
-          {c.notes.map((n) => (
-            <p key={n} className="text-xs text-muted">{n}</p>
-          ))}
-        </div>
+        <BookingCheckView c={c} expired={expired} expiresAt={expiresAt} onExpired={expire}
+          extra={twin && <MarketCompare key={c.checkedAt} token={token} twin={twin} primary={c} primaryMarket={c.market} />} />
       )}
     </div>
+  );
+}
+
+/** A fresh airline booking check: verification checklist, exact flights, and airline-direct fares. Presentational. */
+export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { c: BookingCheck; expired: boolean; expiresAt?: string; onExpired: () => void; extra?: ReactNode }) {
+  const expire = onExpired;
+  const { online: airline, offline, agencies: others, lowestComparable, coverage } = groupBookingOptions(c.options);
+  const lowestFare = airline[0];
+  return (
+      <div className="grid gap-3 rounded-2xl border border-accent/25 bg-canvas/70 p-3 text-sm sm:p-4" data-testid="booking-check">
+        <div className="flex items-center gap-3">
+          <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${expired ? "bg-amber-500/15 text-amber-300" : "bg-success/15 text-emerald-300"}`}>
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Zm-3-10 2 2 4-4" /></svg>
+          </span>
+          <div>
+            <p className="font-display text-lg font-bold italic leading-tight">{expired ? "Quote expired" : "Deal checked"}</p>
+            <p className="text-xs text-muted">Fresh airline prices for these exact flights</p>
+          </div>
+        </div>
+        <ul className="grid gap-1.5 sm:grid-cols-2" aria-label="What was checked">
+          <Check ok={!expired}>{expired ? "Price check expired: refresh" : `Price re-checked ${timeAgo(c.checkedAt)}`}</Check>
+          <Check ok={Boolean(lowestFare)}>{lowestFare ? `Total for ${c.adults} traveller${c.adults > 1 ? "s" : ""} incl. taxes: from ${formatMoney(lowestFare.price, c.currency)}` : "No online airline fare returned"}</Check>
+          <Check ok={airline.length > 0}>{airline.length ? `Sold by the airline (${[...new Set(airline.map((o) => o.seller))].join(", ")})` : "No airline-direct checkout"}</Check>
+          <Check ok={coverage.onlineFares > 0 && coverage.baggageConfirmed === coverage.onlineFares}>{coverage.onlineFares > 0 && coverage.baggageConfirmed === coverage.onlineFares ? "Baggage reported for every fare" : "Baggage not confirmed for every fare"}</Check>
+        </ul>
+        <p role="status" className="text-xs text-muted">
+          Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · market {c.market.toUpperCase()} · {c.currency}
+          {lowestFare ? ` · ${airline.length} online airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(lowestFare.price, c.currency)}` : " · no online airline fare returned"}
+        </p>
+        <p className="text-xs text-muted">
+          Market is the supplier&apos;s country setting, not a claim that you are located there or eligible for every local payment rule.
+        </p>
+        {expired && (
+          <Notice tone="warning">
+            This airline quote expired. Refresh it before opening checkout so the flights and price are checked again.
+          </Notice>
+        )}
+        {airline.length > 0 && (
+          <Notice tone={coverage.baggageComparable ? "info" : "warning"}>
+            {coverage.baggageComparable && lowestComparable
+              ? `Lowest comparable airline fare: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}; all report the same baggage policy.`
+              : `No cheapest all-in airline is labeled. Totals exclude bag fees: baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares and the policies differ or are incomplete.`}
+            {" "}Coverage: {coverage.airlineSellers} airline seller{coverage.airlineSellers !== 1 ? "s" : ""}; fare rules reported for {coverage.termsConfirmed} of {coverage.onlineFares}. Agencies are excluded.
+          </Notice>
+        )}
+        <ol className="grid gap-0 rounded-xl border border-line bg-surface p-3" aria-label="Flights in this booking">
+          {c.segments.map((s, i) => (
+            <li key={s.flight + s.depart} className="relative grid grid-cols-[auto_1fr] gap-x-3 pb-3 last:pb-0">
+              <span aria-hidden className="relative flex flex-col items-center">
+                <span className="mt-1 size-2.5 rounded-full border-2 border-accent bg-surface" />
+                {i < c.segments.length - 1 && <span className="w-px flex-1 bg-line" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold">{s.from} {s.depart.slice(11) || s.depart} → {s.to} {s.arrive.slice(-5)}</span>
+                <span className="block text-xs text-muted">{s.depart.slice(0, 10)} · {s.flight} · {s.airline}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {lowestFare && lowestFare.price !== c.searchedPrice && (
+          <Notice tone="warning">
+            Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline total returned is {formatMoney(lowestFare.price, c.currency)} before optional extras.
+          </Notice>
+        )}
+        {airline.length ? (
+          <div className="grid gap-2">
+            <p className="font-semibold">Book directly with the airline</p>
+            {airline.slice(0, 3).map((o, i) => (
+              <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />
+            ))}
+            {airline.length > 3 && (
+              <details>
+                <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent-strong">
+                  Show {airline.length - 3} more fare type{airline.length - 3 > 1 ? "s" : ""}
+                </summary>
+                <div className="mt-2 grid gap-2">
+                  {airline.slice(3).map((o, i) => (
+                    <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />
+                  ))}
+                </div>
+              </details>
+            )}
+            <p className="text-xs text-muted">
+              Opens the airline&apos;s cart in a new tab with these flights through Google&apos;s booking link. Google shows whole-unit prices, so the airline&apos;s total can differ by cents. Check the total there before paying.
+            </p>
+          </div>
+        ) : (
+          <p>This check returned no online airline checkout for the selected flights.</p>
+        )}
+        {offline.length > 0 && (
+          <details>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
+              Airline quotes without online checkout ({offline.length})
+            </summary>
+            {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />)}
+          </details>
+        )}
+        {others.length > 0 && (
+          <details>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
+              Other sellers ({others.length}, not the airline, no booking link)
+            </summary>
+            <ul className="text-muted">
+              {others.map((o, i) => (
+                <li key={i}>
+                  {o.seller}: {formatMoney(o.price, c.currency)}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {!expired && extra}
+        {c.notes.map((n) => (
+          <p key={n} className="text-xs text-muted">{n}</p>
+        ))}
+      </div>
+
   );
 }
 

@@ -125,3 +125,7 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 ## Exact booking recheck follow-up
 - Scoped booking checks and signed return selections to the full signed search quote. Rechecks enforce leg count, flight numbers, travel dates and actual endpoint airports, and discard previous checkout options when a new check is rate-limited or the selection is invalid.
 - Added regression cases to `serpapi.test.ts`. Ran the modified booking action and provider in a Node 24 isolated harness with mocked supplier responses. Verified same-quote cache reuse, USD/EUR isolation, return selection binding, valid round trip, altered travel date, changed return airport, and collapsed legs. No live API call; project dependencies unavailable here. Run `npm run check` on the integrated branch before merge.
+
+## Online airline price comparison
+- The booking panel now ranks only airline quotes with a validated online handoff. Phone-only, unlinked airline, and agency quotes remain visible separately. Unknown baggage and fare rules are labeled. The comparison describes differences against the initial search without asserting the same fare brand changed price.
+- Added booking-options.ts and two regression tests. Both test bodies passed in an isolated Node 24 harness; the full npm check and browser run remain pending on this branch. No supplier request or checkout was made.

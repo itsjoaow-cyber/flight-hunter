@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { publisherPost } from "@/lib/search/published-lead";
 
 type Lead = { title: string; url: string; published: number; categories: string[] };
 
@@ -53,7 +55,7 @@ export default function PublicDeals() {
   return (
     <section className="mx-auto grid max-w-3xl gap-4">
       <h1 className="text-3xl font-bold">Public flight deals</h1>
-      <p>Recent leads from The Flight Deal. Open the original post to check dates and availability.</p>
+      <p>Recent leads from The Flight Deal. Choose a trip to search current prices.</p>
       <label className="grid gap-1 font-medium">
         Search published deals
         <input type="search" value={query} onChange={e => setQuery(e.target.value)}
@@ -72,6 +74,13 @@ export default function PublicDeals() {
             <a href={lead.url} className="font-semibold hover:underline">{lead.title}</a>
             <span className="text-sm">The Flight Deal · {Number.isFinite(lead.published)
               ? new Date(lead.published).toLocaleDateString() : "Date unavailable"} · Fare unverified</span>
+            {publisherPost(lead.url) && (
+              <Link href={`/search?${new URLSearchParams({ lead: lead.title, source: lead.url })}`} prefetch={false}
+                aria-label={`Check this trip: ${lead.title}`}
+                className="justify-self-start py-2 text-sm font-semibold text-accent-strong underline-offset-2 hover:underline dark:text-orange-300">
+                Check this trip
+              </Link>
+            )}
           </li>
         ))}
       </ul>

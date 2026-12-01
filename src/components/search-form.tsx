@@ -30,7 +30,9 @@ const codesFrom = (s?: string) =>
     .split(/[\s,]+/)
     .filter((c) => /^[A-Z]{3}$/.test(c) && c !== "ANY");
 
-export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Record<string, string>; serverErrors?: SearchErrors }) {
+export function SearchForm({ initial = {}, serverErrors = {}, source }: {
+  initial?: Record<string, string>; serverErrors?: SearchErrors; source?: string;
+}) {
   const [errors, setErrors] = useState<SearchErrors>(serverErrors);
   const [anywhere, setAnywhere] = useState((initial.to ?? "").toUpperCase() === "ANY");
   const [mode, setMode] = useState(initial.dateMode === "flexible" ? "flexible" : "exact");
@@ -57,6 +59,7 @@ export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Reco
         }
       }}
     >
+      {source && <input type="hidden" name="source" value={source} />}
       <input type="hidden" name="origin" value={origin} />
       <input type="hidden" name="to" value={anywhere ? "ANY" : dests.join(",")} />
       <div className="grid gap-3 md:grid-cols-[1fr_1.3fr]">

@@ -11,12 +11,37 @@ import { signToken } from "@/lib/auth/sign";
 import { airports } from "@/lib/airports/server";
 import { runSearch } from "@/lib/providers";
 import { rateLimit } from "@/lib/rate-limit";
+import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
 
 export const metadata: Metadata = { title: "Search deals" };
 
+function PublishedSource({ source }: { source: string }) {
+  return (
+    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      Published fares may have changed. <a href={source} className="underline">View the original post</a>
+    </p>
+  );
+}
+
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])) as Record<string, string>;
+  const source = publisherPost(raw.source);
+  if (source && raw.lead) {
+    const route = publishedRoute(raw.lead, airports);
+    return (
+      <div className="mx-auto grid max-w-3xl gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Check this trip</h1>
+        <PublishedSource source={source} />
+        <Card>
+          <SearchForm initial={route} source={source} serverErrors={{
+            origin: route.origin ? undefined : "Choose a departure airport for this lead.",
+            to: route.to ? undefined : "Choose a destination airport for this lead.",
+          }} />
+        </Card>
+      </div>
+    );
+  }
   const parsed = parseSearch(raw, new Date(), airports);
   const session = await getSession();
 
@@ -26,7 +51,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <h1 className="text-2xl font-semibold tracking-tight">Refine your search</h1>
         <Notice tone="warning">A few details need fixing before we can search.</Notice>
         <Card>
-          <SearchForm initial={raw} serverErrors={parsed.errors} />
+          <SearchForm initial={raw} serverErrors={parsed.errors} source={source} />
         </Card>
       </div>
     );
@@ -61,13 +86,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <p className="mt-1 text-xs text-zinc-500" data-testid="searched-places">
             From {label(input_.origin)} to {input_.destinations[0] === "ANY" ? "anywhere" : input_.destinations.map(label).join("; ")}
           </p>
+          {source && <PublishedSource source={source} />}
         </div>
         <details className="group lg:max-w-xl">
           <summary className="inline-flex min-h-10 cursor-pointer list-none items-center rounded-full border border-zinc-300 px-4 text-sm font-medium dark:border-zinc-700">
             Edit search
           </summary>
           <Card className="mt-3">
-            <SearchForm initial={raw} />
+            <SearchForm initial={raw} source={source} />
           </Card>
         </details>
       </div>

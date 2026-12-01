@@ -72,3 +72,8 @@ _Last updated: 2026-11-29 by Claude Code (Opus 5.5). All work is committed on br
 - Refined the shared typography and loaded the Geist assets included in the installed Next.js distribution. Check those font paths when upgrading Next.js.
 - Verified npm run lint, npm run typecheck, and 53 Vitest tests. Tested the actual search-form components in an offline Chrome preview at 375px and 1080px, including flexible, one-way, metro suggestions, and the weekend shortcut.
 - Full Next.js production build remains unverified. Turbopack could not connect to its CSS worker in the isolated environment. After applying the patch to the active branch, run npm run check and test the normal search page.
+
+## Issue #9: README demo walkthrough (2026-12-01, branch `bridge/issue-9`)
+- Docs only: added "Walkthrough: your first demo fare (EWR → CDG)" under the README quick start. It covers Ana (demo) sign-in, EWR/CDG pickers, a future **Departure**, **Hunt for deals**, and the **Sample data, not a real fare** badge.
+- Labels were copied from `login/page.tsx`, `search-form.tsx`, `trip-calendar.tsx`, `search/page.tsx` and `deal-card.tsx`. Not followed in a live browser.
+- Commands: `npm run check` and `npm test` both failed immediately with "'eslint' / 'vitest' is not recognized" because `node_modules` isn't installed in this worktree. `npm ci` needed approval and was not run. **Next step:** `npm ci`, then `npm run check` and `npm test`.

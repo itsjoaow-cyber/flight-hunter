@@ -13,6 +13,8 @@ import { ProviderError, providerFetch, type FlightProvider } from "./types";
 export const SERPAPI_MAX_REQUESTS = 2;
 /** The only booking endpoint a handoff form may post to. */
 export const GOOGLE_BOOKING_URL = "https://www.google.com/travel/clk/f";
+/** Direct-checkout links are deliberately short-lived; the airline still makes the final price authoritative. */
+export const BOOKING_HANDOFF_TTL_MS = 2 * 60_000;
 
 const CLASS: Record<Cabin, string> = { economy: "1", premium_economy: "2", business: "3", first: "4" };
 
@@ -156,6 +158,8 @@ export interface BookingOption {
 }
 export interface BookingCheck {
   checkedAt: string;
+  /** After this time the UI must suppress handoff links and require a fresh supplier check. */
+  expiresAt: string;
   currency: string;
   adults: number;
   searchedPrice: number;
@@ -275,5 +279,15 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
     });
   }
   options.sort((a, b) => Number(b.airline) - Number(a.airline) || a.price - b.price);
-  return { checkedAt: new Date().toISOString(), currency: deal.currency, adults: deal.adults, searchedPrice: ret?.price ?? deal.priceTotal, segments, options, notes: [...new Set(notes)] };
+  const checkedAt = new Date();
+  return {
+    checkedAt: checkedAt.toISOString(),
+    expiresAt: new Date(checkedAt.getTime() + BOOKING_HANDOFF_TTL_MS).toISOString(),
+    currency: deal.currency,
+    adults: deal.adults,
+    searchedPrice: ret?.price ?? deal.priceTotal,
+    segments,
+    options,
+    notes: [...new Set(notes)],
+  };
 }

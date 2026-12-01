@@ -14,6 +14,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
 import { formatDate, formatMoney } from "@/lib/format";
+import { MARKET_LABELS } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Search deals" };
 
@@ -94,6 +95,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     input_.oneWay ? "One-way" : "Round trip",
     `${input_.adults} ${input_.adults > 1 ? "adults" : "adult"}`,
     input_.cabin.replace("_", " ").replace(/^\w/, (x) => x.toUpperCase()),
+    `Market: ${MARKET_LABELS[input_.market ?? "us"]}`,
+    `Currency: ${input_.currency}`,
     ...(input_.directOnly ? ["Nonstop only"] : []),
     ...(input_.maxPrice ? [`Under ${formatMoney(input_.maxPrice, input_.currency)}`] : []),
   ];

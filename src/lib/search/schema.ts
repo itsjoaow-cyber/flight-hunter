@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CABINS, CURRENCIES, type SearchInput } from "@/lib/types";
+import { CABINS, CURRENCIES, MARKET_CODES, type SearchInput } from "@/lib/types";
 
 const iata = z
   .string()
@@ -30,6 +30,7 @@ const raw = z.object({
   cabin: z.preprocess(blankToUndef, z.enum(CABINS).default("economy")),
   maxPrice: z.preprocess(blankToUndef, z.coerce.number().positive("Budget must be positive").max(100000).optional()),
   currency: z.preprocess(blankToUndef, z.enum(CURRENCIES).default("EUR")),
+  market: z.preprocess(blankToUndef, z.enum(MARKET_CODES).default("us")),
   direct: flag,
 });
 
@@ -86,6 +87,7 @@ export function parseSearch(input: Record<string, unknown>, now = new Date(), pl
     cabin: v.cabin,
     maxPrice: v.maxPrice,
     currency: v.currency,
+    market: v.market,
     directOnly: v.direct,
   };
 
@@ -149,6 +151,7 @@ export function searchToParams(s: SearchInput): URLSearchParams {
   p.set("cabin", s.cabin);
   set("maxPrice", s.maxPrice);
   p.set("currency", s.currency);
+  p.set("market", s.market ?? "us");
   return p;
 }
 

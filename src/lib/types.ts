@@ -3,6 +3,21 @@ export const CABINS: Cabin[] = ["economy", "premium_economy", "business", "first
 export const CURRENCIES = ["EUR", "USD", "GBP"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
+export const MARKET_CODES = ["us", "gb", "fr", "de", "br", "ca", "jp", "au", "in", "ae"] as const;
+export type Market = (typeof MARKET_CODES)[number];
+export const MARKET_LABELS: Record<Market, string> = {
+  us: "United States",
+  gb: "United Kingdom",
+  fr: "France",
+  de: "Germany",
+  br: "Brazil",
+  ca: "Canada",
+  jp: "Japan",
+  au: "Australia",
+  in: "India",
+  ae: "United Arab Emirates",
+};
+
 /** Validated search the user asked for. */
 export interface SearchInput {
   origin: string;
@@ -20,6 +35,8 @@ export interface SearchInput {
   cabin: Cabin;
   maxPrice?: number;
   currency: Currency;
+  /** Country market / point of sale requested from providers that support it. */
+  market?: Market;
   directOnly: boolean;
 }
 
@@ -47,6 +64,8 @@ export interface Deal {
   /** True when the total was derived (e.g. per-adult cached price × adults). */
   priceIsEstimate: boolean;
   currency: string;
+  /** Country market used to source this fare, when the provider supports it. */
+  market?: Market;
   adults: number;
   cabin: Cabin;
   stops: number;

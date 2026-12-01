@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { airports } from "@/lib/airports/server";
 import { datePairs } from "@/lib/search/schema";
-import type { Cabin, Deal, SearchInput } from "@/lib/types";
+import type { Cabin, Deal, Market, SearchInput } from "@/lib/types";
 import { ProviderError, providerFetch, type FlightProvider } from "./types";
 
 /**
@@ -73,7 +73,7 @@ export function mapSerpItinerary(it: SerpItinerary, ctx: { input: SearchInput; d
   if (!ref) return null;
   const flightNumbers = segs.map((s) => s.flight_number);
   return {
-    id: `serpapi:${createHash("sha256").update([ctx.depart, ctx.ret ?? "", ctx.input.adults, ctx.input.cabin, ...flightNumbers].join("|")).digest("hex").slice(0, 20)}`,
+    id: `serpapi:${createHash("sha256").update([ctx.depart, ctx.ret ?? "", ctx.input.adults, ctx.input.cabin, ctx.input.currency, ctx.input.market ?? "us", ...flightNumbers].join("|")).digest("hex").slice(0, 20)}`,
     provider: "serpapi",
     providerName: "Google Flights via SerpApi",
     dataKind: "live",
@@ -85,6 +85,7 @@ export function mapSerpItinerary(it: SerpItinerary, ctx: { input: SearchInput; d
     // Round trips: the price is Google's cheapest pairing for this outbound; the return isn't chosen yet.
     priceIsEstimate: Boolean(ctx.ret),
     currency: ctx.input.currency,
+    market: ctx.input.market ?? "us",
     adults: ctx.input.adults,
     cabin: ctx.input.cabin,
     stops: segs.length - 1,
@@ -123,6 +124,7 @@ export const serpapiProvider: FlightProvider = {
             ...(ret ? { return_date: ret, type: "1" } : { type: "2" }),
             adults: String(input.adults),
             currency: input.currency,
+            gl: input.market ?? "us",
             travel_class: CLASS[input.cabin],
             stops: input.directOnly ? "1" : "0",
           },
@@ -161,6 +163,7 @@ export interface BookingCheck {
   /** After this time the UI must suppress handoff links and require a fresh supplier check. */
   expiresAt: string;
   currency: string;
+  market: Market;
   adults: number;
   searchedPrice: number;
   segments: BookingSegment[];
@@ -211,6 +214,7 @@ const checkParams = (deal: Deal) => ({
   ...(deal.returnDate ? { return_date: deal.returnDate, type: "1" } : { type: "2" }),
   adults: String(deal.adults),
   currency: deal.currency,
+  gl: deal.market ?? "us",
   travel_class: CLASS[deal.cabin],
   no_cache: "true",
 });
@@ -287,6 +291,7 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
     checkedAt: checkedAt.toISOString(),
     expiresAt: new Date(checkedAt.getTime() + BOOKING_HANDOFF_TTL_MS).toISOString(),
     currency: deal.currency,
+    market: deal.market ?? "us",
     adults: deal.adults,
     searchedPrice: ret?.price ?? deal.priceTotal,
     segments,

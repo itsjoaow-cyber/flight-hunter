@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
-import { BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary } from "./serpapi";
+import { BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
@@ -10,7 +10,7 @@ const out = seg("B6 1057", "JFK", "AUA", "2027-03-05 09:30", "2027-03-05 15:18")
 const back = seg("B6 1058", "AUA", "JFK", "2027-03-08 16:45", "2027-03-08 20:32");
 const input: SearchInput = {
   origin: "NYC", destinations: ["AUA"], dateMode: "exact", departDate: "2027-03-05", returnDate: "2027-03-08",
-  oneWay: false, adults: 2, cabin: "economy", currency: "USD", directOnly: false,
+  oneWay: false, adults: 2, cabin: "economy", currency: "USD", market: "br", directOnly: false,
 };
 
 const deal = (over: Partial<Deal> = {}): Deal => ({
@@ -49,9 +49,12 @@ afterEach(() => {
 describe("SerpApi Google Flights", () => {
   it("maps actual airports, flight numbers and a return-pending round-trip price", () => {
     const d = deal();
-    expect(d).toMatchObject({ origin: "JFK", destination: "AUA", flightNumbers: ["B6 1057"], carrier: "JetBlue", priceTotal: 1011, priceIsEstimate: true, dataKind: "live", providerRef: "d:dep_token_abc123", stops: 0, departTime: "09:30", arriveTime: "15:18", arriveDayOffset: undefined });
+    expect(d).toMatchObject({ origin: "JFK", destination: "AUA", flightNumbers: ["B6 1057"], carrier: "JetBlue", priceTotal: 1011, priceIsEstimate: true, dataKind: "live", market: "br", providerRef: "d:dep_token_abc123", stops: 0, departTime: "09:30", arriveTime: "15:18", arriveDayOffset: undefined });
     const overnight = mapSerpItinerary({ flights: [{ ...out, arrival_airport: { id: "AUA", time: "2027-03-06 00:40" } }], price: 900, departure_token: "dep_token_abc123" }, { input, depart: "2027-03-05", ret: "2027-03-08", fetchedAt: "x" });
     expect(overnight?.arriveDayOffset).toBe(1);
+    const usMarket = mapSerpItinerary({ flights: [out], price: 1011, departure_token: "dep_token_abc123" },
+      { input: { ...input, market: "us" }, depart: "2027-03-05", ret: "2027-03-08", fetchedAt: "x" });
+    expect(usMarket?.id).not.toBe(d.id);
     expect(mapSerpItinerary({ flights: [out] }, { input, depart: "2027-03-05", fetchedAt: "x" })).toBeNull();
   });
 
@@ -67,11 +70,23 @@ describe("SerpApi Google Flights", () => {
     expect(handoffToken({ url: GOOGLE_BOOKING_URL })).toBeUndefined();
   });
 
+  it("uses the selected market independently from currency in the initial search", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const calls = stubSerp({ best_flights: [{ flights: [out], price: 500, booking_token: "booking_tok_500" }] });
+    const oneWay = { ...input, oneWay: true, returnDate: undefined };
+    const deals = await serpapiProvider.search(oneWay, AbortSignal.timeout(1000));
+    expect(calls[0].searchParams.get("gl")).toBe("br");
+    expect(calls[0].searchParams.get("currency")).toBe("USD");
+    expect(deals[0]).toMatchObject({ market: "br", currency: "USD", priceTotal: 500 });
+  });
+
   it("lists return flights for the outbound, cheapest first", async () => {
     vi.stubEnv("SERPAPI_API_KEY", "test-key");
     const calls = stubSerp(returns);
     const list = await listSerpReturns(deal(), AbortSignal.timeout(1000));
     expect(calls[0].searchParams.get("departure_token")).toBe("dep_token_abc123");
+    expect(calls[0].searchParams.get("gl")).toBe("br");
+    expect(calls[0].searchParams.get("currency")).toBe("USD");
     expect(list.map((r) => [r.price, r.bookingToken, r.segments[0].flight, r.segments[0].depart])).toEqual([
       [1011, "book_tok_1011", "B6 1058", "2027-03-08 16:45"],
       [1200, "pricier_tok_1200", "B6 1058", "2027-03-08 16:45"],
@@ -90,7 +105,9 @@ describe("SerpApi Google Flights", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].searchParams.get("booking_token")).toBe("book_tok_1011");
     expect(calls[0].searchParams.get("adults")).toBe("2");
+    expect(calls[0].searchParams.get("gl")).toBe("br");
     expect(c.searchedPrice).toBe(1011);
+    expect(c.market).toBe("br");
     expect(Date.parse(c.expiresAt) - Date.parse(c.checkedAt)).toBe(BOOKING_HANDOFF_TTL_MS);
     expect(c.segments.map((s) => s.flight)).toEqual(["B6 1057", "B6 1058"]);
     expect(c.options.map((o) => [o.seller, o.fareBrand, o.price, Boolean(o.handoffToken)])).toEqual([

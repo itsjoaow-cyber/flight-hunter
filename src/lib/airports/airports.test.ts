@@ -6,6 +6,14 @@ const idx = createIndex(data as unknown as AirportData);
 const codes = (q: string, n = 8) => idx.search(q, n).map((p) => p.code);
 
 describe("airport search", () => {
+  it("finds airports by exact country name, below city and airport-name matches", () => {
+    expect(codes("Aruba")).toEqual(["AUA"]);
+    expect(codes("aruba")[0]).toBe("AUA");
+    expect(codes("Brazil").length).toBeGreaterThan(0); // largest airports first
+    expect(codes("Paris")[0]).toBe("PAR"); // city still wins
+    expect(codes("Arub")).toEqual([]); // country needs the full name
+  });
+
   it("puts an exact code match first", () => {
     expect(idx.search("EWR")[0]).toMatchObject({ code: "EWR", name: "Newark Liberty International Airport", city: "Newark", region: "NJ", country: "United States" });
     expect(codes("ewr").slice(0, 2)).toEqual(["EWR", "NYC"]);

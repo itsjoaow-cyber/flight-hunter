@@ -40,6 +40,7 @@ interface Entry {
   words: string[];
   city: string;
   metroName: string;
+  country: string;
 }
 
 export interface AirportIndex {
@@ -65,6 +66,7 @@ export function createIndex(data: AirportData): AirportIndex {
     words: normalize(place.name).split(" "),
     city: normalize(place.city),
     metroName: place.kind === "metro" ? normalize(place.city) : normalize(place.metroName ?? ""),
+    country: normalize(place.country),
   }));
 
   function score(e: Entry, q: string, qCode: string): number {
@@ -83,6 +85,8 @@ export function createIndex(data: AirportData): AirportIndex {
     if (e.metroName && e.metroName.startsWith(q)) s = Math.max(s, 645);
     if (e.name.startsWith(q) || (q.length >= 2 && e.words.some((w) => w.startsWith(q)))) s = Math.max(s, 500);
     else if (q.length >= 3 && e.name.includes(q)) s = Math.max(s, 300);
+    // "Aruba" → AUA: an exact country name lists that country's airports (largest first), below any name match.
+    if (q.length >= 4 && e.country === q) s = Math.max(s, 250);
     return s;
   }
 

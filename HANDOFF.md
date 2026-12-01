@@ -258,3 +258,7 @@ Copy `.env.local` from `work/flight-hunter-pr2` only if you need live calls (Ser
 Report findings as a PR #7 review comment with exact repro steps. Write fixes on your own branch off `feat/market-compare` and open a separate PR. Claude will read your diff and run the tests before integrating.
 
 **Next improvement candidates (after review):** (1) flexible-date + nearby-airport search with the same quota cap; (2) publisher "Check this trip" leads → in-app recheck with the comparison; (3) country-name search in the airport picker ("Aruba" finds nothing today); (4) separate-ticket ideas, labelled with the actual ticketed destination and restrictions, counted as savings only when offers are comparable.
+
+
+## Airport picker: country-name search (2026-12-01, Claude Code)
+Branch `fix/airport-country-search`, stacked on `feat/market-compare`. During the live run, typing "Aruba" found no airport (only "Oranjestad" or "AUA" worked). Now an exact, full country name scores below city and airport-name matches (largest airports first), so "Aruba" → AUA and "Paris" still puts PAR first. Test added in `airports.test.ts`. `npm run check` exit 0 (102 tests). Browser: typing "Aruba" in the home destination picker now suggests "Oranjestad, Aruba". Selected as the next improvement because it was a real blocker in the very flow João uses. Bigger candidates are listed in the GPT handoff above.

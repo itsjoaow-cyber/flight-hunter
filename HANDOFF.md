@@ -164,3 +164,11 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 - The booking cache now expires five seconds before the two-minute airline handoff. This prevents the expiry-triggered `Refresh airline prices` action from racing the cache and receiving the same quote it is replacing.
 - Added an action-level fake-clock regression test with the real signed quote key and cache path: the response is reused at 114,999 ms, then a new mocked supplier request is required at 115,001 ms and receives a fresh two-minute handoff lifetime.
 - GitHub Actions run 46694127908 passed: production audit found 0 vulnerabilities, ESLint and TypeScript passed, all 91 tests in 10 files passed, and the Next.js production build generated all 15 routes. No live provider quota or checkout was used.
+
+
+## Point-of-sale market is separate from currency
+- Added an explicit market selector for the United States, United Kingdom, France, Germany, Brazil, Canada, Japan, Australia, India and the United Arab Emirates. The selected market is preserved in saved/rerun URLs and shown separately from the display currency in search details.
+- SerpApi's Google Flights request now sends the selected two-letter market as `gl` on both initial search and every no-cache return/booking recheck. Fare IDs include both market and currency so the same flights from different points of sale cannot collide.
+- The airline-check panel records the market used and explains that it is a supplier country setting, not proof of physical location or eligibility for local residency/payment rules. Other providers continue to ignore the optional setting unless they explicitly support it.
+- This follows SerpApi's official Google Flights parameters: `gl` defines the country/market while `currency` independently defines the returned-price currency. Sources checked 2026-12-01: https://serpapi.com/google-flights-api and https://serpapi.com/google-countries.
+- Regression coverage validates the curated market list, defaults old saved searches to the U.S. market, preserves explicit markets through URLs, proves initial search and fresh checkout requests carry `gl`, and separates fare IDs by market. No claim is made that a different market is cheaper; exact prices still require a current supplier result and airline checkout recheck.

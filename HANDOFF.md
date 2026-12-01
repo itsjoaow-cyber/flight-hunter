@@ -138,3 +138,10 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 ## Short-lived airline checkout quotes
 - Airline-direct checkout handoffs now expire two minutes after the supplier check. The UI removes every airline checkout button at expiry, shows a warning, and requires a new supplier request before reopening checkout. Each form also checks the deadline at submission time, so background-tab timer throttling cannot send a stale handoff. The server cache uses the same two-minute limit, so the refresh cannot silently reuse the prior ten-minute response.
 - Added a provider regression assertion that `expiresAt - checkedAt` equals the shared handoff TTL. Performed exact source-transform assertions for all five edits. Full `npm run check`, browser timer behavior, and a new live checkout remain pending because this remote workspace has no project checkout or dependencies; no live quota was consumed.
+
+
+## GitHub CI verification
+- Added `.github/workflows/ci.yml` with read-only repository permissions, exact `npm ci` installation, Node 24, a production-dependency audit, and the full `npm run check` on pull requests and `main`.
+- Updated the workflow to the current Node-24-backed `actions/checkout@v7` and `actions/setup-node@v7` after the first run exposed deprecation warnings from v4.
+- GitHub Actions run 46660002639 passed on the PR merge commit: the production audit found 0 vulnerabilities; ESLint and `tsc --noEmit` passed; all 88 tests in 10 files passed; Next.js 16.4.6 compiled and generated all 15 routes. `npm ci` still reports three development-tool advisories (one moderate, two critical), but `npm audit --omit=dev --audit-level=high` confirms none are in production dependencies.
+- No SerpApi request or airline checkout was made. Remaining for this branch: exercise the two-minute expiry in a browser and complete one fresh live airline-cart verification before merge.

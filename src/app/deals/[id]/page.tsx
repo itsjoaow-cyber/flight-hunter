@@ -102,7 +102,6 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             <BookingLink deal={d} />
           </div>
         </div>
-        <p className="mt-3 text-xs text-zinc-500">Flight Hunter doesn&apos;t sell tickets. The link opens an external site where the final price and availability are confirmed.</p>
         {saved.note && <p className="mt-4 rounded-xl bg-zinc-100 p-3 text-sm dark:bg-zinc-800">“{saved.note}”</p>}
         {can.deleteItem(saved, user.id, group?.myRole) && (
           <ActionForm action={deleteDeal} hidden={{ id: saved.id, redirect: "1" }} confirm="Remove this saved fare?" className="mt-4">

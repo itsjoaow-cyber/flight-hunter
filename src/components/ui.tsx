@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 const base = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
 export const btn = {
-  // Light: deep orange keeps white text above 4.5:1. Dark: bright orange with dark text.
-  primary: `${base} min-h-11 bg-accent-strong px-5 py-2.5 text-white shadow-sm shadow-accent/20 hover:brightness-110 dark:bg-accent dark:text-zinc-950`,
+  // Electric cyan with midnight text (about 9:1 contrast).
+  primary: `${base} min-h-11 bg-accent px-5 py-2.5 text-[#021022] shadow-md shadow-accent/25 hover:brightness-110`,
   secondary: `${base} min-h-11 border border-line bg-surface px-4 py-2 font-medium text-ink hover:border-muted/50 hover:bg-soft`,
   ghost: `${base} min-h-11 px-2.5 py-2 font-medium text-muted hover:bg-soft hover:text-ink sm:px-3`,
   danger: `${base} min-h-11 px-3 py-2 font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950`,

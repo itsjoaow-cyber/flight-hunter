@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { ProviderStatus } from "@/components/provider-status";
 import { SearchForm } from "@/components/search-form";
+import { Icon, type IconName } from "@/components/icons";
+import { Logo } from "@/components/logo";
+import { ParisNight } from "@/components/paris-night";
 import { Card } from "@/components/ui";
 import { getSession } from "@/lib/auth/session";
 import { providerStatus } from "@/lib/providers";
@@ -13,6 +16,14 @@ const IDEAS = [
   { label: "NYC → Lisbon, one week", q: { origin: "NYC", to: "LIS", dateMode: "flexible", from: plus(30), until: plus(90), tripMin: "6", tripMax: "8", adults: "1", currency: "USD" } },
   { label: "NYC → Reykjavík weekend", q: { origin: "NYC", to: "KEF", dateMode: "flexible", from: plus(30), until: plus(75), tripMin: "3", tripMax: "4", adults: "1", currency: "USD" } },
 ];
+// Only claims backed by shipped features; "live" ones need the airline-direct source configured.
+const FEATURES: { icon: IconName; title: string; text: string; live?: boolean }[] = [
+  { icon: "shield", title: "Book direct", text: "Check a fare, then continue to the airline's checkout with your exact flights picked.", live: true },
+  { icon: "tag", title: "Honest prices", text: "Every fare shows its source, when it was checked, and whether it is live, cached or sample." },
+  { icon: "globe", title: "Compare markets", text: "Price the same trip in a second country's market and see whether anything really differs." },
+  { icon: "calendar", title: "Flexible dates", text: "Search a window of up to 62 days with the trip length you want." },
+];
+
 export default async function Home() {
   const session = await getSession();
   // Only claim airline-direct handoffs when the source that provides them is configured.
@@ -21,39 +32,58 @@ export default async function Home() {
 
   return (
     <div className="grid gap-10">
-      <section className="grid gap-5 lg:grid-cols-[1fr_1.35fr] lg:items-start lg:gap-8">
-        <div className="min-w-0 lg:pt-6">
-          {direct && <p className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-strong">
-            <span aria-hidden className="size-1.5 rounded-full bg-accent" /> Live prices · book direct with the airline
-          </p>}
-          <h1 className="mt-3 text-3xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
-            Hunt the fares worth leaving for.
+      <section className="hero-bleed relative -mt-6 overflow-hidden sm:-mt-10">
+        <ParisNight className="absolute inset-x-0 top-0 h-[min(780px,100%)] w-full" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_25%,rgb(2_11_25/.55),transparent_65%)]" />
+        <div className="relative mx-auto grid max-w-5xl justify-items-center gap-6 px-4 pb-14 pt-10 text-center sm:pt-16">
+          <h1 className="w-full max-w-xl">
+            <Logo className="brand-glow mx-auto h-auto w-full max-w-[34rem]" tagline />
+            <span className="sr-only">: travel without limits</span>
           </h1>
-          <p className="mt-3 max-w-md text-muted sm:mt-4">
-            {direct ? "Compare live prices for your whole party, see exactly where each number comes from, and continue to the airline with your flights already picked." : "Search flexible dates, see exactly where each price comes from, and shortlist the best ones with your travel crew."}
+          <p className="-mt-2 text-xl font-medium italic tracking-tight sm:text-3xl">
+            Hunt <span className="text-accent">smarter.</span> Fly <span className="text-accent">cheaper.</span> Live <span className="text-accent">more.</span>
           </p>
-          <ul className="chip-row -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Search ideas">
-            {IDEAS.map((i) => (
-              <li key={i.label} className="shrink-0">
-                <Link href={`/search?${new URLSearchParams(i.q)}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium transition-colors hover:border-accent hover:text-accent-strong">
-                  {i.label}
-                </Link>
-              </li>
-            ))}
-            <li className="shrink-0">
-              <Link href="/public-deals" className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-accent-strong hover:underline">
-                Browse the deal feed <span aria-hidden>→</span>
+          {direct && (
+            <p className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent-soft/70 px-3 py-1 text-xs font-semibold text-accent-strong">
+              <span aria-hidden className="size-1.5 rounded-full bg-success" /> Live prices · book direct with the airline
+            </p>
+          )}
+          <div className="glass w-full rounded-3xl p-4 text-left sm:p-6">
+            <h2 className="sr-only">Search flights</h2>
+            <SearchForm />
+            <div className="mt-4 border-t border-line pt-3">
+              <ProviderStatus />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="What NIP Hunter does" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
+        {FEATURES.filter((x) => direct || !x.live).map((x) => (
+          <div key={x.title} className="grid justify-items-center gap-1 px-4 text-center">
+            <Icon name={x.icon} className="size-8 text-accent" />
+            <h2 className="mt-1 font-semibold">{x.title}</h2>
+            <p className="text-sm text-muted">{x.text}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="grid gap-3">
+        <h2 className="text-xl font-bold">Trip ideas</h2>
+        <ul className="chip-row -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Search ideas">
+          {IDEAS.map((i) => (
+            <li key={i.label} className="shrink-0">
+              <Link href={`/search?${new URLSearchParams(i.q)}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium transition-colors hover:border-accent hover:text-accent-strong">
+                <Icon name="plane" className="size-4 text-accent" /> {i.label}
               </Link>
             </li>
-          </ul>
-        </div>
-        <Card className="shadow-lg shadow-black/5 sm:p-6">
-          <h2 className="sr-only">Search flights</h2>
-          <SearchForm />
-          <div className="mt-4 border-t border-line pt-3">
-            <ProviderStatus />
-          </div>
-        </Card>
+          ))}
+          <li className="shrink-0">
+            <Link href="/public-deals" className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-accent-strong hover:underline">
+              Browse the deal feed <span aria-hidden>→</span>
+            </Link>
+          </li>
+        </ul>
       </section>
 
       {session ? (
@@ -107,20 +137,7 @@ export default async function Home() {
             )}
           </Card>
         </section>
-      ) : (
-        <section className="grid gap-4 sm:grid-cols-3">
-          {[
-            ...(direct ? [["Book with the airline", "Check a fare and continue to the airline's own checkout with your exact flights selected. No re-searching."]] : []),
-            ["Honest prices", "Every fare shows its source, when it was checked, and whether it's live, cached or sample data. Price changes are flagged."],
-            ["Plan together", "Private by default. Share searches and fares to a group, then vote."],
-          ].map(([t, d]) => (
-            <Card key={t}>
-              <h2 className="font-semibold">{t}</h2>
-              <p className="mt-1 text-sm text-muted">{d}</p>
-            </Card>
-          ))}
-        </section>
-      )}
+      ) : null}
     </div>
   );
 }

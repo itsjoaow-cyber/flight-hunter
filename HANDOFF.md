@@ -262,3 +262,27 @@ Report findings as a PR #7 review comment with exact repro steps. Write fixes on
 
 ## Airport picker: country-name search (2026-12-01, Claude Code)
 Branch `fix/airport-country-search`, stacked on `feat/market-compare`. During the live run, typing "Aruba" found no airport (only "Oranjestad" or "AUA" worked). Now an exact, full country name scores below city and airport-name matches (largest airports first), so "Aruba" → AUA and "Paris" still puts PAR first. Test added in `airports.test.ts`. `npm run check` exit 0 (102 tests). Browser: typing "Aruba" in the home destination picker now suggests "Oranjestad, Aruba". Selected as the next improvement because it was a real blocker in the very flow João uses. Bigger candidates are listed in the GPT handoff above.
+
+## NIP Hunter brand, phase 1 (Claude Code, 2026-12-01)
+Branch `feat/nip-hunter-brand`, stacked on `fix/airport-country-search` (#8). Owner directive: the three approved reference images (logo, Paris night homepage, mobile app screens) are the visual source of truth.
+
+**Implemented**
+- Design tokens in `src/app/globals.css`: midnight `#020b19`, surface `#07182b`, elevated `#10243a`, cyan `#00bfff`, blue `#008eff`, text `#f5f8fc` / `#a7b7ca`, success `#22c55e`. Always-dark theme: `<html class="dark">` + `@custom-variant dark`, so existing `dark:` badge/notice styles apply on every OS setting. Components kept their semantic classes (`bg-surface`, `text-muted`, `border-line`), so every page re-themed without per-page edits.
+- `src/components/logo.tsx`: `Logo` (white NIP, cyan HUNTER, bold italic, plane on a dashed path, optional TRAVEL WITHOUT LIMITS tagline) and `AppMark`. Standalone SVGs in `public/brand/` (dark/light logo + wordmark, splash, icon); `src/app/icon.svg` replaces `favicon.ico`; manifest uses the icon and navy theme. Removed the unused Next starter SVGs.
+- `src/components/paris-night.tsx`: original vector Paris night scene (lit tower with lattice, Haussmann windows, skyline, dashed flight path). No photos or reference screenshots are embedded.
+- Homepage hero (`src/app/page.tsx`): full-bleed scene, large logo, slogan, glass search panel; feature row only names shipped features ("Book direct" only when SerpApi is configured).
+- Header: logo, Flights / Deals / Group Trips / Saved, Sign in. Phones get a fixed bottom tab bar. Hotels, Cars, Price Alerts are **not** in the nav because they don't exist yet (directive: no fake functionality).
+- Search form: swap button (one origin + one destination), budget/market/compare/currency folded under "More options" (opens automatically when the search uses them or has an error there). Primary button is cyan with midnight text.
+- Brand renamed to NIP Hunter in metadata, footer, privacy page and provider notices. Repo/package names unchanged.
+
+**Verified (browser, no SerpApi calls spent)**
+- Desktop 1280/1440: hero, glass panel, nav render; autocomplete "New York" → NYC all airports, "Aruba" → AUA; swap gives origin AUA / to NYC.
+- Phone 375 and 320: no page-level horizontal overflow (`scrollWidth === innerWidth`), bottom tab bar shows.
+- Demo-mode server (provider keys blanked) for results, login and deal feed pages in the new theme.
+- `npm run check`: exit 0, lint + typecheck + 102 tests in 12 files + build.
+
+**Not done / next**
+- The search form is still a stacked form inside the glass panel, not the single-row bar from the reference. A compact one-row desktop layout is the next design step.
+- Mobile onboarding/splash screen, discovery cards with imagery, flexible calendar with prices, airport comparison screen, dashboard: not started.
+- Logo uses Geist synthesized italic; a licensed display face would match the reference more closely (needs owner choice, no new dependency added).
+- The stacked PRs #1–#8 are still unmerged drafts; main is at the MVP commit. Merging into main needs the owner's go-ahead (the directive says merge "only where authorized").

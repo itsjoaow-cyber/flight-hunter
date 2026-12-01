@@ -4,7 +4,7 @@ import { GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, ma
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
-  flight_number: flight, airline: "JetBlue", departure_airport: { id: from, time: dep }, arrival_airport: { id: to, time: arr },
+  flight_number: flight, travel_class: "Economy", airline: "JetBlue", departure_airport: { id: from, time: dep }, arrival_airport: { id: to, time: arr },
 });
 const out = seg("B6 1057", "JFK", "AUA", "2027-03-05 09:30", "2027-03-05 15:18");
 const back = seg("B6 1058", "AUA", "JFK", "2027-03-08 16:45", "2027-03-08 20:32");
@@ -113,6 +113,16 @@ describe("SerpApi Google Flights", () => {
     ]) {
       stubSerp({ ...booking([option()]), selected_flights: legs });
       await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
+    }
+  });
+
+  it("requires matching cabin evidence on every leg before offering checkout", async () => {
+    const business = { ...out, travel_class: "Business" };
+    expect(mapSerpItinerary({ flights: [business], price: 900, booking_token: "book_tok_1011" },
+      { input, depart: input.departDate!, fetchedAt: "x" })).toBeNull();
+    for (const cabin of ["Premium Economy", "", "First"]) {
+      stubSerp({ ...booking([option()]), selected_flights: [{ flights: [out] }, { flights: [{ ...back, travel_class: cabin }] }] });
+      await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/selected cabin/);
     }
   });
 

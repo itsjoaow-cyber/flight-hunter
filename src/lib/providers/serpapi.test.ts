@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
-import { BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary } from "./serpapi";
+import { BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
@@ -68,6 +68,16 @@ describe("SerpApi Google Flights", () => {
     expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=space%20token" })).toBeUndefined();
     expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=%61bc" })).toBeUndefined();
     expect(handoffToken({ url: GOOGLE_BOOKING_URL })).toBeUndefined();
+  });
+
+  it("uses the selected market independently from currency in the initial search", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const calls = stubSerp({ best_flights: [{ flights: [out], price: 500, booking_token: "booking_tok_500" }] });
+    const oneWay = { ...input, oneWay: true, returnDate: undefined };
+    const deals = await serpapiProvider.search(oneWay, AbortSignal.timeout(1000));
+    expect(calls[0].searchParams.get("gl")).toBe("br");
+    expect(calls[0].searchParams.get("currency")).toBe("USD");
+    expect(deals[0]).toMatchObject({ market: "br", currency: "USD", priceTotal: 500 });
   });
 
   it("lists return flights for the outbound, cheapest first", async () => {

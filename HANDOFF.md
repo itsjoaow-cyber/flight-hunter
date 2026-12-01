@@ -129,3 +129,7 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 ## Online airline price comparison
 - The booking panel now ranks only airline quotes with a validated online handoff. Phone-only, unlinked airline, and agency quotes remain visible separately. Unknown baggage and fare rules are labeled. The comparison describes differences against the initial search without asserting the same fare brand changed price.
 - Added booking-options.ts and two regression tests. Both test bodies passed in an isolated Node 24 harness; the full npm check and browser run remain pending on this branch. No supplier request or checkout was made.
+
+## Cabin verification for airline checkout
+- The SerpApi adapter now checks the cabin of each segment during outbound discovery, return selection and the final booking-options recheck. Missing or mismatched cabin evidence suppresses the handoff. Added regression coverage in `serpapi.test.ts` and checked the supplier's selected-flight travel_class schema at https://serpapi.com/google-flights-booking-options.
+- Executed the changed adapter in an isolated Node 24 test harness with mock supplier data: four supported cabin labels, one matching checkout, four missing/changed return cabins and a mixed return-options list passed. No live quota was consumed. Full app checks and a new live checkout remain pending.

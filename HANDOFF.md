@@ -136,5 +136,5 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 
 
 ## Short-lived airline checkout quotes
-- Airline-direct checkout handoffs now expire two minutes after the supplier check. The UI removes every airline checkout button at expiry, shows a warning, and requires a new supplier request before reopening checkout. The server cache uses the same two-minute limit, so the refresh cannot silently reuse the prior ten-minute response.
+- Airline-direct checkout handoffs now expire two minutes after the supplier check. The UI removes every airline checkout button at expiry, shows a warning, and requires a new supplier request before reopening checkout. Each form also checks the deadline at submission time, so background-tab timer throttling cannot send a stale handoff. The server cache uses the same two-minute limit, so the refresh cannot silently reuse the prior ten-minute response.
 - Added a provider regression assertion that `expiresAt - checkedAt` equals the shared handoff TTL. Performed exact source-transform assertions for all five edits. Full `npm run check`, browser timer behavior, and a new live checkout remain pending because this remote workspace has no project checkout or dependencies; no live quota was consumed.

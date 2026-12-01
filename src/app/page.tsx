@@ -31,6 +31,7 @@ export default async function Home() {
             Search flexible dates or anywhere, see exactly how fresh each price is, and shortlist the best ones with your travel crew.
           </p>
           <ul className="mt-6 flex flex-wrap gap-2">
+            <li><Link href="/public-deals" className="inline-flex min-h-10 items-center rounded-full border px-3 py-1.5 text-sm font-medium hover:underline">Public flight deals</Link></li>
             {IDEAS.map((i) => (
               <li key={i.label}>
                 <Link href={`/search?${new URLSearchParams(i.q)}`} className="inline-flex min-h-10 items-center rounded-full border border-zinc-300 px-3 py-1.5 text-sm hover:border-accent hover:text-accent-strong dark:border-zinc-700">

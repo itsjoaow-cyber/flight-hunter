@@ -30,18 +30,8 @@ export function Freshness({ deal }: { deal: Deal }) {
 }
 
 export function BookingLink({ deal }: { deal: Deal }) {
-  return (
-    <a
-      href={deal.bookingUrl}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      className="inline-flex min-h-10 items-center gap-1 rounded-full bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
-    >
-      {deal.bookingLabel}
-      <span aria-hidden>↗</span>
-      <span className="sr-only">(opens external site)</span>
-    </a>
-  );
+  if (deal.dataKind === "sample" || deal.dataKind === "test") return null;
+  return <span className="text-xs text-zinc-500">Airline checkout unavailable</span>;
 }
 
 /** "Return JFK → LGA" when the return leg uses different airports than the outbound (metro searches). */

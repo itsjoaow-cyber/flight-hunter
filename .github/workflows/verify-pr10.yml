@@ -1,0 +1,22 @@
+name: Verify README walkthrough PR 10
+on:
+  push:
+    branches: [verify/pr10-c9f348c]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: c9f348cd63af0db32fb13ee9e5f44d84cd9c0700
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+        if: success() || failure()

@@ -56,7 +56,7 @@ function CodeBox({ code, metro }: { code: string; metro?: boolean }) {
   return (
     <span
       className={`grid h-11 min-w-14 shrink-0 place-items-center rounded-lg px-2 font-mono text-base font-bold tracking-wide ${
-        metro ? "bg-accent text-white" : "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+        metro ? "bg-accent text-white" : "bg-soft text-ink"
       }`}
     >
       {code}
@@ -140,20 +140,20 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
             }
           }}
           aria-label={`${label}: ${place.name}, ${place.code}. Activate to change.`}
-          className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border bg-white px-2.5 py-2 text-left hover:border-accent dark:bg-zinc-900 ${
-            error ? "border-red-500" : "border-zinc-300 dark:border-zinc-700"
+          className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border bg-surface px-2.5 py-2 text-left transition-colors hover:border-accent ${
+            error ? "border-red-500" : "border-line"
           }`}
         >
           <CodeBox code={place.code} metro={place.kind === "metro"} />
           <span className="min-w-0">
             <span className="block font-medium leading-snug">{place.name}</span>
-            <span className="block truncate text-xs text-zinc-500">
+            <span className="block truncate text-xs text-muted">
               <Sub p={place} />
             </span>
           </span>
         </button>
         {onRemove && (
-          <button type="button" onClick={onRemove} aria-label={`Remove ${place.name} (${place.code})`} className="grid w-11 shrink-0 place-items-center rounded-xl border border-zinc-300 text-lg text-zinc-500 hover:border-red-400 hover:text-red-600 dark:border-zinc-700">
+          <button type="button" onClick={onRemove} aria-label={`Remove ${place.name} (${place.code})`} className="grid w-11 shrink-0 place-items-center rounded-xl border border-line text-lg text-muted hover:border-red-400 hover:text-red-600">
             ×
           </button>
         )}
@@ -183,9 +183,8 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
           setQuery(e.target.value);
           setActive(0);
         }}
-        onBlur={() => {
-          if (!query) cancel();
-        }}
+        // Options keep focus on mousedown, so a blur means the user left: close the list instead of leaving it over the next fields.
+        onBlur={cancel}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && results.length) {
             e.preventDefault();
@@ -221,10 +220,10 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
           id={listId}
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="absolute left-0 right-0 z-30 mt-1 max-h-[60vh] overflow-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+          className="absolute left-0 right-0 z-30 mt-1 max-h-[60vh] overflow-auto rounded-xl border border-line bg-surface p-1 shadow-xl"
         >
           {results.length === 0 ? (
-            <li className="px-3 py-3 text-sm text-zinc-500" role="presentation">
+            <li className="px-3 py-3 text-sm text-muted" role="presentation">
               {idx ? "No matching airports. Try a city, airport name or 3-letter code." : "Loading airports…"}
             </li>
           ) : (
@@ -237,14 +236,14 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(p)}
-                className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 ${i === active ? "bg-accent-soft dark:bg-orange-950/60" : ""} ${
+                className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 ${i === active ? "bg-accent-soft" : ""} ${
                   p.metro && metroShown.has(p.metro) ? "pl-6" : ""
                 }`}
               >
                 <CodeBox code={p.code} metro={p.kind === "metro"} />
                 <span className="min-w-0">
                   <span className="block font-medium leading-snug">{p.name}</span>
-                  <span className="block truncate text-xs text-zinc-500">
+                  <span className="block truncate text-xs text-muted">
                     <Sub p={p} />
                   </span>
                 </span>
@@ -254,7 +253,7 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
         </ul>
       )}
       {place && (
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-muted">
           Currently {place.name} ({place.code}). Press Escape to keep it.
         </p>
       )}

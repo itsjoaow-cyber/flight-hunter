@@ -29,10 +29,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 <form action={signInDemo}>
                   <input type="hidden" name="persona" value={p.id} />
                   <input type="hidden" name="next" value={next} />
-                  <button className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-left hover:border-accent dark:border-zinc-800 dark:bg-zinc-900">
+                  <button className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3 text-left transition-colors hover:border-accent">
                     <span>
                       <span className="block font-medium">{p.displayName}</span>
-                      <span className="block text-xs text-zinc-500">{p.blurb}</span>
+                      <span className="block text-xs text-muted">{p.blurb}</span>
                     </span>
                     <span aria-hidden>→</span>
                   </button>
@@ -49,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </label>
             <input id="email" name="email" type="email" autoComplete="email" required className={input} />
             <Submit>Email me a sign-in link</Submit>
-            <p className="text-xs text-zinc-500">No password needed. We only store your email and a display name.</p>
+            <p className="text-xs text-muted">No password needed. We only store your email and a display name.</p>
           </ActionForm>
         </Card>
       )}

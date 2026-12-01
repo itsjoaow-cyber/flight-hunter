@@ -16,24 +16,37 @@ function resultSummary(results: SourceCoverage["results"]): string {
 export function SearchCoverage({ coverage }: { coverage: SourceCoverage[] }) {
   if (!coverage.length) return null;
   const live = coverage.filter((c) => c.carriers.length);
+  const searched = coverage.filter((c) => c.status === "searched").length;
+  const carriers = [...new Set(live.flatMap((c) => c.carriers))];
   return (
-    <div className="rounded-2xl border border-zinc-200 p-4 text-sm dark:border-zinc-800" data-testid="search-coverage">
-      <p className="font-semibold">Sources for this search</p>
-      <ul className="mt-1 grid gap-0.5 text-zinc-600 dark:text-zinc-400">
-        {coverage.map((c) => (
-          <li key={c.id}>
-            <span className="font-medium text-zinc-800 dark:text-zinc-200">{c.name}</span>
-            {": "}
-            {c.status === "searched" ? `searched, ${resultSummary(c.results)}` : `${c.status}${c.reason ? ` (${c.reason})` : ""}`}
-          </li>
+    <details className="rounded-2xl border border-line bg-surface text-sm" data-testid="search-coverage">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2">
+        <span>
+          <span className="font-semibold">Coverage</span>
+          <span className="text-muted">
+            {" "}· {searched} of {coverage.length} source{coverage.length > 1 ? "s" : ""} searched
+            {carriers.length ? ` · ${carriers.length} airline${carriers.length > 1 ? "s" : ""} in live results` : ""}
+          </span>
+        </span>
+        <span aria-hidden className="text-muted">▾</span>
+      </summary>
+      <div className="border-t border-line px-4 py-3">
+        <ul className="grid gap-0.5 text-muted">
+          {coverage.map((c) => (
+            <li key={c.id}>
+              <span className="font-medium text-ink">{c.name}</span>
+              {": "}
+              {c.status === "searched" ? `searched, ${resultSummary(c.results)}` : `${c.status}${c.reason ? ` (${c.reason})` : ""}`}
+            </li>
+          ))}
+        </ul>
+        {live.map((c) => (
+          <p key={c.id} className="mt-2 text-muted">
+            Airlines on matching live {c.name} offers: {c.carriers.join(", ")}. Full airline coverage is unknown.
+          </p>
         ))}
-      </ul>
-      {live.map((c) => (
-        <p key={c.id} className="mt-2 text-zinc-600 dark:text-zinc-400">
-          Airlines on matching live {c.name} offers: {c.carriers.join(", ")}. Full airline coverage is unknown.
-        </p>
-      ))}
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -44,13 +57,13 @@ export function ProviderStatus() {
   if (!on.length)
     return (
       <Notice tone="warning">
-        <strong>No flight-data provider is configured,</strong> so searches return clearly labelled <em>sample</em> fares. Add a Duffel or Travelpayouts key to get real
-        prices. <Link href="/privacy#setup" className="underline">How to set it up</Link>
+        <strong>Showing sample fares, not real prices.</strong> No flight-data source is connected yet. <Link href="/privacy#setup" className="underline">Connect one</Link>
       </Notice>
     );
   return (
-    <p className="text-xs text-zinc-500">
-      Searching with {on.map((p) => `${p.name} (${p.kind === "live" ? "live offers" : "cached prices"})`).join(" and ")}.
+    <p className="flex items-center gap-2 text-xs text-muted">
+      <span aria-hidden className="size-2 rounded-full bg-emerald-500" />
+      Searching {on.map((p) => `${p.name} (${p.kind === "live" ? "live prices" : "cached prices"})`).join(" and ")}
     </p>
   );
 }

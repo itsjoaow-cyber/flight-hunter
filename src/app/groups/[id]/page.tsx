@@ -53,9 +53,9 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-3">
                             <Reactions deal={d} />
-                            <p className="text-sm text-zinc-500">
+                            <p className="text-sm text-muted">
                               Shared by {d.ownerName ?? "a member"}
-                              {d.note && <span className="text-zinc-700 dark:text-zinc-300">: “{d.note}”</span>}
+                              {d.note && <span className="text-muted">: “{d.note}”</span>}
                             </p>
                           </div>
                           {can.deleteItem(d, user.id, role) && (
@@ -87,7 +87,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                     <Card className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
                         <p className="font-medium">{s.name}</p>
-                        <p className="truncate text-sm text-zinc-500">{describeSearch(s.params)}</p>
+                        <p className="truncate text-sm text-muted">{describeSearch(s.params)}</p>
                       </div>
                       <div className="flex shrink-0 gap-2">
                         <Link href={`/search?${searchToParams(s.params)}`} className={btn.secondary}>
@@ -113,8 +113,8 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
           {group.inviteCode && (
             <Card>
               <h2 className="font-semibold">Invite friends</h2>
-              <p className="mt-1 text-sm text-zinc-500">Anyone with this code can join as a member. Rotate it to revoke old links.</p>
-              <p className="mt-3 select-all break-all rounded-xl bg-zinc-100 px-3 py-2 font-mono text-sm dark:bg-zinc-800">{group.inviteCode}</p>
+              <p className="mt-1 text-sm text-muted">Anyone with this code can join as a member. Rotate it to revoke old links.</p>
+              <p className="mt-3 select-all break-all rounded-xl bg-soft px-3 py-2 font-mono text-sm">{group.inviteCode}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <CopyLinkButton path={`/groups/join?code=${encodeURIComponent(group.inviteCode)}`} />
                 <ActionForm action={rotateInvite} hidden={{ groupId: group.id }} confirm="Create a new code? The current code and links will stop working.">
@@ -126,14 +126,14 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
 
           <Card>
             <h2 className="font-semibold">Members</h2>
-            <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+            <ul className="mt-2 divide-y divide-line">
               {group.members.map((m) => {
                 const self = m.userId === user.id;
                 return (
                   <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="font-medium">
                       {m.displayName}
-                      {self && <span className="text-zinc-500"> (you)</span>}
+                      {self && <span className="text-muted"> (you)</span>}
                     </span>
                     <span className="flex items-center gap-1">
                       {can.changeRoles(role) && m.role !== "owner" ? (
@@ -160,7 +160,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                 );
               })}
             </ul>
-            {can.changeRoles(role) && <p className="mt-2 text-xs text-zinc-500">Tap a role badge to toggle admin. Admins can invite and moderate.</p>}
+            {can.changeRoles(role) && <p className="mt-2 text-xs text-muted">Tap a role badge to toggle admin. Admins can invite and moderate.</p>}
           </Card>
         </aside>
       </div>

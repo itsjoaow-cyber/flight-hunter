@@ -1,22 +1,22 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { checkAirlineBooking, type BookingCheckState } from "@/app/actions";
+import type { BookingOption } from "@/lib/providers/serpapi";
 import { formatDuration, formatMoney, perTravellerAverage, timeAgo } from "@/lib/format";
 import { Submit } from "./action-form";
-import { btn } from "./ui";
+import { btn, Notice } from "./ui";
 
 // Must match GOOGLE_BOOKING_URL in lib/providers/serpapi.ts (server-only module, so not imported here).
 const GOOGLE_BOOKING_URL = "https://www.google.com/travel/clk/f";
 
-/** On-demand fresh booking check for a Google Flights (SerpApi) result, with airline-direct handoffs. */
 function ReturnPicker({ state, token, action, currency }: { state: BookingCheckState; token: string; action: (f: FormData) => void; currency: string }) {
   const returns = state.returns!;
   const lowest = returns[0].price;
   return (
-    <div className="grid gap-2 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-800" data-testid="return-picker">
+    <div className="grid gap-2 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="return-picker">
       <p className="font-semibold">Pick your return flight</p>
-      <p className="text-xs text-zinc-500">Round-trip totals for your party with this outbound, from Google Flights via SerpApi.</p>
+      <p className="text-xs text-muted">Round-trip totals for your party with this outbound, from Google Flights via SerpApi.</p>
       <ul className="grid gap-2">
         {returns.map((r) => {
           const picked = r.token === state.picked;
@@ -25,22 +25,22 @@ function ReturnPicker({ state, token, action, currency }: { state: BookingCheckS
           const stops = r.segments.length - 1;
           return (
             <li key={r.token}>
-              <form action={action} className={`flex flex-wrap items-center gap-2 rounded-lg p-2 ${picked ? "bg-orange-50 ring-1 ring-orange-300 dark:bg-orange-950/40 dark:ring-orange-800" : "bg-zinc-50 dark:bg-zinc-800/50"}`}>
+              <form action={action} className={`flex flex-wrap items-center gap-2 rounded-xl p-2 ${picked ? "bg-accent-soft ring-1 ring-accent" : "bg-surface"}`}>
                 <input type="hidden" name="token" value={token} />
                 <input type="hidden" name="ret" value={r.token} />
                 <div className="min-w-[12rem] flex-1">
                   <p className="font-medium">
                     {first.from} {first.depart.slice(11)} → {last.to} {last.arrive}
-                    <span className="font-normal text-zinc-500"> · {stops ? `${stops} stop${stops > 1 ? "s" : ""}` : "Nonstop"}{r.durationMinutes ? ` · ${formatDuration(r.durationMinutes)}` : ""}</span>
+                    <span className="font-normal text-muted"> · {stops ? `${stops} stop${stops > 1 ? "s" : ""}` : "Nonstop"}{r.durationMinutes ? ` · ${formatDuration(r.durationMinutes)}` : ""}</span>
                   </p>
-                  <p className="text-xs text-zinc-500">{r.segments.map((s) => `${s.flight} (${s.airline})`).join(" · ")}</p>
+                  <p className="text-xs text-muted">{r.segments.map((s) => `${s.flight} (${s.airline})`).join(" · ")}</p>
                 </div>
                 <div className="ml-auto flex items-center gap-2 text-right">
                   <div>
                     <p className="font-semibold">{formatMoney(r.price, currency)}</p>
-                    <p className="text-xs text-zinc-500">{r.price === lowest ? "lowest" : `+${formatMoney(r.price - lowest, currency)}`}</p>
+                    <p className="text-xs text-muted">{r.price === lowest ? "lowest" : `+${formatMoney(r.price - lowest, currency)}`}</p>
                   </div>
-                  {picked ? <span className="text-xs font-medium text-orange-700 dark:text-orange-300">Selected</span> : <Submit variant="secondary">Pick</Submit>}
+                  {picked ? <span className="text-xs font-semibold text-accent-strong">Selected</span> : <Submit variant="secondary" pendingLabel="Checking…">Pick</Submit>}
                 </div>
               </form>
             </li>
@@ -51,69 +51,98 @@ function ReturnPicker({ state, token, action, currency }: { state: BookingCheckS
   );
 }
 
-export function AirlineCheck({ token, currency }: { token: string; currency: string }) {
+function FareOption({ o, currency, adults }: { o: BookingOption; currency: string; adults: number }) {
+  const avg = perTravellerAverage(o.price, adults);
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-surface p-3">
+      <div className="min-w-[14rem] flex-1">
+        <p className="font-semibold">
+          {o.seller}
+          {o.fareBrand && <span className="font-normal text-muted"> · {o.fareBrand}</span>}
+        </p>
+        <p className="mt-0.5 text-xs text-muted">{[...o.baggage, ...o.terms].join(" · ")}</p>
+      </div>
+      <div className="ml-auto text-right">
+        <p className="text-lg font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
+        {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
+        {o.handoffToken ? (
+          <form method="post" action={GOOGLE_BOOKING_URL} target="_blank" rel="noopener noreferrer" className="mt-2">
+            <input type="hidden" name="u" value={o.handoffToken} />
+            <button type="submit" className={btn.primary}>
+              Continue to {o.seller}
+              <span aria-hidden>↗</span>
+              <span className="sr-only"> (opens in a new tab)</span>
+            </button>
+          </form>
+        ) : (
+          o.phone && <p className="text-xs text-muted">Phone booking only: {o.phone}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CheckPanel({ token, currency, onReset }: { token: string; currency: string; onReset: () => void }) {
   const [state, action] = useActionState(checkAirlineBooking, {} as BookingCheckState);
   const c = state.check;
   const airline = c?.options.filter((o) => o.airline) ?? [];
   const others = c?.options.filter((o) => !o.airline) ?? [];
   const cheapest = airline[0];
+  const started = Boolean(state.returns || c);
   return (
     <div className="grid gap-2">
-      {!state.returns && (
-        <form action={action}>
-          <input type="hidden" name="token" value={token} />
-          <Submit variant="secondary">{c ? "Check again" : "Check airline booking"}</Submit>
-        </form>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {!state.returns && (
+          <form action={action}>
+            <input type="hidden" name="token" value={token} />
+            <Submit variant="secondary" pendingLabel="Checking with Google Flights… (~10s)">{c ? "Check again" : "Check airline booking"}</Submit>
+          </form>
+        )}
+        {started && (
+          <button type="button" onClick={onReset} className={btn.ghost}>
+            Start over
+          </button>
+        )}
+      </div>
       {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
       {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} />}
       {c && (
-        <div role="status" className="grid gap-3 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-800" data-testid="booking-check">
-          <p className="text-xs text-zinc-500">
+        <div className="grid gap-3 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="booking-check">
+          <p role="status" className="text-xs text-muted">
             Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · {c.currency}
+            {cheapest ? ` · ${airline.length} airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(cheapest.price, c.currency)}` : " · no airline-direct fare"}
           </p>
           <ul className="grid gap-0.5">
             {c.segments.map((s) => (
               <li key={s.flight + s.depart}>
-                <span className="font-medium">{s.flight}</span> {s.from} {s.depart} → {s.to} {s.arrive} <span className="text-zinc-500">({s.airline})</span>
+                <span className="font-semibold">{s.flight}</span> {s.from} {s.depart} → {s.to} {s.arrive} <span className="text-muted">({s.airline})</span>
               </li>
             ))}
           </ul>
           {cheapest && cheapest.price !== c.searchedPrice && (
-            <p className="text-amber-700 dark:text-amber-400">
+            <Notice tone="warning">
               Price changed: Google Flights listed {formatMoney(c.searchedPrice, c.currency)}; the lowest airline fare now is {formatMoney(cheapest.price, c.currency)}.
-            </p>
+            </Notice>
           )}
           {airline.length ? (
             <div className="grid gap-2">
               <p className="font-semibold">Book directly with the airline</p>
-              {airline.map((o, i) => {
-                const avg = perTravellerAverage(o.price, c.adults);
-                return (
-                  <div key={i} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-zinc-50 p-2 dark:bg-zinc-800/50">
-                    <div className="min-w-[14rem] flex-1">
-                      <p className="font-medium">
-                        {o.seller}
-                        {o.fareBrand && ` · ${o.fareBrand}`}
-                      </p>
-                      <p className="text-xs text-zinc-500">{[...o.baggage, ...o.terms].join(" · ")}</p>
-                    </div>
-                    <div className="ml-auto text-right">
-                      <p className="font-semibold">{formatMoney(o.price, c.currency)}</p>
-                      {avg != null && <p className="text-xs text-zinc-500">≈ {formatMoney(avg, c.currency)} avg per traveller</p>}
-                      {o.handoffToken ? (
-                        <form method="post" action={GOOGLE_BOOKING_URL} target="_blank" rel="noopener noreferrer" className="mt-1">
-                          <input type="hidden" name="u" value={o.handoffToken} />
-                          <button type="submit" className={btn.primary}>Continue to {o.seller}</button>
-                        </form>
-                      ) : (
-                        o.phone && <p className="text-xs text-zinc-500">Phone booking only: {o.phone}</p>
-                      )}
-                    </div>
+              {airline.slice(0, 3).map((o, i) => (
+                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} />
+              ))}
+              {airline.length > 3 && (
+                <details>
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent-strong">
+                    Show {airline.length - 3} more fare type{airline.length - 3 > 1 ? "s" : ""}
+                  </summary>
+                  <div className="mt-2 grid gap-2">
+                    {airline.slice(3).map((o, i) => (
+                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} />
+                    ))}
                   </div>
-                );
-              })}
-              <p className="text-xs text-zinc-500">
+                </details>
+              )}
+              <p className="text-xs text-muted">
                 Opens the airline&apos;s cart in a new tab with these flights through Google&apos;s booking link. Google shows whole-unit prices, so the airline&apos;s total can differ by cents. Check the total there before paying.
               </p>
             </div>
@@ -121,22 +150,32 @@ export function AirlineCheck({ token, currency }: { token: string; currency: str
             <p>No airline sells this exact itinerary directly right now.</p>
           )}
           {others.length > 0 && (
-            <div>
-              <p className="font-semibold">Other sellers (not the airline, no booking link)</p>
-              <ul className="text-zinc-600 dark:text-zinc-400">
+            <details>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
+                Other sellers ({others.length}, not the airline, no booking link)
+              </summary>
+              <ul className="text-muted">
                 {others.map((o, i) => (
                   <li key={i}>
                     {o.seller}: {formatMoney(o.price, c.currency)}
                   </li>
                 ))}
               </ul>
-            </div>
+            </details>
           )}
           {c.notes.map((n) => (
-            <p key={n} className="text-xs text-zinc-500">{n}</p>
+            <p key={n} className="text-xs text-muted">{n}</p>
           ))}
         </div>
       )}
     </div>
   );
 }
+
+/** On-demand fresh booking check for a Google Flights (SerpApi) result, with airline-direct handoffs. */
+export function AirlineCheck({ token, currency }: { token: string; currency: string }) {
+  // Remounting the panel is the reset: it clears the action state without another request.
+  const [run, setRun] = useState(0);
+  return <CheckPanel key={run} token={token} currency={currency} onReset={() => setRun((n) => n + 1)} />;
+}
+

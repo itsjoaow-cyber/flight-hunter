@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { createAlert, saveSearch } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
-import { ProviderStatus, SearchCoverage } from "@/components/provider-status";
+import { SearchCoverage } from "@/components/provider-status";
 import { Results } from "@/components/results";
 import { SearchForm } from "@/components/search-form";
-import { Card, EmptyState, Notice, input } from "@/components/ui";
+import { Card, EmptyState, Notice, btn, input } from "@/components/ui";
 import { getSession } from "@/lib/auth/session";
 import { signToken } from "@/lib/auth/sign";
 import { airports } from "@/lib/airports/server";
@@ -13,12 +13,13 @@ import { runSearch } from "@/lib/providers";
 import { rateLimit } from "@/lib/rate-limit";
 import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
+import { formatDate, formatMoney } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Search deals" };
 
 function PublishedSource({ source }: { source: string }) {
   return (
-    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+    <p className="text-sm text-muted">
       Published fares may have changed. <a href={source} className="underline">View the original post</a>
     </p>
   );
@@ -31,7 +32,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const route = publishedRoute(raw.lead, airports);
     return (
       <div className="mx-auto grid max-w-3xl gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Check this trip</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Check this trip</h1>
         <PublishedSource source={source} />
         <Card>
           <SearchForm initial={route} source={source} serverErrors={{
@@ -48,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (!parsed.ok)
     return (
       <div className="mx-auto grid max-w-3xl gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Refine your search</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Refine your search</h1>
         <Notice tone="warning">A few details need fixing before we can search.</Notice>
         <Card>
           <SearchForm initial={raw} serverErrors={parsed.errors} source={source} />
@@ -77,25 +78,52 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     return p.kind === "metro" ? `${p.city}, all airports (${c}: ${p.airports!.join(", ")})` : `${p.name} (${c})`;
   };
 
+  const city = (c: string) => airports.get(c)?.city ?? c;
+  const homeCountry = airports.get(input_.origin)?.country;
+  // "Oranjestad, Aruba": add the country only when it differs from the origin's.
+  const destTitle = (c: string) => {
+    const p = airports.get(c);
+    if (!p || !p.country || p.country === homeCountry || p.country === p.city) return city(c);
+    return `${p.city}, ${p.country}`;
+  };
+  const toTitle = input_.destinations[0] === "ANY" ? "Anywhere" : input_.destinations.map(destTitle).join(" · ");
+  const tripChips = [
+    input_.dateMode === "exact"
+      ? `${formatDate(input_.departDate!)}${input_.returnDate ? ` – ${formatDate(input_.returnDate)}` : ""}`
+      : `${formatDate(input_.windowStart!)} – ${formatDate(input_.windowEnd!)}${input_.oneWay ? "" : ` · ${input_.tripMin}–${input_.tripMax} nights`}`,
+    input_.oneWay ? "One-way" : "Round trip",
+    `${input_.adults} ${input_.adults > 1 ? "adults" : "adult"}`,
+    input_.cabin.replace("_", " ").replace(/^\w/, (x) => x.toUpperCase()),
+    ...(input_.directOnly ? ["Nonstop only"] : []),
+    ...(input_.maxPrice ? [`Under ${formatMoney(input_.maxPrice, input_.currency)}`] : []),
+  ];
+
   return (
     <div className="grid gap-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Deals</h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{describeSearch(input_)}</p>
-          <p className="mt-1 text-xs text-zinc-500" data-testid="searched-places">
-            From {label(input_.origin)} to {input_.destinations[0] === "ANY" ? "anywhere" : input_.destinations.map(label).join("; ")}
-          </p>
-          {source && <PublishedSource source={source} />}
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Flights</p>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {city(input_.origin)} <span aria-label="to" className="text-accent">→</span> {toTitle}
+            </h1>
+          </div>
+          <details className="group w-full sm:w-auto sm:max-w-xl [&[open]]:w-full">
+            <summary className={`${btn.secondary} cursor-pointer list-none`}>Edit search</summary>
+            <Card className="mt-3">
+              <SearchForm initial={raw} source={source} />
+            </Card>
+          </details>
         </div>
-        <details className="group lg:max-w-xl">
-          <summary className="inline-flex min-h-10 cursor-pointer list-none items-center rounded-full border border-zinc-300 px-4 text-sm font-medium dark:border-zinc-700">
-            Edit search
-          </summary>
-          <Card className="mt-3">
-            <SearchForm initial={raw} source={source} />
-          </Card>
-        </details>
+        <ul className="flex flex-wrap gap-1.5" aria-label="Search details">
+          {tripChips.map((c) => (
+            <li key={c} className="rounded-full border border-line bg-surface px-3 py-1 text-sm">{c}</li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted" data-testid="searched-places">
+          From {label(input_.origin)} to {input_.destinations[0] === "ANY" ? "anywhere" : input_.destinations.map(label).join("; ")}
+        </p>
+        {source && <PublishedSource source={source} />}
       </div>
 
       {session && limit.ok && (
@@ -123,14 +151,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <ActionForm action={createAlert} hidden={{ query, name: describeSearch(input_).slice(0, 80) }} className="grid gap-2">
               <p className="text-sm font-semibold">Price alert</p>
               <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor="al-max" className="text-sm text-zinc-500">
+                <label htmlFor="al-max" className="text-sm text-muted">
                   Tell me when under
                 </label>
                 <input id="al-max" name="maxPrice" type="number" min={1} inputMode="decimal" required defaultValue={lowest ? Math.floor(lowest * 0.9) : ""} className={`${input} w-28`} />
                 <span className="text-sm">{input_.currency}</span>
                 <Submit variant="secondary">Create alert</Submit>
               </div>
-              <p className="text-xs text-zinc-500">Alerts are checked on demand from Saved; there are no background notifications yet.</p>
+              <p className="text-xs text-muted">Alerts are checked on demand from Saved; there are no background notifications yet.</p>
             </ActionForm>
           </Card>
         </div>
@@ -156,21 +184,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               {n.message}
             </Notice>
           ))}
-          <SearchCoverage coverage={outcome!.coverage} />
           {items.length ? (
             <>
               <Results items={items} groups={groups} signedIn={!!session} loginHref={loginHref} />
-              <p className="text-xs text-zinc-500">
+              <SearchCoverage coverage={outcome!.coverage} />
+              <p className="text-xs text-muted">
                 “Below similar results” compares a fare with the median of comparable fares in <em>this</em> search (same route, trip type and currency, at least 5 fares).
                 It is not a historical price claim. Prices and availability can change at any time; confirm on the booking site.
               </p>
             </>
           ) : (
-            <EmptyState title="No fares found">
-              Try a wider date window, more destinations, “Anywhere”, or remove the budget and direct-only filters.
-            </EmptyState>
+            <>
+              <EmptyState title="No fares found">
+                Try a wider date window, more destinations, “Anywhere”, or remove the budget and nonstop-only filters.
+              </EmptyState>
+              <SearchCoverage coverage={outcome!.coverage} />
+            </>
           )}
-          <ProviderStatus />
         </>
       )}
     </div>

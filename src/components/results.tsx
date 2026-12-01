@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
 import { DATA_KIND_HEADING, groupComparable } from "@/lib/deals/compare";
+import { formatDuration, formatMoney } from "@/lib/format";
 import type { Deal, GroupSummary } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
 import { AirlineCheck } from "./airline-check";
@@ -16,13 +17,15 @@ export interface SignedDeal {
   token: string;
 }
 
+const compact = `${input} w-auto min-h-11 py-2`;
+
 function SaveControls({ token, groups }: { token: string; groups: GroupSummary[] }) {
   return (
     <ActionForm action={saveDeal} hidden={{ token }} className="flex flex-wrap items-center gap-2">
       <label className="sr-only" htmlFor={`g-${token.slice(-8)}`}>
         Save to
       </label>
-      <select id={`g-${token.slice(-8)}`} name="groupId" className={`${input} w-auto py-1.5`} defaultValue="">
+      <select id={`g-${token.slice(-8)}`} name="groupId" className={compact} defaultValue="">
         <option value="">My shortlist (private)</option>
         {groups.map((g) => (
           <option key={g.id} value={g.id}>
@@ -30,8 +33,41 @@ function SaveControls({ token, groups }: { token: string; groups: GroupSummary[]
           </option>
         ))}
       </select>
-      <Submit variant="secondary">Save</Submit>
+      <Submit variant="secondary" pendingLabel="Saving…">Save</Submit>
     </ActionForm>
+  );
+}
+
+/** Headline answers for the most trustworthy comparable group (same data kind and currency). */
+function Highlights({ items, onPick, active }: { items: SignedDeal[]; onPick: (k: "price" | "nonstop" | "duration") => void; active: string }) {
+  const top = groupComparable(items, (a, b) => a.priceTotal - b.priceTotal)[0];
+  if (!top || top.items.length < 2) return null;
+  const deals = top.items.map((i) => i.deal);
+  const cheapest = deals[0];
+  const nonstop = deals.find((d) => d.stops === 0);
+  const fastest = [...deals].filter((d) => d.durationMinutes).sort((a, b) => a.durationMinutes! - b.durationMinutes!)[0];
+  const tiles = [
+    { k: "price" as const, title: "Cheapest", deal: cheapest, note: "lowest among airlines checked" },
+    { k: "nonstop" as const, title: "Cheapest nonstop", deal: nonstop, note: nonstop ? nonstop.carrier ?? "" : "none found" },
+    { k: "duration" as const, title: "Fastest", deal: fastest, note: fastest ? formatDuration(fastest.durationMinutes) ?? "" : "" },
+  ].filter((t) => t.deal || t.k === "nonstop");
+  return (
+    <div className="grid grid-cols-3 gap-2" role="group" aria-label={`Highlights from ${DATA_KIND_HEADING[top.dataKind].toLowerCase()}`}>
+      {tiles.map((t) => (
+        <button
+          key={t.k}
+          type="button"
+          disabled={!t.deal}
+          aria-pressed={active === t.k}
+          onClick={() => onPick(t.k)}
+          className={`min-h-11 rounded-2xl border p-3 text-left transition-colors disabled:opacity-60 ${active === t.k ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-muted/50"}`}
+        >
+          <span className="block text-xs font-semibold text-muted">{t.title}</span>
+          <span className="block text-lg font-bold tracking-tight sm:text-xl">{t.deal ? formatMoney(t.deal.priceTotal, t.deal.currency) : "—"}</span>
+          <span className="block truncate text-xs text-muted">{t.note}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -40,34 +76,57 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
   const [maxStops, setMaxStops] = useState<number>(9);
   const [provider, setProvider] = useState("all");
   const [dest, setDest] = useState("all");
+  const [airline, setAirline] = useState("all");
 
   const providers = useMemo(() => [...new Set(items.map((i) => i.deal.providerName))], [items]);
   const dests = useMemo(() => [...new Set(items.map((i) => i.deal.destination))].sort(), [items]);
+  const airlines = useMemo(() => [...new Set(items.map((i) => i.deal.carrier).filter((c): c is string => !!c))].sort(), [items]);
 
   const shown = useMemo(() => {
     const list = items.filter(
-      ({ deal: d }) => d.stops <= maxStops && (provider === "all" || d.providerName === provider) && (dest === "all" || d.destination === dest),
+      ({ deal: d }) =>
+        d.stops <= maxStops &&
+        (provider === "all" || d.providerName === provider) &&
+        (dest === "all" || d.destination === dest) &&
+        (airline === "all" || d.carrier === airline),
     );
     const key: Record<Sort, (d: Deal) => number> = {
       price: (d) => d.priceTotal,
       duration: (d) => d.durationMinutes ?? Infinity,
-      depart: (d) => Date.parse(d.departDate),
+      depart: (d) => Date.parse(`${d.departDate}T${d.departTime ?? "00:00"}`),
       notable: (d) => -(d.notable?.percentBelow ?? -1),
     };
     // Prices are only ranked against the same currency and data kind.
     return groupComparable(list, (a, b) => {
       const x = key[sort](a), y = key[sort](b);
-      return x === y ? 0 : x < y ? -1 : 1;
+      return x === y ? a.priceTotal - b.priceTotal : x < y ? -1 : 1;
     });
-  }, [items, sort, maxStops, provider, dest]);
+  }, [items, sort, maxStops, provider, dest, airline]);
   const shownCount = shown.reduce((n, g) => n + g.items.length, 0);
+  const highlight = sort === "duration" ? "duration" : sort === "price" ? (maxStops === 0 ? "nonstop" : "price") : "";
+
+  const reset = () => {
+    setMaxStops(9);
+    setProvider("all");
+    setDest("all");
+    setAirline("all");
+  };
 
   return (
-    <section aria-label="Results">
-      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+    <section aria-label="Results" className="grid gap-4">
+      <Highlights
+        items={items}
+        active={highlight}
+        onPick={(k) => {
+          setSort(k === "duration" ? "duration" : "price");
+          setMaxStops(k === "nonstop" ? 0 : 9);
+        }}
+      />
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <label className="flex items-center gap-2">
-          <span className="text-zinc-500">Sort</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={`${input} w-auto py-1.5`}>
+          <span className="text-muted">Sort</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={compact}>
             <option value="price">Lowest price</option>
             <option value="duration">Shortest</option>
             <option value="depart">Earliest departure</option>
@@ -75,17 +134,28 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           </select>
         </label>
         <label className="flex items-center gap-2">
-          <span className="text-zinc-500">Stops</span>
-          <select value={maxStops} onChange={(e) => setMaxStops(Number(e.target.value))} className={`${input} w-auto py-1.5`}>
+          <span className="text-muted">Stops</span>
+          <select value={maxStops} onChange={(e) => setMaxStops(Number(e.target.value))} className={compact}>
             <option value={9}>Any</option>
-            <option value={0}>Direct</option>
-            <option value={1}>≤ 1</option>
+            <option value={0}>Nonstop</option>
+            <option value={1}>≤ 1 stop</option>
           </select>
         </label>
+        {airlines.length > 1 && (
+          <label className="flex items-center gap-2">
+            <span className="text-muted">Airline</span>
+            <select value={airline} onChange={(e) => setAirline(e.target.value)} className={compact}>
+              <option value="all">All</option>
+              {airlines.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {dests.length > 1 && (
           <label className="flex items-center gap-2">
-            <span className="text-zinc-500">To</span>
-            <select value={dest} onChange={(e) => setDest(e.target.value)} className={`${input} w-auto py-1.5`}>
+            <span className="text-muted">To</span>
+            <select value={dest} onChange={(e) => setDest(e.target.value)} className={compact}>
               <option value="all">All</option>
               {dests.map((d) => (
                 <option key={d}>{d}</option>
@@ -95,8 +165,8 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
         )}
         {providers.length > 1 && (
           <label className="flex items-center gap-2">
-            <span className="text-zinc-500">Source</span>
-            <select value={provider} onChange={(e) => setProvider(e.target.value)} className={`${input} w-auto py-1.5`}>
+            <span className="text-muted">Source</span>
+            <select value={provider} onChange={(e) => setProvider(e.target.value)} className={compact}>
               <option value="all">All</option>
               {providers.map((p) => (
                 <option key={p}>{p}</option>
@@ -104,51 +174,50 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
             </select>
           </label>
         )}
-        <p className="ml-auto self-center text-zinc-500" aria-live="polite">
+        <p className="ml-auto text-muted" aria-live="polite">
           {shownCount} of {items.length} fares
         </p>
       </div>
 
+      {!signedIn && (
+        <p className="text-sm text-muted">
+          <a href={loginHref} className="font-semibold text-accent-strong hover:underline">Sign in</a> to save fares or share them with a group.
+        </p>
+      )}
+
       {shownCount === 0 ? (
-        <EmptyState title="No fares match these filters">Loosen the stop or destination filters above.</EmptyState>
+        <EmptyState title="No fares match these filters">
+          <button type="button" onClick={reset} className="font-semibold text-accent-strong hover:underline">Clear filters</button> to see all {items.length} fares.
+        </EmptyState>
       ) : (
         shown.map((group) => (
-        <section key={group.key} aria-label={`${DATA_KIND_HEADING[group.dataKind]} in ${group.currency}`} className="mb-6">
-        {shown.length > 1 && (
-          <h2 className="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-            {DATA_KIND_HEADING[group.dataKind]} · {group.currency} <span className="font-normal text-zinc-500">({group.items.length}, compared only with each other)</span>
-          </h2>
-        )}
-        <ul className="grid gap-3 lg:grid-cols-2">
-          {group.items.map(({ deal, token }) => (
-            <li key={deal.id}>
-              <DealCard
-                deal={deal}
-                aside={
-                  deal.provider === "serpapi" && deal.dataKind === "live" ? (
-                    <AirlineCheck key={token} token={token} currency={deal.currency} />
-                  ) : (
-                    deal.provider === "duffel" && (deal.dataKind === "live" || deal.dataKind === "test") && (
-                      <ActionForm key={token} action={refreshOffer} hidden={{ token }}>
-                        <Submit variant="secondary">{deal.dataKind === "test" ? "Check sandbox price" : "Recheck supplier price"}</Submit>
-                      </ActionForm>
-                    )
-                  )
-                }
-                footer={
-                  signedIn ? (
-                    <SaveControls token={token} groups={groups} />
-                  ) : (
-                    <a href={loginHref} className="text-sm font-medium text-accent-strong hover:underline dark:text-orange-300">
-                      Sign in to save or share this fare
-                    </a>
-                  )
-                }
-              />
-            </li>
-          ))}
-        </ul>
-        </section>
+          <section key={group.key} aria-labelledby={`h-${group.key}`} className="grid gap-3">
+            <h2 id={`h-${group.key}`} className={shown.length > 1 ? "text-sm font-semibold text-muted" : "sr-only"}>
+              {DATA_KIND_HEADING[group.dataKind]} · {group.currency}
+              {shown.length > 1 && <span className="font-normal"> ({group.items.length}, compared only with each other)</span>}
+            </h2>
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {group.items.map(({ deal, token }) => (
+                <li key={deal.id}>
+                  <DealCard
+                    deal={deal}
+                    aside={
+                      deal.provider === "serpapi" && deal.dataKind === "live" ? (
+                        <AirlineCheck key={token} token={token} currency={deal.currency} />
+                      ) : (
+                        deal.provider === "duffel" && deal.dataKind === "live" && (
+                          <ActionForm key={token} action={refreshOffer} hidden={{ token }}>
+                            <Submit variant="secondary" pendingLabel="Checking price…">Check current price</Submit>
+                          </ActionForm>
+                        )
+                      )
+                    }
+                    footer={signedIn ? <SaveControls token={token} groups={groups} /> : undefined}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
         ))
       )}
     </section>

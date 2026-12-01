@@ -30,7 +30,7 @@ export default async function SavedPage() {
                   deal={d.deal}
                   href={`/deals/${d.id}`}
                   footer={
-                    <ActionForm action={deleteDeal} hidden={{ id: d.id }}>
+                    <ActionForm action={deleteDeal} hidden={{ id: d.id }} confirm="Remove this fare from your shortlist?">
                       <Submit variant="danger">Remove</Submit>
                     </ActionForm>
                   }
@@ -56,13 +56,13 @@ export default async function SavedPage() {
                 <Card className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <p className="font-medium">{s.name}</p>
-                    <p className="truncate text-sm text-zinc-500">{describeSearch(s.params)}</p>
+                    <p className="truncate text-sm text-muted">{describeSearch(s.params)}</p>
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Link href={`/search?${searchToParams(s.params)}`} className={btn.secondary}>
                       Run again
                     </Link>
-                    <ActionForm action={deleteSearch} hidden={{ id: s.id }}>
+                    <ActionForm action={deleteSearch} hidden={{ id: s.id }} confirm="Delete this saved search?">
                       <Submit variant="danger">Delete</Submit>
                     </ActionForm>
                   </div>
@@ -79,7 +79,7 @@ export default async function SavedPage() {
         <h2 id="al" className="mb-1 text-lg font-semibold">
           Price alerts
         </h2>
-        <p className="mb-3 text-sm text-zinc-500">Checked when you tap “Check now”. Background checks and notifications aren&apos;t set up yet.</p>
+        <p className="mb-3 text-sm text-muted">Checked when you tap “Check now”. Background checks and notifications aren&apos;t set up yet.</p>
         {alerts.length ? (
           <ul className="grid gap-2">
             {alerts.map((a) => (
@@ -90,8 +90,8 @@ export default async function SavedPage() {
                       Under {formatMoney(a.maxPrice, a.currency)}
                       {a.triggeredAt && <Badge tone="green">Target hit {timeAgo(a.triggeredAt)}</Badge>}
                     </p>
-                    <p className="truncate text-sm text-zinc-500">{describeSearch(a.params)}</p>
-                    <p className="text-xs text-zinc-500" suppressHydrationWarning>
+                    <p className="truncate text-sm text-muted">{describeSearch(a.params)}</p>
+                    <p className="text-xs text-muted" suppressHydrationWarning>
                       {a.lastCheckedAt
                         ? `Last checked ${timeAgo(a.lastCheckedAt)}: ${a.lastPrice != null ? `lowest ${formatMoney(a.lastPrice, a.currency)}` : "no fares in this currency"}`
                         : "Not checked yet"}
@@ -101,7 +101,7 @@ export default async function SavedPage() {
                     <ActionForm action={checkAlert} hidden={{ id: a.id }}>
                       <Submit variant="secondary">Check now</Submit>
                     </ActionForm>
-                    <ActionForm action={deleteAlert} hidden={{ id: a.id }}>
+                    <ActionForm action={deleteAlert} hidden={{ id: a.id }} confirm="Delete this price alert?">
                       <Submit variant="danger">Delete</Submit>
                     </ActionForm>
                   </div>

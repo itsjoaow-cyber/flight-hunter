@@ -54,6 +54,11 @@ export interface Deal {
   carrier?: string;
   /** Marketing flight numbers of the outbound (e.g. "B6 1057"), when the provider reports them. */
   flightNumbers?: string[];
+  /** Local outbound departure / final arrival times ("HH:MM"), when the provider reports them. */
+  departTime?: string;
+  arriveTime?: string;
+  /** Arrival is this many days after departure (overnight flights). */
+  arriveDayOffset?: number;
   /** Opaque provider token for a later booking check (signed with the deal, never shown). */
   providerRef?: string;
   /** When we fetched it from the provider. */

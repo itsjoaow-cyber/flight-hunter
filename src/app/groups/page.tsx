@@ -19,9 +19,9 @@ export default async function GroupsPage() {
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {groups.map((g) => (
             <li key={g.id}>
-              <Link href={`/groups/${g.id}`} className="block rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm hover:border-accent dark:border-zinc-800 dark:bg-zinc-900">
+              <Link href={`/groups/${g.id}`} className="block rounded-2xl border border-line bg-surface p-5 shadow-sm transition-colors hover:border-accent">
                 <p className="text-lg font-semibold">{g.name}</p>
-                <p className="mt-1 flex items-center gap-2 text-sm text-zinc-500">
+                <p className="mt-1 flex items-center gap-2 text-sm text-muted">
                   {g.memberCount} member{g.memberCount === 1 ? "" : "s"} <Badge>{g.myRole}</Badge>
                 </p>
               </Link>

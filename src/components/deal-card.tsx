@@ -32,7 +32,7 @@ export function Freshness({ deal }: { deal: Deal }) {
 export function BookingLink({ deal }: { deal: Deal }) {
   // SerpApi results get airline links from an on-demand booking check instead.
   if (deal.dataKind === "sample" || deal.dataKind === "test" || deal.provider === "serpapi") return null;
-  return <span className="text-xs text-zinc-500">Airline checkout unavailable</span>;
+  return <span className="text-xs text-muted">Airline checkout unavailable</span>;
 }
 
 /** "Return JFK → LGA" when the return leg uses different airports than the outbound (metro searches). */
@@ -43,37 +43,82 @@ export function returnLeg(deal: Deal): string | null {
   return from !== deal.destination || to !== deal.origin ? `Return ${from} → ${to}` : null;
 }
 
-export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: string; footer?: ReactNode; aside?: ReactNode }) {
+/** What the headline number is, in plain words. */
+export function priceLabel(deal: Deal): string {
+  // SerpApi round trips: Google's cheapest pairing for this outbound, before a return is chosen.
+  if (deal.priceIsEstimate && deal.provider === "serpapi") return "round trip from";
+  if (deal.priceIsEstimate) return "estimated total";
+  return deal.returnDate ? "round-trip total" : "one-way total";
+}
+
+const stopsLabel = (n: number) => (n === 0 ? "Nonstop" : `${n} stop${n > 1 ? "s" : ""}`);
+
+/** Boarding-pass style outbound: times over airports, with duration and stops on the line between. */
+function Itinerary({ deal }: { deal: Deal }) {
   const duration = formatDuration(deal.durationMinutes);
-  const perTraveller = perTravellerAverage(deal.priceTotal, deal.adults);
+  const times = deal.departTime && deal.arriveTime;
   return (
-    <article className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <span>{deal.origin}</span>
-            <span aria-label="to" className="text-zinc-400">
-              {deal.returnDate ? "⇄" : "→"}
-            </span>
-            <span>{deal.destination}</span>
-          </h3>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {formatDate(deal.departDate)}
-            {deal.returnDate ? ` – ${formatDate(deal.returnDate)}` : " · one-way"}
-          </p>
-          {returnLeg(deal) && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{returnLeg(deal)}</p>}
+    <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+      <h3 className="sr-only">
+        {deal.origin} to {deal.destination}, {formatDate(deal.departDate)}
+        {deal.returnDate ? ` to ${formatDate(deal.returnDate)}` : ", one-way"}
+      </h3>
+      <div aria-hidden className="grid grid-cols-[auto_1fr_auto] items-end gap-x-3">
+        <div>
+          {times && <p className="text-xl font-bold tracking-tight">{deal.departTime}</p>}
+          <p className={times ? "text-sm font-semibold text-muted" : "text-xl font-bold tracking-tight"}>{deal.origin}</p>
+        </div>
+        <div className="mb-2 min-w-12 text-center text-xs text-muted">
+          <p className="truncate">{[duration, stopsLabel(deal.stops)].filter(Boolean).join(" · ")}</p>
+          <div className="relative mt-1 h-px bg-line">
+            <span className="absolute -top-1 left-0 size-2 rounded-full border-2 border-muted bg-surface" />
+            {Array.from({ length: Math.min(deal.stops, 3) }, (_, i) => (
+              <span key={i} className="absolute -top-[3px] size-[7px] rounded-full bg-muted" style={{ left: `${((i + 1) / (Math.min(deal.stops, 3) + 1)) * 100}%` }} />
+            ))}
+            <span className="absolute -top-1 right-0 size-2 rounded-full bg-accent" />
+          </div>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-bold tabular-nums tracking-tight">
-            {deal.priceIsEstimate && <span className="text-base font-medium text-zinc-500">≈</span>}
+          {times && (
+            <p className="text-xl font-bold tracking-tight">
+              {deal.arriveTime}
+              {deal.arriveDayOffset ? <sup className="ml-0.5 text-xs font-semibold text-accent-strong">+{deal.arriveDayOffset}</sup> : null}
+            </p>
+          )}
+          <p className={times ? "text-sm font-semibold text-muted" : "text-xl font-bold tracking-tight"}>{deal.destination}</p>
+        </div>
+      </div>
+      <p className="mt-2 text-sm text-muted">
+        {formatDate(deal.departDate)}
+        {deal.returnDate ? ` – ${formatDate(deal.returnDate)} · round trip` : " · one-way"}
+        {times && deal.returnDate ? " · outbound times shown" : ""}
+      </p>
+      {returnLeg(deal) && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{returnLeg(deal)}</p>}
+    </div>
+  );
+}
+
+export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: string; footer?: ReactNode; aside?: ReactNode }) {
+  const perTraveller = perTravellerAverage(deal.priceTotal, deal.adults);
+  return (
+    <article className="rounded-2xl border border-line bg-surface p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <Itinerary deal={deal} />
+        <div className="ml-auto flex items-baseline gap-2 text-right sm:block">
+          <div className="text-xs text-muted sm:hidden">
+            {priceLabel(deal)}
+            {perTraveller != null && <span className="block">{formatMoney(perTraveller, deal.currency)} each</span>}
+          </div>
+          <p className="text-2xl font-bold tracking-tight">
+            {deal.priceIsEstimate && deal.provider !== "serpapi" && <span className="text-base font-medium text-muted">≈</span>}
             {formatMoney(deal.priceTotal, deal.currency)}
           </p>
-          <p className="text-xs text-zinc-500">
-            {deal.priceIsEstimate ? "estimated total" : "total"} · {deal.adults} {deal.adults > 1 ? "travellers" : "traveller"}
+          <p className="hidden text-xs text-muted sm:block">
+            {priceLabel(deal)} · {deal.adults} {deal.adults > 1 ? "travellers" : "traveller"}
           </p>
           {perTraveller != null && (
-            <p className="text-xs text-zinc-500" title="Party total divided by travellers. Suppliers may price each traveller differently.">
-              ≈ {formatMoney(perTraveller, deal.currency)} avg per traveller
+            <p className="hidden text-xs text-muted sm:block" title="Party total divided by travellers. Suppliers may price each traveller differently.">
+              {formatMoney(perTraveller, deal.currency)} avg per traveller
             </p>
           )}
         </div>
@@ -86,25 +131,23 @@ export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: str
             {deal.notable.percentBelow}% below similar results
           </Badge>
         )}
-        <Badge>{deal.stops === 0 ? "Direct" : `${deal.stops} stop${deal.stops > 1 ? "s" : ""}`}</Badge>
-        {duration && <Badge>{duration}{deal.returnDate ? " total" : ""}</Badge>}
         {deal.carrier && <Badge>{deal.carrier}</Badge>}
         {deal.flightNumbers?.length ? <Badge>{deal.flightNumbers.join(" · ")}</Badge> : null}
         <Badge>{deal.cabin.replace("_", " ")}</Badge>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
         <Freshness deal={deal} />
         <div className="flex flex-wrap items-center gap-2">
-          {aside}
           {href && (
-            <Link href={href} className="font-medium text-accent-strong underline-offset-2 hover:underline dark:text-orange-300">
+            <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-accent-strong underline-offset-2 hover:underline">
               Details
             </Link>
           )}
           <BookingLink deal={deal} />
         </div>
       </div>
+      {aside && <div className="mt-3">{aside}</div>}
       {footer && <div className="mt-3">{footer}</div>}
     </article>
   );

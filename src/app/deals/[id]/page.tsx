@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Fare details" };
 const KIND_EXPLAINER = {
   live: "A bookable offer returned by the supplier at the time shown. Airline offers usually expire within minutes to hours, so the price may have changed.",
   test: "This came from the provider's sandbox. Schedules and prices are not real and cannot be booked.",
-  cached: "A price observed earlier by the provider, not a live quote. Click through to see today's live price.",
+  cached: "A price observed earlier by the provider, not a live quote. Search again for a current price.",
   sample: "Generated sample data for demo mode. It is not a real fare.",
 };
 
@@ -30,7 +30,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
-      <Link href={group ? `/groups/${group.id}` : "/saved"} className="text-sm text-zinc-500 hover:underline">
+      <Link href={group ? `/groups/${group.id}` : "/saved"} className="text-sm text-muted hover:underline">
         ← Back to {group ? group.name : "Saved"}
       </Link>
       <Card className="sm:p-8">
@@ -39,7 +39,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             <h1 className="text-3xl font-bold tracking-tight">
               {d.origin} {d.returnDate ? "⇄" : "→"} {d.destination}
             </h1>
-            <p className="mt-1 text-zinc-600 dark:text-zinc-400">
+            <p className="mt-1 text-muted">
               {formatDate(d.departDate)}
               {d.returnDate ? ` – ${formatDate(d.returnDate)}` : " · one-way"}
             </p>
@@ -53,27 +53,27 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
               {d.priceIsEstimate && "≈"}
               {formatMoney(d.priceTotal, d.currency)}
             </p>
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-muted">
               {d.priceIsEstimate ? "estimated total (per-adult price × travellers)" : "total"} for {d.adults} · {d.cabin.replace("_", " ")}
             </p>
           </div>
         </div>
 
-        <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-zinc-100 pt-6 text-sm sm:grid-cols-4 dark:border-zinc-800">
+        <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-line pt-6 text-sm sm:grid-cols-4">
           <div>
-            <dt className="text-zinc-500">Stops</dt>
+            <dt className="text-muted">Stops</dt>
             <dd className="font-medium">{d.stops === 0 ? "Direct" : d.stops}</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">Duration</dt>
+            <dt className="text-muted">Duration</dt>
             <dd className="font-medium">{duration ?? "Not provided"}</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">Airline</dt>
+            <dt className="text-muted">Airline</dt>
             <dd className="font-medium">{d.carrier ?? "Not provided"}</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">Source</dt>
+            <dt className="text-muted">Source</dt>
             <dd className="font-medium">{d.providerName}</dd>
           </div>
         </dl>
@@ -86,15 +86,15 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
               {d.notable.basis}. That&apos;s a comparison within one search, not a historical low.
             </p>
           ) : (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-muted">
               There wasn&apos;t enough comparable data in the search to judge whether this price is unusually good, so we make no savings claim.
             </p>
           )}
           <Notice tone={d.dataKind === "live" ? "info" : "warning"}>{KIND_EXPLAINER[d.dataKind]}</Notice>
         </section>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-6 dark:border-zinc-800">
-          <p className="text-xs text-zinc-500">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+          <p className="text-xs text-muted">
             <Freshness deal={d} />. Saved {saved.groupId ? `to ${group?.name ?? "a group"} by ${saved.ownerName ?? "a member"}` : "privately"}.
           </p>
           <div className="flex items-center gap-2">
@@ -102,7 +102,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             <BookingLink deal={d} />
           </div>
         </div>
-        {saved.note && <p className="mt-4 rounded-xl bg-zinc-100 p-3 text-sm dark:bg-zinc-800">“{saved.note}”</p>}
+        {saved.note && <p className="mt-4 rounded-xl bg-soft p-3 text-sm">“{saved.note}”</p>}
         {can.deleteItem(saved, user.id, group?.myRole) && (
           <ActionForm action={deleteDeal} hidden={{ id: saved.id, redirect: "1" }} confirm="Remove this saved fare?" className="mt-4">
             <Submit variant="danger">Remove</Submit>

@@ -132,8 +132,11 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
       {c && (
         <div className="grid gap-3 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="booking-check">
           <p role="status" className="text-xs text-muted">
-            Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · {c.currency}
+            Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · market {c.market.toUpperCase()} · {c.currency}
             {lowestBaseFare ? ` · ${airline.length} online airline base fare${airline.length > 1 ? "s" : ""} from ${formatMoney(lowestBaseFare.price, c.currency)}` : " · no online airline fare returned"}
+          </p>
+          <p className="text-xs text-muted">
+            Market is the supplier&apos;s country setting, not a claim that you are located there or eligible for every local payment rule.
           </p>
           {expired && (
             <Notice tone="warning">

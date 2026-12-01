@@ -52,7 +52,7 @@ function ReturnPicker({ state, token, action, currency }: { state: BookingCheckS
   );
 }
 
-function FareOption({ o, currency, adults, handoffActive }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean }) {
+function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void }) {
   const avg = perTravellerAverage(o.price, adults);
   return (
     <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-surface p-3">
@@ -67,7 +67,18 @@ function FareOption({ o, currency, adults, handoffActive }: { o: BookingOption; 
         <p className="text-lg font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
         {o.handoffToken && handoffActive ? (
-          <form method="post" action={GOOGLE_BOOKING_URL} target="_blank" rel="noopener noreferrer" className="mt-2">
+          <form
+            method="post"
+            action={GOOGLE_BOOKING_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2"
+            onSubmit={(event) => {
+              if (!expiresAt || Date.now() < Date.parse(expiresAt)) return;
+              event.preventDefault();
+              onExpired();
+            }}
+          >
             <input type="hidden" name="u" value={o.handoffToken} />
             <button type="submit" className={btn.primary}>
               Continue to {o.seller}
@@ -143,7 +154,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
             <div className="grid gap-2">
               <p className="font-semibold">Book directly with the airline</p>
               {airline.slice(0, 3).map((o, i) => (
-                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} />
+                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} />
               ))}
               {airline.length > 3 && (
                 <details>
@@ -152,7 +163,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
                   </summary>
                   <div className="mt-2 grid gap-2">
                     {airline.slice(3).map((o, i) => (
-                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} />
+                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} />
                     ))}
                   </div>
                 </details>
@@ -169,7 +180,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
               <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
                 Airline quotes without online checkout ({offline.length})
               </summary>
-              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} />)}
+              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={() => expiresAt && setExpiredAt(expiresAt)} />)}
             </details>
           )}
           {others.length > 0 && (

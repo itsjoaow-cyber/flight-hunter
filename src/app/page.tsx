@@ -10,7 +10,7 @@ const plus = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().
 
 const IDEAS = [
   { label: "NYC → Aruba, long weekend", q: { origin: "NYC", to: "AUA", dateMode: "flexible", from: plus(30), until: plus(90), tripMin: "3", tripMax: "4", adults: "2", currency: "USD" } },
-  { label: "NYC → Lisbon, one week", q: { origin: "NYC", to: "LIS", dateMode: "flexible", from: plus(30), until: plus(120), tripMin: "6", tripMax: "8", adults: "1", currency: "USD" } },
+  { label: "NYC → Lisbon, one week", q: { origin: "NYC", to: "LIS", dateMode: "flexible", from: plus(30), until: plus(90), tripMin: "6", tripMax: "8", adults: "1", currency: "USD" } },
   { label: "NYC → Reykjavík weekend", q: { origin: "NYC", to: "KEF", dateMode: "flexible", from: plus(30), until: plus(75), tripMin: "3", tripMax: "4", adults: "1", currency: "USD" } },
 ];
 export default async function Home() {

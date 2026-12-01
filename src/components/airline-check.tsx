@@ -11,13 +11,19 @@ import { btn, Notice } from "./ui";
 // Must match GOOGLE_BOOKING_URL in lib/providers/serpapi.ts (server-only module, so not imported here).
 const GOOGLE_BOOKING_URL = "https://www.google.com/travel/clk/f";
 
-function ReturnPicker({ state, token, action, currency }: { state: BookingCheckState; token: string; action: (f: FormData) => void; currency: string }) {
+function ReturnPicker({ state, token, action, currency, searchedPrice }: { state: BookingCheckState; token: string; action: (f: FormData) => void; currency: string; searchedPrice: number }) {
   const returns = state.returns!;
   const lowest = returns[0].price;
+  const change = lowest - searchedPrice;
   return (
     <div className="grid gap-2 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="return-picker">
       <p className="font-semibold">Pick your return flight</p>
       <p className="text-xs text-muted">Round-trip totals for your party with this outbound, from Google Flights via SerpApi.</p>
+      {change !== 0 && (
+        <Notice tone="warning">
+          Price changed since search: {formatMoney(searchedPrice, currency)} → now from {formatMoney(lowest, currency)} ({change > 0 ? "+" : "−"}{formatMoney(Math.abs(change), currency)}).
+        </Notice>
+      )}
       <ul className="grid gap-2">
         {returns.map((r) => {
           const picked = r.token === state.picked;
@@ -65,7 +71,7 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
       </div>
       <div className="ml-auto text-right">
         <p className="text-lg font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
-        <p className="text-xs text-muted">base fare total</p>
+        <p className="text-xs text-muted">party total incl. taxes, before bags</p>
         {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest with the same reported baggage policy</p>}
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
         {o.handoffToken && handoffActive ? (
@@ -98,26 +104,40 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
   );
 }
 
-function CheckPanel({ token, currency, onReset }: { token: string; currency: string; onReset: () => void }) {
-  const [state, action] = useActionState(checkAirlineBooking, {} as BookingCheckState);
+function CheckPanel({ token, currency, searchedPrice, onReset }: { token: string; currency: string; searchedPrice: number; onReset: () => void }) {
+  // Stamp receipt on this device's clock so a skewed PC clock can't extend or kill the quote's lifetime.
+  const [state, action] = useActionState(
+    async (prev: BookingCheckState & { receivedAt?: number }, form: FormData) => ({ ...(await checkAirlineBooking(prev, form)), receivedAt: Date.now() }),
+    {} as BookingCheckState & { receivedAt?: number },
+  );
   const c = state.check;
-  const expiresAt = c?.expiresAt;
+  const expiresAt = c && state.receivedAt ? new Date(state.receivedAt + Date.parse(c.expiresAt) - Date.parse(c.checkedAt)).toISOString() : undefined;
   const [expiredAt, setExpiredAt] = useState<string | null>(null);
   useEffect(() => {
     if (!expiresAt) return;
+    const expire = () => Date.now() >= Date.parse(expiresAt) && setExpiredAt(expiresAt);
+    // Background tabs throttle timers; re-check as soon as the tab is visible again.
     const timer = window.setTimeout(() => setExpiredAt(expiresAt), Math.max(0, Date.parse(expiresAt) - Date.now()));
-    return () => window.clearTimeout(timer);
+    document.addEventListener("visibilitychange", expire);
+    window.addEventListener("focus", expire);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", expire);
+      window.removeEventListener("focus", expire);
+    };
   }, [expiresAt]);
   const expired = Boolean(expiresAt && expiredAt === expiresAt);
   const { online: airline, offline, agencies: others, lowestComparable, coverage } = groupBookingOptions(c?.options ?? []);
-  const lowestBaseFare = airline[0];
+  const lowestFare = airline[0];
   const started = Boolean(state.returns || c);
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {!state.returns && (!c || expired) && (
+        {(!state.returns || expired) && (!c || expired) && (
           <form action={action}>
             <input type="hidden" name="token" value={token} />
+            {/* Round trip: re-check the same picked return (one fresh supplier request). */}
+            {state.picked && <input type="hidden" name="ret" value={state.picked} />}
             <Submit variant="secondary" pendingLabel="Checking with Google Flights… (~10s)">{expired ? "Refresh airline prices" : "Check airline booking"}</Submit>
           </form>
         )}
@@ -128,12 +148,12 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
         )}
       </div>
       {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
-      {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} />}
+      {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} searchedPrice={searchedPrice} />}
       {c && (
         <div className="grid gap-3 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="booking-check">
           <p role="status" className="text-xs text-muted">
             Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · market {c.market.toUpperCase()} · {c.currency}
-            {lowestBaseFare ? ` · ${airline.length} online airline base fare${airline.length > 1 ? "s" : ""} from ${formatMoney(lowestBaseFare.price, c.currency)}` : " · no online airline fare returned"}
+            {lowestFare ? ` · ${airline.length} online airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(lowestFare.price, c.currency)}` : " · no online airline fare returned"}
           </p>
           <p className="text-xs text-muted">
             Market is the supplier&apos;s country setting, not a claim that you are located there or eligible for every local payment rule.
@@ -147,7 +167,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
             <Notice tone={coverage.baggageComparable ? "info" : "warning"}>
               {coverage.baggageComparable && lowestComparable
                 ? `Lowest comparable airline fare: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}; all report the same baggage policy.`
-                : `No cheapest all-in airline is labeled. These are base fares: baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares and the policies differ or are incomplete.`}
+                : `No cheapest all-in airline is labeled. Totals exclude bag fees: baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares and the policies differ or are incomplete.`}
               {" "}Coverage: {coverage.airlineSellers} airline seller{coverage.airlineSellers !== 1 ? "s" : ""}; fare rules reported for {coverage.termsConfirmed} of {coverage.onlineFares}. Agencies are excluded.
             </Notice>
           )}
@@ -158,9 +178,9 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
               </li>
             ))}
           </ul>
-          {lowestBaseFare && lowestBaseFare.price !== c.searchedPrice && (
+          {lowestFare && lowestFare.price !== c.searchedPrice && (
             <Notice tone="warning">
-              Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline base fare returned is {formatMoney(lowestBaseFare.price, c.currency)} before optional extras.
+              Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline total returned is {formatMoney(lowestFare.price, c.currency)} before optional extras.
             </Notice>
           )}
           {airline.length ? (
@@ -220,9 +240,9 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
 }
 
 /** On-demand fresh booking check for a Google Flights (SerpApi) result, with airline-direct handoffs. */
-export function AirlineCheck({ token, currency }: { token: string; currency: string }) {
+export function AirlineCheck({ token, currency, searchedPrice }: { token: string; currency: string; searchedPrice: number }) {
   // Remounting the panel is the reset: it clears the action state without another request.
   const [run, setRun] = useState(0);
-  return <CheckPanel key={run} token={token} currency={currency} onReset={() => setRun((n) => n + 1)} />;
+  return <CheckPanel key={run} token={token} currency={currency} searchedPrice={searchedPrice} onReset={() => setRun((n) => n + 1)} />;
 }
 

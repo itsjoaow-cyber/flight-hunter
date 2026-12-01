@@ -145,3 +145,10 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 - Updated the workflow to the current Node-24-backed `actions/checkout@v7` and `actions/setup-node@v7` after the first run exposed deprecation warnings from v4.
 - GitHub Actions run 46660002639 passed on the PR merge commit: the production audit found 0 vulnerabilities; ESLint and `tsc --noEmit` passed; all 88 tests in 10 files passed; Next.js 16.4.6 compiled and generated all 15 routes. `npm ci` still reports three development-tool advisories (one moderate, two critical), but `npm audit --omit=dev --audit-level=high` confirms none are in production dependencies.
 - No SerpApi request or airline checkout was made. Remaining for this branch: exercise the two-minute expiry in a browser and complete one fresh live airline-cart verification before merge.
+
+
+## Comparable airline fare coverage
+- SerpApi's booking-options schema exposes baggage as human-readable policy strings and may return ranges such as `1st checked bag: 99-187`; it does not define a safe per-passenger/per-trip numeric basis. Source checked 2026-12-01: https://serpapi.com/google-flights-booking-options. Flight Hunter therefore does not invent an all-in baggage total from those strings.
+- Online airline fares remain sorted by base price for readability, but a lowest comparable fare is labeled only when every online airline option reports the same normalized baggage policy. If policies differ or are missing, the panel explicitly says no cheapest all-in airline is labeled.
+- The booking panel now enumerates online fare count, distinct airline sellers, baggage-policy coverage and fare-rule coverage, and continues to exclude agencies and phone-only quotes from the airline-direct comparison. Each displayed amount is labeled `base fare total`.
+- Added two comparison regression cases for identical, different and missing baggage policies. GitHub Actions run 46678026260 passed: production audit found 0 vulnerabilities, ESLint and TypeScript passed, all 90 tests in 10 files passed, and the Next.js production build generated all 15 routes. No live provider quota was consumed.

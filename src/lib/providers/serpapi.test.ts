@@ -105,6 +105,17 @@ describe("SerpApi Google Flights", () => {
     await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), { ...pick, flights: ["B6 158"] })).rejects.toThrow(/return flights changed/);
   });
 
+  it("rejects the same flight numbers on changed dates, airports or legs", async () => {
+    for (const legs of [
+      [{ flights: [{ ...out, departure_airport: { ...out.departure_airport, time: "2027-03-06 09:30" } }] }, { flights: [back] }],
+      [{ flights: [out] }, { flights: [{ ...back, arrival_airport: { ...back.arrival_airport, id: "EWR" } }] }],
+      [{ flights: [out, back] }],
+    ]) {
+      stubSerp({ ...booking([option()]), selected_flights: legs });
+      await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
+    }
+  });
+
   it("requires a picked return for round trips and spends no search without one", async () => {
     vi.stubEnv("SERPAPI_API_KEY", "test-key");
     const calls = stubSerp();

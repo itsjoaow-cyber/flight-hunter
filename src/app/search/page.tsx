@@ -10,6 +10,9 @@ import { getSession } from "@/lib/auth/session";
 import { signToken } from "@/lib/auth/sign";
 import { airports } from "@/lib/airports/server";
 import { runSearch } from "@/lib/providers";
+import { serpapiProvider } from "@/lib/providers/serpapi";
+import { pairMarkets } from "@/lib/deals/market-compare";
+import { MarketComparison } from "@/components/market-comparison";
 import { rateLimit } from "@/lib/rate-limit";
 import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
@@ -65,11 +68,27 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const query = searchToParams(input_).toString();
   const loginHref = `/login?next=${encodeURIComponent(`/search?${query}`)}`;
 
-  const [outcome, groups] = limit.ok
-    ? await Promise.all([runSearch(input_), session ? session.store.listGroups() : Promise.resolve([])])
-    : [null, []];
+  const compare = input_.compareMarket;
+  // Each market is its own cached search, so a plain search of either market reuses it.
+  const base = { ...input_, compareMarket: undefined };
+  const [outcome, outcomeB, groups] = limit.ok
+    ? await Promise.all([
+        runSearch(base),
+        // Only SerpApi honours the market; other sources would just repeat the first search.
+        compare ? runSearch({ ...base, market: compare }, [serpapiProvider]) : Promise.resolve(null),
+        session ? session.store.listGroups() : Promise.resolve([]),
+      ])
+    : [null, null, []];
+  const pairing = outcome && outcomeB ? pairMarkets(outcome.deals, outcomeB.deals) : null;
   // Signed so the save action can trust what it stores (no fabricated fares).
-  const items = outcome?.deals.map((deal) => ({ deal, token: signToken("deal", JSON.stringify(deal)) })) ?? [];
+  const sign = (deal: (typeof outcome & {})["deals"][number]) => signToken("deal", JSON.stringify(deal));
+  const items = [
+    ...(outcome?.deals.map((deal) => {
+      const twin = pairing?.twins.get(deal);
+      return { deal, token: sign(deal), twin: twin && { token: sign(twin), price: twin.priceTotal, market: compare! } };
+    }) ?? []),
+    ...(pairing?.onlyOther.map((deal) => ({ deal, token: sign(deal), onlyIn: compare })) ?? []),
+  ];
   const lowest = outcome?.deals.find((d) => d.currency === input_.currency)?.priceTotal;
   const chosen = [input_.origin, ...input_.destinations.filter((d) => d !== "ANY")];
   const unknown = chosen.filter((c) => !airports.get(c));
@@ -95,7 +114,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     input_.oneWay ? "One-way" : "Round trip",
     `${input_.adults} ${input_.adults > 1 ? "adults" : "adult"}`,
     input_.cabin.replace("_", " ").replace(/^\w/, (x) => x.toUpperCase()),
-    `Market: ${MARKET_LABELS[input_.market ?? "us"]}`,
+    `Market: ${MARKET_LABELS[input_.market ?? "us"]}${compare ? ` vs ${MARKET_LABELS[compare]}` : ""}`,
     `Currency: ${input_.currency}`,
     ...(input_.directOnly ? ["Nonstop only"] : []),
     ...(input_.maxPrice ? [`Under ${formatMoney(input_.maxPrice, input_.currency)}`] : []),
@@ -187,6 +206,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               {n.message}
             </Notice>
           ))}
+          {outcomeB?.notices.map((n, i) => (
+            <Notice key={`b${i}`} tone={n.level}>
+              {MARKET_LABELS[compare!]} market: {n.message}
+            </Notice>
+          ))}
+          {outcomeB && pairing && (
+            <MarketComparison a={input_.market ?? "us"} b={compare!} outcomeB={outcomeB} twins={pairing.twins} onlyA={pairing.onlyPrimary.length} onlyB={pairing.onlyOther.length} currency={input_.currency} />
+          )}
           {items.length ? (
             <>
               <Results items={items} groups={groups} signedIn={!!session} loginHref={loginHref} />

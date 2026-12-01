@@ -19,7 +19,8 @@ import { DEMO_PERSONAS } from "@/lib/store/demo-db";
 import { AuthzError, UUID_RE } from "@/lib/store/policy";
 import type { DataStore } from "@/lib/store/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { Deal } from "@/lib/types";
+import { MARKET_LABELS, type Deal } from "@/lib/types";
+import { itineraryKey } from "@/lib/deals/market-compare";
 
 export interface ActionState {
   error?: string;
@@ -324,6 +325,48 @@ export async function checkAirlineBooking(prev: BookingCheckState, formData: For
     return check === "limited" ? limited : { check };
   } catch (error) {
     return { returns: prev.returns, error: bookingError(error) };
+  }
+}
+
+export interface TwinCheckState {
+  error?: string;
+  check?: BookingCheck;
+}
+
+/**
+ * Checks the exact itinerary the traveller already checked, in the comparison market: finds the same
+ * return among that market's fresh returns, then gets its booking options (at most 2 supplier requests,
+ * cached and rate-limited like the primary check). checkSerpBooking re-verifies every flight.
+ */
+export async function checkTwinBooking(_prev: TwinCheckState, formData: FormData): Promise<TwinCheckState> {
+  const a = verifyToken("deal", String(formData.get("token") ?? ""));
+  const b = verifyToken("deal", String(formData.get("twin") ?? ""));
+  if (!a || !b) return { error: "Run the search again to compare markets." };
+  const primary: Deal = JSON.parse(a);
+  const twin: Deal = JSON.parse(b);
+  if (twin.provider !== "serpapi" || twin.dataKind !== "live" || twin.market === primary.market || itineraryKey(twin) !== itineraryKey(primary))
+    return { error: "These fares are not the same trip in two markets." };
+  const quoteKey = createHash("sha256").update(b).digest("hex");
+  const signal = AbortSignal.timeout(25_000);
+  const limited = { error: "You have used this hour's booking checks. Please wait before checking more." };
+  try {
+    let ret: { bookingToken: string; price: number; flights: string[] } | undefined;
+    if (twin.returnDate) {
+      // The client sends every flight it checked; the outbound part must be this twin's outbound.
+      const all = String(formData.get("flights") ?? "").split(",").filter(Boolean);
+      const outbound = twin.flightNumbers ?? [];
+      if (all.slice(0, outbound.length).join() !== outbound.join()) return { error: "These fares are not the same trip in two markets." };
+      const flights = all.slice(outbound.length);
+      const choices = await cachedSerp(`${quoteKey}|returns`, () => listSerpReturns(twin, signal));
+      if (choices === "limited") return limited;
+      const match = choices.find((c) => c.segments.map((s) => s.flight).join() === flights.join());
+      if (!flights.length || !match) return { error: `The ${MARKET_LABELS[twin.market ?? "us"]} market doesn't sell your picked return with this outbound right now.` };
+      ret = { bookingToken: match.bookingToken, price: match.price, flights };
+    }
+    const check = await cachedSerp(`${quoteKey}|${ret?.bookingToken ?? "oneway"}`, () => checkSerpBooking(twin, signal, ret));
+    return check === "limited" ? limited : { check };
+  } catch (error) {
+    return { error: bookingError(error) };
   }
 }
 

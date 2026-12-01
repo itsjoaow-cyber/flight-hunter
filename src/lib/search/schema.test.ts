@@ -44,6 +44,15 @@ describe("parseSearch", () => {
     expect(errs({ origin: "LIS", to: "BCN", depart: "2026-12-10", oneWay: "1", currency: "BTC" }).currency).toBeTruthy();
   });
 
+  it("validates the comparison market and keeps it to one search per market", () => {
+    const base = { origin: "JFK", to: "AUA", depart: "2027-03-05", return: "2027-03-08", market: "us" };
+    expect(ok({ ...base, compare: "br" }).compareMarket).toBe("br");
+    expect(ok(Object.fromEntries(searchToParams(ok({ ...base, compare: "br" }))))).toEqual(ok({ ...base, compare: "br" }));
+    expect(errs({ ...base, compare: "us" }).compare).toMatch(/different market/);
+    expect(errs({ ...base, to: "AUA,CUR", compare: "br" }).compare).toMatch(/one destination/);
+    expect(errs({ origin: "JFK", to: "AUA", dateMode: "flexible", from: "2027-03-01", until: "2027-03-20", compare: "br" }).compare).toMatch(/exact dates/);
+  });
+
   it("round-trips through URL params", () => {
     const v = ok({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2026-12-30", tripMin: "2", tripMax: "4", maxPrice: "200", market: "br", currency: "JPY", direct: "1" });
     expect(v.market).toBe("br");

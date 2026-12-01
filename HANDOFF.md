@@ -133,3 +133,8 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 ## Cabin verification for airline checkout
 - The SerpApi adapter now checks the cabin of each segment during outbound discovery, return selection and the final booking-options recheck. Missing or mismatched cabin evidence suppresses the handoff. Added regression coverage in `serpapi.test.ts` and checked the supplier's selected-flight travel_class schema at https://serpapi.com/google-flights-booking-options.
 - Executed the changed adapter in an isolated Node 24 test harness with mock supplier data: four supported cabin labels, one matching checkout, four missing/changed return cabins and a mixed return-options list passed. No live quota was consumed. Full app checks and a new live checkout remain pending.
+
+
+## Short-lived airline checkout quotes
+- Airline-direct checkout handoffs now expire two minutes after the supplier check. The UI removes every airline checkout button at expiry, shows a warning, and requires a new supplier request before reopening checkout. The server cache uses the same two-minute limit, so the refresh cannot silently reuse the prior ten-minute response.
+- Added a provider regression assertion that `expiresAt - checkedAt` equals the shared handoff TTL. Performed exact source-transform assertions for all five edits. Full `npm run check`, browser timer behavior, and a new live checkout remain pending because this remote workspace has no project checkout or dependencies; no live quota was consumed.

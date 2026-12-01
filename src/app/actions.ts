@@ -281,7 +281,8 @@ export interface BookingCheckState {
 
 // shortcut: per-process cache of SerpApi calls (saves quota); move to a shared KV for multi-instance deploys.
 const bookingCache = new Map<string, { at: number; value: unknown }>();
-const BOOKING_CHECK_TTL_MS = BOOKING_HANDOFF_TTL_MS;
+// Leave a safety margin so an expiry-triggered refresh cannot reuse the quote it is replacing.
+const BOOKING_CHECK_TTL_MS = Math.max(0, BOOKING_HANDOFF_TTL_MS - 5_000);
 
 async function cachedSerp<T>(key: string, fn: () => Promise<T>): Promise<T | "limited"> {
   const hit = bookingCache.get(key);

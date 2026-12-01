@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatDate, formatDuration, formatMoney, isStale, timeAgo } from "@/lib/format";
+import { formatDate, formatDuration, formatMoney, isStale, perTravellerAverage, timeAgo } from "@/lib/format";
 import type { Deal } from "@/lib/types";
 import { Badge } from "./ui";
 
@@ -44,6 +44,7 @@ export function returnLeg(deal: Deal): string | null {
 
 export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: string; footer?: ReactNode; aside?: ReactNode }) {
   const duration = formatDuration(deal.durationMinutes);
+  const perTraveller = perTravellerAverage(deal.priceTotal, deal.adults);
   return (
     <article className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
       <div className="flex items-start justify-between gap-3">
@@ -69,6 +70,11 @@ export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: str
           <p className="text-xs text-zinc-500">
             {deal.priceIsEstimate ? "estimated total" : "total"} · {deal.adults} {deal.adults > 1 ? "travellers" : "traveller"}
           </p>
+          {perTraveller != null && (
+            <p className="text-xs text-zinc-500" title="Party total divided by travellers. Suppliers may price each traveller differently.">
+              ≈ {formatMoney(perTraveller, deal.currency)} avg per traveller
+            </p>
+          )}
         </div>
       </div>
 

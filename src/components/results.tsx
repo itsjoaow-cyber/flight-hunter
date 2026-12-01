@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
+import { DATA_KIND_HEADING, groupComparable } from "@/lib/deals/compare";
 import type { Deal, GroupSummary } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
 import { DealCard } from "./deal-card";
@@ -52,8 +53,13 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
       depart: (d) => Date.parse(d.departDate),
       notable: (d) => -(d.notable?.percentBelow ?? -1),
     };
-    return [...list].sort((a, b) => key[sort](a.deal) - key[sort](b.deal));
+    // Prices are only ranked against the same currency and data kind.
+    return groupComparable(list, (a, b) => {
+      const x = key[sort](a), y = key[sort](b);
+      return x === y ? 0 : x < y ? -1 : 1;
+    });
   }, [items, sort, maxStops, provider, dest]);
+  const shownCount = shown.reduce((n, g) => n + g.items.length, 0);
 
   return (
     <section aria-label="Results">
@@ -98,15 +104,22 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           </label>
         )}
         <p className="ml-auto self-center text-zinc-500" aria-live="polite">
-          {shown.length} of {items.length} fares
+          {shownCount} of {items.length} fares
         </p>
       </div>
 
-      {shown.length === 0 ? (
+      {shownCount === 0 ? (
         <EmptyState title="No fares match these filters">Loosen the stop or destination filters above.</EmptyState>
       ) : (
+        shown.map((group) => (
+        <section key={group.key} aria-label={`${DATA_KIND_HEADING[group.dataKind]} in ${group.currency}`} className="mb-6">
+        {shown.length > 1 && (
+          <h2 className="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+            {DATA_KIND_HEADING[group.dataKind]} · {group.currency} <span className="font-normal text-zinc-500">({group.items.length}, compared only with each other)</span>
+          </h2>
+        )}
         <ul className="grid gap-3 lg:grid-cols-2">
-          {shown.map(({ deal, token }) => (
+          {group.items.map(({ deal, token }) => (
             <li key={deal.id}>
               <DealCard
                 deal={deal}
@@ -128,6 +141,8 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
             </li>
           ))}
         </ul>
+        </section>
+        ))
       )}
     </section>
   );

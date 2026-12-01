@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { annotateNotable } from "@/lib/deals/notable";
-import { formatMoney, isoDurationToMinutes } from "@/lib/format";
+import { formatMoney, isoDurationToMinutes, perTravellerAverage } from "@/lib/format";
 import type { Deal, SearchInput } from "@/lib/types";
 import { mapDuffelOffer, refreshDuffelTotal } from "./duffel";
 import { activeProviders, runSearch } from "./index";
@@ -238,11 +238,62 @@ describe("runSearch orchestration", () => {
     expect(used.has("NYC") || used.has("PAR")).toBe(false);
   });
 
+  it("reports attempted, failed and skipped sources, and names carriers only from matching live results", async () => {
+    const live = fake({
+      id: "live",
+      name: "Live",
+      search: async () => [
+        mk("l1", 300, { provider: "live", carrier: "JetBlue" }),
+        mk("l2", 320, { provider: "live", carrier: "Delta" }),
+        mk("l3", 310, { provider: "live", carrier: "JetBlue" }),
+        mk("t1", 200, { provider: "live", dataKind: "test", carrier: "Duffel Airways" }),
+        mk("far", 100, { provider: "live", destination: "ONT", carrier: "Elsewhere Air" }), // filtered out
+      ],
+    });
+    const down = fake({ id: "down", name: "Down", search: async () => { throw new ProviderError("auth", "Down rejected the configured credentials"); } });
+    const econ = fake({ id: "econ", name: "Econ", kind: "cached", economyOnly: true, search: async () => [mk("c1", 50, { provider: "econ" })] });
+    const out = await runSearch({ ...input, cabin: "business", departDate: "2027-03-08", returnDate: "2027-03-12" }, [live, down, econ]);
+    const byId = Object.fromEntries(out.coverage.map((c) => [c.id, c]));
+    expect(byId.live).toMatchObject({ status: "searched", results: { live: 3, test: 1 }, carriers: ["Delta", "JetBlue"] });
+    expect(byId.down).toMatchObject({ status: "failed", reason: "Down rejected the configured credentials", results: {}, carriers: [] });
+    expect(byId.econ).toMatchObject({ status: "skipped", results: {}, carriers: [] });
+    expect(byId.econ.reason).toMatch(/economy/);
+    expect(out.deals.some((d) => d.id === "c1")).toBe(false);
+  });
+
+  it("keeps demo coverage separate from live: sample results name no live carriers", async () => {
+    const out = await runSearch({ ...input, departDate: "2027-03-09", returnDate: "2027-03-11" }, [fake({ configured: () => false })]);
+    expect(out.coverage).toHaveLength(1);
+    expect(out.coverage[0]).toMatchObject({ id: "demo", kind: "demo", status: "searched", carriers: [] });
+    expect(out.coverage[0].results.sample).toBeGreaterThan(0);
+    expect(out.coverage[0].results.live).toBeUndefined();
+  });
+
+  it("keeps live offers when cheaper cached leads fill the results limit", async () => {
+    const p = fake({ id: "limited", search: async () => [
+      ...Array.from({ length: 80 }, (_, i) => mk(`cached-${i}`, 50, { dataKind: "cached" })),
+      mk("live", 800, { currency: "USD" }),
+    ] });
+    const out = await runSearch({ ...input, departDate: "2027-03-10" }, [p]);
+    expect(out.deals).toHaveLength(80);
+    expect(out.deals[0].id).toBe("live");
+    expect(out.notices.some((n) => n.message === "Showing 80 of 81 matching fares.")).toBe(true);
+  });
+
   it("applies budget only to same-currency fares and reports the rest", async () => {
     const p = fake({ id: "cur", search: async () => [mk("e1", 90), mk("e2", 300), mk("u1", 999, { currency: "USD" })] });
     const out = await runSearch({ ...input, maxPrice: 100, departDate: "2027-03-04" }, [p]);
     expect(out.deals.map((d) => d.id).sort()).toEqual(["e1", "u1"]);
     expect(out.notices.some((n) => n.message.includes("another currency"))).toBe(true);
+  });
+});
+
+describe("perTravellerAverage", () => {
+  it("averages a party total to cents without changing it, and skips single travellers", () => {
+    expect(perTravellerAverage(1010.88, 2)).toBe(505.44);
+    expect(perTravellerAverage(1000, 3)).toBe(333.33);
+    expect(perTravellerAverage(586.66, 1)).toBeNull();
+    expect(perTravellerAverage(Number.NaN, 2)).toBeNull();
   });
 });
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { createAlert, saveSearch } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
-import { ProviderStatus } from "@/components/provider-status";
+import { ProviderStatus, SearchCoverage } from "@/components/provider-status";
 import { Results } from "@/components/results";
 import { SearchForm } from "@/components/search-form";
 import { Card, EmptyState, Notice, input } from "@/components/ui";
@@ -156,6 +156,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               {n.message}
             </Notice>
           ))}
+          <SearchCoverage coverage={outcome!.coverage} />
           {items.length ? (
             <>
               <Results items={items} groups={groups} signedIn={!!session} loginHref={loginHref} />

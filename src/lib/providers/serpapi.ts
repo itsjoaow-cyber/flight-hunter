@@ -56,9 +56,17 @@ async function serp(params: Record<string, string>, signal: AbortSignal): Promis
 
 const minutes = (t: string) => t.slice(11, 16);
 
+/** A mixed-cabin connection cannot satisfy a request for one cabin on every segment. */
+function matchesCabin(flights: SerpSegment[], cabin: Cabin): boolean {
+  return flights.length > 0 && flights.every(flight => {
+    const label = flight.travel_class?.trim().toLowerCase().replace(/ class$/, "").replace(/ +/g, "_");
+    return label === cabin;
+  });
+}
+
 export function mapSerpItinerary(it: SerpItinerary, ctx: { input: SearchInput; depart: string; ret?: string; fetchedAt: string }): Deal | null {
   const segs = it.flights ?? [];
-  if (!segs.length || typeof it.price !== "number") return null;
+  if (!matchesCabin(segs, ctx.input.cabin) || typeof it.price !== "number") return null;
   const ref = ctx.ret ? it.departure_token && `d:${it.departure_token}` : it.booking_token && `b:${it.booking_token}`;
   if (!ref) return null;
   const flightNumbers = segs.map((s) => s.flight_number);
@@ -206,7 +214,7 @@ export async function listSerpReturns(deal: Deal, signal: AbortSignal): Promise<
   if (ref.kind !== "d") throw new ProviderError("bad_request", "Offer unavailable");
   const body = await serp({ ...checkParams(deal), departure_token: ref.token }, signal);
   const choices = [...(body.best_flights ?? []), ...(body.other_flights ?? [])]
-    .filter((r) => typeof r.price === "number" && r.booking_token && TOKEN_RE.test(r.booking_token) && r.flights?.length)
+    .filter((r) => typeof r.price === "number" && r.booking_token && TOKEN_RE.test(r.booking_token) && matchesCabin(r.flights ?? [], deal.cabin))
     .map((r) => ({ segments: r.flights.map(toSegment), price: r.price!, durationMinutes: r.total_duration, bookingToken: r.booking_token! }))
     .sort((a, b) => a.price - b.price);
   if (!choices.length) throw new ProviderError("unavailable", "No return flights are available for this outbound any more");
@@ -236,6 +244,8 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
   if (deal.returnDate && !matchesLeg(legs[1], ret?.flights, deal.returnOrigin ?? deal.destination,
     deal.returnDestination ?? deal.origin, deal.returnDate))
     throw new ProviderError("unavailable", "The return flights changed since you picked them");
+  if (body.selected_flights?.some(leg => !matchesCabin(leg.flights, deal.cabin)))
+    throw new ProviderError("unavailable", "The supplier could not confirm your selected cabin on every flight");
   const segments = legs.flat();
   if (String(body.search_parameters?.adults) !== String(deal.adults) || body.search_parameters?.currency !== deal.currency)
     throw new ProviderError("unavailable", "The booking check did not match your party size or currency");

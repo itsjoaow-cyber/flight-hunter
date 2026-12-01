@@ -5,6 +5,7 @@ import { refreshOffer, saveDeal } from "@/app/actions";
 import { DATA_KIND_HEADING, groupComparable } from "@/lib/deals/compare";
 import type { Deal, GroupSummary } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
+import { AirlineCheck } from "./airline-check";
 import { DealCard } from "./deal-card";
 import { EmptyState, input } from "./ui";
 
@@ -123,11 +124,17 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
             <li key={deal.id}>
               <DealCard
                 deal={deal}
-                aside={deal.provider === "duffel" && (deal.dataKind === "live" || deal.dataKind === "test") && (
-                  <ActionForm key={token} action={refreshOffer} hidden={{ token }}>
-                    <Submit variant="secondary">{deal.dataKind === "test" ? "Check sandbox price" : "Recheck supplier price"}</Submit>
-                  </ActionForm>
-                )}
+                aside={
+                  deal.provider === "serpapi" && deal.dataKind === "live" ? (
+                    <AirlineCheck key={token} token={token} />
+                  ) : (
+                    deal.provider === "duffel" && (deal.dataKind === "live" || deal.dataKind === "test") && (
+                      <ActionForm key={token} action={refreshOffer} hidden={{ token }}>
+                        <Submit variant="secondary">{deal.dataKind === "test" ? "Check sandbox price" : "Recheck supplier price"}</Submit>
+                      </ActionForm>
+                    )
+                  )
+                }
                 footer={
                   signedIn ? (
                     <SaveControls token={token} groups={groups} />

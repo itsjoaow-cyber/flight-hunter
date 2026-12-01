@@ -5,10 +5,11 @@ import { annotateNotable } from "@/lib/deals/notable";
 import type { DataKind, Deal, SearchInput } from "@/lib/types";
 import { demoProvider } from "./demo";
 import { duffelProvider } from "./duffel";
+import { serpapiProvider } from "./serpapi";
 import { travelpayoutsProvider } from "./travelpayouts";
 import { ProviderError, type FlightProvider } from "./types";
 
-export const REAL_PROVIDERS: FlightProvider[] = [duffelProvider, travelpayoutsProvider];
+export const REAL_PROVIDERS: FlightProvider[] = [serpapiProvider, duffelProvider, travelpayoutsProvider];
 export const PROVIDER_TIMEOUT_MS = 15_000;
 const CACHE_TTL_MS = 5 * 60_000;
 const MAX_RESULTS = 80;

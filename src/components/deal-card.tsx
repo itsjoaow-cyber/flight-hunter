@@ -30,7 +30,8 @@ export function Freshness({ deal }: { deal: Deal }) {
 }
 
 export function BookingLink({ deal }: { deal: Deal }) {
-  if (deal.dataKind === "sample" || deal.dataKind === "test") return null;
+  // SerpApi results get airline links from an on-demand booking check instead.
+  if (deal.dataKind === "sample" || deal.dataKind === "test" || deal.provider === "serpapi") return null;
   return <span className="text-xs text-zinc-500">Airline checkout unavailable</span>;
 }
 
@@ -88,6 +89,7 @@ export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: str
         <Badge>{deal.stops === 0 ? "Direct" : `${deal.stops} stop${deal.stops > 1 ? "s" : ""}`}</Badge>
         {duration && <Badge>{duration}{deal.returnDate ? " total" : ""}</Badge>}
         {deal.carrier && <Badge>{deal.carrier}</Badge>}
+        {deal.flightNumbers?.length ? <Badge>{deal.flightNumbers.join(" · ")}</Badge> : null}
         <Badge>{deal.cabin.replace("_", " ")}</Badge>
       </div>
 

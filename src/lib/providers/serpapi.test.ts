@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Deal, SearchInput } from "@/lib/types";
+import { GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, mapSerpItinerary } from "./serpapi";
+
+// Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
+const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
+  flight_number: flight, airline: "JetBlue", departure_airport: { id: from, time: dep }, arrival_airport: { id: to, time: arr },
+});
+const out = seg("B6 1057", "JFK", "AUA", "2027-03-05 09:30", "2027-03-05 15:18");
+const back = seg("B6 1058", "AUA", "JFK", "2027-03-08 16:45", "2027-03-08 20:32");
+const input: SearchInput = {
+  origin: "NYC", destinations: ["AUA"], dateMode: "exact", departDate: "2027-03-05", returnDate: "2027-03-08",
+  oneWay: false, adults: 2, cabin: "economy", currency: "USD", directOnly: false,
+};
+
+const deal = (over: Partial<Deal> = {}): Deal => ({
+  ...mapSerpItinerary({ flights: [out], price: 1011, total_duration: 348, departure_token: "dep_token_abc123" }, { input, depart: "2027-03-05", ret: "2027-03-08", fetchedAt: "2026-12-01T00:00:00Z" })!,
+  ...over,
+});
+
+const option = (over: Record<string, unknown> = {}) => ({
+  together: {
+    book_with: "JetBlue", airline: true, price: 1011, option_title: "Main Base", marketed_as: ["B6 1057", "B6 1058"],
+    baggage_prices: ["1 free carry-on", "1st checked bag: 100"], extensions: ["No refunds"],
+    booking_request: { url: GOOGLE_BOOKING_URL, post_data: "u=opaque%2Btoken" }, ...over,
+  },
+});
+// SerpApi echoes adults as a number.
+const booking = (options: unknown[], params: { adults: number; currency: string } = { adults: 2, currency: "USD" }) => ({
+  search_parameters: params, selected_flights: [{ flights: [out] }, { flights: [back] }], booking_options: options,
+});
+const returns = { best_flights: [{ flights: [back], price: 1200, booking_token: "pricier" }, { flights: [back], price: 1011, booking_token: "book_tok" }] };
+
+function stubSerp(...bodies: unknown[]) {
+  const calls: URL[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+    calls.push(new URL(u));
+    return new Response(JSON.stringify(bodies.shift()), { status: 200 });
+  }));
+  return calls;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("SerpApi Google Flights", () => {
+  it("maps actual airports, flight numbers and a return-pending round-trip price", () => {
+    const d = deal();
+    expect(d).toMatchObject({ origin: "JFK", destination: "AUA", flightNumbers: ["B6 1057"], carrier: "JetBlue", priceTotal: 1011, priceIsEstimate: true, dataKind: "live", providerRef: "d:dep_token_abc123", stops: 0 });
+    expect(mapSerpItinerary({ flights: [out] }, { input, depart: "2027-03-05", fetchedAt: "x" })).toBeNull();
+  });
+
+  it("only accepts a POST of `u` to Google's booking endpoint as a handoff", () => {
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc" })).toBe("abc");
+    expect(handoffToken({ url: "https://evil.example/clk", post_data: "u=abc" })).toBeUndefined();
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc&x=1" })).toBeUndefined();
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL })).toBeUndefined();
+  });
+
+  it("selects the cheapest return, lists airline-sold fares first and keeps agencies without a link", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const calls = stubSerp(returns, booking([
+      option({ book_with: "Gotogate", airline: undefined, price: 980 }),
+      option({ option_title: "Main", price: 1171 }),
+      option(),
+      option({ book_with: "Other Air", marketed_as: ["XX 1"] }),
+    ]));
+    const c = await checkSerpBooking(deal(), AbortSignal.timeout(1000));
+    expect(calls[0].searchParams.get("departure_token")).toBe("dep_token_abc123");
+    expect(calls[1].searchParams.get("booking_token")).toBe("book_tok");
+    expect(calls[1].searchParams.get("adults")).toBe("2");
+    expect(c.segments.map((s) => s.flight)).toEqual(["B6 1057", "B6 1058"]);
+    expect(c.options.map((o) => [o.seller, o.fareBrand, o.price, Boolean(o.handoffToken)])).toEqual([
+      ["JetBlue", "Main Base", 1011, true],
+      ["JetBlue", "Main", 1171, true],
+      ["Gotogate", "Main Base", 980, false],
+    ]);
+    expect(c.notes.some((n) => n.includes("Other Air"))).toBe(true);
+  });
+
+  it("refuses a check whose party size, currency or flights no longer match", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    stubSerp(returns, booking([option()], { adults: 1, currency: "USD" }));
+    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000))).rejects.toThrow(/party size or currency/);
+    stubSerp(returns, booking([option()]));
+    await expect(checkSerpBooking(deal({ flightNumbers: ["B6 1457"] }), AbortSignal.timeout(1000))).rejects.toThrow(/flights changed/);
+  });
+
+  it("reports sold-out or expired itineraries instead of an empty success", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    stubSerp({ error: "Google hasn't returned any results for this query." });
+    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000))).rejects.toThrow(/No return flights/);
+    await expect(checkSerpBooking(deal({ providerRef: "x:bad" }), AbortSignal.timeout(1000))).rejects.toThrow(/Offer unavailable/);
+  });
+});

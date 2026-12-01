@@ -52,6 +52,10 @@ export interface Deal {
   stops: number;
   durationMinutes?: number;
   carrier?: string;
+  /** Marketing flight numbers of the outbound (e.g. "B6 1057"), when the provider reports them. */
+  flightNumbers?: string[];
+  /** Opaque provider token for a later booking check (signed with the deal, never shown). */
+  providerRef?: string;
   /** When we fetched it from the provider. */
   fetchedAt: string;
   /** When the provider itself observed the price (cached sources). */

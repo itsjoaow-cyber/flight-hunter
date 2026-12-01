@@ -9,6 +9,7 @@ import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
 import { isDemoAuth } from "@/lib/env";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
+import { checkSerpBooking, type BookingCheck } from "@/lib/providers/serpapi";
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
@@ -261,5 +262,39 @@ export async function refreshOffer(_: ActionState, formData: FormData): Promise<
       if (error.kind === "auth") return { error: "Supplier price checks are temporarily unavailable." };
     }
     return { error: "The supplier could not reconfirm this offer. Search again for current prices." };
+  }
+}
+
+export interface BookingCheckState {
+  error?: string;
+  check?: BookingCheck;
+}
+
+// shortcut: per-process cache of booking checks (saves SerpApi quota); move to a shared KV for multi-instance deploys.
+const bookingChecks = new Map<string, { at: number; check: BookingCheck }>();
+const BOOKING_CHECK_TTL_MS = 10 * 60_000;
+
+export async function checkAirlineBooking(_: BookingCheckState, formData: FormData): Promise<BookingCheckState> {
+  const payload = verifyToken("deal", String(formData.get("token") ?? ""));
+  if (!payload) return { error: "Run the search again to check this trip." };
+  const deal: Deal = JSON.parse(payload);
+  if (deal.provider !== "serpapi" || deal.dataKind !== "live") return { error: "This source does not support airline booking checks." };
+  const hit = bookingChecks.get(deal.id);
+  if (hit && Date.now() - hit.at < BOOKING_CHECK_TTL_MS) return { check: hit.check };
+  if (!rateLimit(`booking-check:${await clientKey()}`, 10, 60 * 60_000).ok)
+    return { error: "You have checked 10 trips this hour. Please wait before checking another." };
+  try {
+    const check = await checkSerpBooking(deal, AbortSignal.timeout(25_000));
+    bookingChecks.set(deal.id, { at: Date.now(), check });
+    return { check };
+  } catch (error) {
+    if (error instanceof ProviderError) {
+      if (error.kind === "rate_limited") return { error: "The flight data quota is used up or busy. Try again later." };
+      if (error.kind === "auth") return { error: "Airline booking checks are temporarily unavailable." };
+      if (error.kind === "timeout") return { error: "The booking check took too long. Try again." };
+      if (error.kind === "unavailable") return { error: `${error.message}. Search again for current options.` };
+    }
+    console.error("[booking-check]", error);
+    return { error: "This trip could not be checked. Search again for current options." };
   }
 }

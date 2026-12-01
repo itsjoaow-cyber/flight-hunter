@@ -31,6 +31,7 @@ const raw = z.object({
   maxPrice: z.preprocess(blankToUndef, z.coerce.number().positive("Budget must be positive").max(100000).optional()),
   currency: z.preprocess(blankToUndef, z.enum(CURRENCIES).default("EUR")),
   market: z.preprocess(blankToUndef, z.enum(MARKET_CODES).default("us")),
+  compare: z.preprocess(blankToUndef, z.enum(MARKET_CODES).optional()),
   direct: flag,
 });
 
@@ -88,8 +89,13 @@ export function parseSearch(input: Record<string, unknown>, now = new Date(), pl
     maxPrice: v.maxPrice,
     currency: v.currency,
     market: v.market,
+    compareMarket: v.compare,
     directOnly: v.direct,
   };
+  // Quota cap: comparison is one supplier search per market, so exact dates and a single destination only.
+  if (v.compare === v.market) errors.compare = "Pick a different market to compare with";
+  else if (v.compare && (v.dateMode !== "exact" || destinations.length !== 1 || destinations[0] === "ANY"))
+    errors.compare = "Market comparison needs exact dates and one destination";
 
   const checkDay = (d: string, field: string) => {
     const t = toTime(d);
@@ -152,6 +158,7 @@ export function searchToParams(s: SearchInput): URLSearchParams {
   set("maxPrice", s.maxPrice);
   p.set("currency", s.currency);
   p.set("market", s.market ?? "us");
+  set("compare", s.compareMarket);
   return p;
 }
 

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
 import { DATA_KIND_HEADING, groupComparable } from "@/lib/deals/compare";
 import { formatDuration, formatMoney } from "@/lib/format";
-import type { Deal, GroupSummary } from "@/lib/types";
+import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
 import { AirlineCheck } from "./airline-check";
 import { DealCard } from "./deal-card";
@@ -15,6 +15,10 @@ type Sort = "price" | "duration" | "depart" | "notable";
 export interface SignedDeal {
   deal: Deal;
   token: string;
+  /** Same outbound flights priced in the comparison market. */
+  twin?: { token: string; price: number; market: Market };
+  /** Set when this fare was only found in the comparison market. */
+  onlyIn?: Market;
 }
 
 const compact = `${input} w-auto min-h-11 py-2`;
@@ -197,13 +201,22 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
               {shown.length > 1 && <span className="font-normal"> ({group.items.length}, compared only with each other)</span>}
             </h2>
             <ul className="grid gap-3 lg:grid-cols-2">
-              {group.items.map(({ deal, token }) => (
+              {group.items.map(({ deal, token, twin, onlyIn }) => (
                 <li key={deal.id}>
                   <DealCard
                     deal={deal}
                     aside={
                       deal.provider === "serpapi" && deal.dataKind === "live" ? (
-                        <AirlineCheck key={token} token={token} currency={deal.currency} searchedPrice={deal.priceTotal} />
+                        <div className="grid gap-2">
+                          {twin && (
+                            <p className="text-xs text-muted" data-testid="twin-price">
+                              Same outbound in {MARKET_LABELS[twin.market]} market: <span className="font-semibold text-ink">{formatMoney(twin.price, deal.currency)}</span>
+                              {twin.price !== deal.priceTotal && ` (${twin.price < deal.priceTotal ? "−" : "+"}${formatMoney(Math.abs(twin.price - deal.priceTotal), deal.currency)})`} · search estimate
+                            </p>
+                          )}
+                          {onlyIn && <p className="text-xs font-semibold text-muted">Found only in the {MARKET_LABELS[onlyIn]} market</p>}
+                          <AirlineCheck key={token} token={token} currency={deal.currency} searchedPrice={deal.priceTotal} twin={twin} />
+                        </div>
                       ) : (
                         deal.provider === "duffel" && deal.dataKind === "live" && (
                           <ActionForm key={token} action={refreshOffer} hidden={{ token }}>

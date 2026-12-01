@@ -210,3 +210,51 @@ Branch `fix/checkout-expiry-refresh` (worktree `work/flight-hunter-claude`), sta
 **Also noticed, not fixed:** typing the country "Aruba" in the destination picker finds nothing (only "Oranjestad" or "AUA" match).
 
 **Tests:** after the fixes: lint ✓, tsc ✓, 93/93 ✓, build ✓ (see commit). No new unit test for the client expiry/refresh UI: the project has no React component test setup, so this was verified in the browser as described above.
+
+
+## Milestone 2: compare two markets in one search (2026-12-01, Claude Code Opus 5.5)
+Branch `feat/market-compare`, stacked on `fix/checkout-expiry-refresh` (PR #6).
+
+**What it does**
+- New optional **Compare with** market in the search form (`compare=br` in the URL; saved and rerun searches keep it). Allowed only with exact dates and one destination, so it's **one SerpApi search per market** (2 total, the same cap as before). Same market twice, a flexible window or multiple destinations → field error.
+- The search page runs the primary search as usual and a second `runSearch` for the other market with SerpApi only (other sources ignore market). Each market is its own 5-minute cache entry, so a plain search of either market is reused (duplicate suppression).
+- `pairMarkets` (`src/lib/deals/market-compare.ts`) pairs results only when origin, destination, dates, outbound flight numbers, party size, cabin and currency all match. Results without flight numbers never pair.
+- **Comparison box** above the results: identical itineraries in both markets (lower in A / lower in B / same), the largest difference, missing coverage (itineraries found in only one market; those get a "Found only in the X market" card label), what was checked, and an explicit statement that no fare is called cheapest at search level. If the second market fails: "Brazil market could not be checked (…). Showing United States results only."
+- Each paired card shows "Same outbound in Brazil market: $X (±$Y) · search estimate".
+- **Booking-level comparison:** after Check airline booking → pick return, **Compare with Brazil market** runs `checkTwinBooking` (new server action, at most 2 cached, rate-limited requests). It finds the identical return among the other market's fresh returns, gets its booking options, and `checkSerpBooking` re-verifies every flight. The table compares each airline fare (seller + fare brand) and says **"Cheapest among checked sellers: <market>"** only when both markets offer it online with identical, non-empty baggage and fare terms. Otherwise it shows why ("Only offered online in one market", "Baggage or fare terms differ…", "…not reported in both markets"). Agencies, phone-only quotes and bag fees are excluded. The other market's airline handoffs have their own 2-minute expiry and Refresh.
+- The client-side expiry logic is now a shared `useQuoteExpiry` hook (local receipt clock + visibility/focus re-check), used by both markets.
+
+**Live verification (Claude, built-in browser, http://127.0.0.1:3002, production build)**
+- Opened the plain US search, then set Edit search → Compare with: Brazil → `…&market=us&compare=br&currency=USD`. Result: "13 identical itineraries found in both markets: lower in Brazil for 0, lower in United States for 0, same for 13", missing coverage 0/0. Brazil prices the same trip identically in USD for every itinerary on this date.
+- AA 1444 · AA 616 card → Check airline booking → picked AA 1293 · AA 1357 → Compare with Brazil market → table: Basic Economy $627 / $627, Main Cabin $827 / $827, Main Plus $1,147 / $1,147, all "Same price, same terms" (Main Plus had been $1,663 in an earlier check that day; prices move).
+- Followed **Continue to American (Brazil market)** (same pane `target` workaround as above): landed on **aa.com** Passengers page, same 4 flights, Basic Economy, 2 passengers, **$626.08** total incl. taxes, USD. Stopped before any traveller or payment details.
+- Phone (375 px): comparison box and edit form have no horizontal overflow (`scrollWidth` 375). The table sits in an `overflow-x-auto` wrapper.
+
+**Request counts:** by construction, compare search = 1 + 1 SerpApi requests (exact dates, one destination), booking check = 2, market compare = 2, each cached ≥115 s. SerpApi's account counter lags: it showed 27/250 used after these flows, but my own count of requests made today is about 33. Re-check `account.json` later; it doesn't use quota.
+
+**Tests:** `npm run check` exit 0 → lint ✓, tsc ✓, **101/101** tests (12 files) ✓, build ✓. New: `market-compare.test.ts` (pairing; cheaper market only with same terms; refuses different flights, party, currency or missing terms), `market-comparison.test.ts` (partial failure + counts, no "cheapest" claim), `actions.test.ts` → `checkTwinBooking` (same picked return with ≤2 supplier calls; refuses same market, different party, different outbound, unsold return), `schema.test.ts` (compare validation + URL round trip).
+
+**Not verified / gaps**
+- A live case where the markets differ in price (none on this date). That branch is covered by unit tests only.
+- A live partial failure (second market down). Covered by the render test and the existing runSearch partial-result tests.
+- Sold-out/expired supplier responses: real UI path is `ProviderError("unavailable")` → "This itinerary is no longer offered… Search again". Not reproduced live (the itinerary stayed available).
+- Baggage and fare terms on aa.com (AA's bag-fee link opens a new tab, which the pane blocks).
+- Currency conversion: deliberately none. Both markets are requested in the same display currency.
+
+## Handoff for GPT (or the next agent)
+**State:** PR #6 (`fix/checkout-expiry-refresh`, stacked on #5) and PR #7 (`feat/market-compare`, stacked on #6) are draft PRs. Worktree used by Claude: `work/flight-hunter-claude`. Don't edit it. Make your own worktree:
+```
+git -C <repo> fetch origin
+git -C <repo> worktree add ../flight-hunter-gpt-review origin/feat/market-compare
+cd ../flight-hunter-gpt-review && npm ci && npm run check   # expect 101 tests passing
+```
+Copy `.env.local` from `work/flight-hunter-pr2` only if you need live calls (SerpApi free plan, ~220 searches left this month; every check uses 1–2).
+
+**First task (review only, no edits to Claude's branches):** independently review the airline checkout path for a reproducible case where a traveller could reach the **wrong itinerary, seller or price**. Key code: `src/lib/providers/serpapi.ts` (`checkSerpBooking`, `listSerpReturns`, `handoffToken`), `src/app/actions.ts` (`checkAirlineBooking`, `checkTwinBooking`, `cachedSerp`), `src/components/airline-check.tsx` (expiry, refresh, twin handoffs), `src/lib/deals/market-compare.ts`. Questions worth attacking:
+1. Can a cached booking check (`cachedSerp`, 115 s) be shown for a different picked return or market? Cache keys: `${sha(dealToken)}|${bookingToken}`.
+2. After a Refresh that returns `unavailable`, could any old handoff button still render?
+3. `checkTwinBooking` trusts the client-sent `flights` list, but the outbound part is verified and `checkSerpBooking` re-verifies the return. Is there a gap?
+4. Is "Cheapest among checked sellers" ever shown when seller/brand match but the flights differ? (`compareBookingChecks` refuses different segments.)
+Report findings as a PR #7 review comment with exact repro steps. Write fixes on your own branch off `feat/market-compare` and open a separate PR. Claude will read your diff and run the tests before integrating.
+
+**Next improvement candidates (after review):** (1) flexible-date + nearby-airport search with the same quota cap; (2) publisher "Check this trip" leads → in-app recheck with the comparison; (3) country-name search in the airport picker ("Aruba" finds nothing today); (4) separate-ticket ideas, labelled with the actual ticketed destination and restrictions, counted as savings only when offers are comparable.

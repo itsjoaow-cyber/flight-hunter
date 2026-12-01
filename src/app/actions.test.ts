@@ -28,7 +28,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
 }));
 
-import { checkAirlineBooking, refreshOffer } from "./actions";
+import { checkAirlineBooking, checkTwinBooking, refreshOffer } from "./actions";
 
 let seq = 0;
 const uniq = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -193,5 +193,40 @@ describe("checkAirlineBooking cache", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("checkTwinBooking", () => {
+  const serp = (market: "us" | "br", extra: Partial<Deal> = {}) =>
+    makeDeal({ provider: "serpapi", dataKind: "live", market, origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08", flightNumbers: ["AA 1444", "AA 616"], providerRef: `d:${uniq()}tokenxx`, ...extra });
+  const twinForm = (a: Deal, b: Deal, flights: string) => {
+    const fd = form(signed(a));
+    fd.set("twin", signed(b));
+    fd.set("flights", flights);
+    return fd;
+  };
+  const seg = (flight: string) => ({ flight, airline: "American", from: "X", to: "Y", depart: "2027-03-08 15:45", arrive: "18:00" });
+
+  it("checks the same picked return in the other market with at most two supplier calls", async () => {
+    mocks.listSerpReturns.mockResolvedValue([
+      { segments: [seg("AA 1028"), seg("AA 2077")], price: 600, bookingToken: "other" },
+      { segments: [seg("AA 1293"), seg("AA 1357")], price: 610, bookingToken: "picked" },
+    ]);
+    mocks.checkSerpBooking.mockResolvedValue({ market: "br" });
+    const twin = serp("br");
+    const r = await checkTwinBooking({}, twinForm(serp("us"), twin, "AA 1444,AA 616,AA 1293,AA 1357"));
+    expect(r).toEqual({ check: { market: "br" } });
+    expect(mocks.checkSerpBooking).toHaveBeenCalledWith(twin, expect.anything(), { bookingToken: "picked", price: 610, flights: ["AA 1293", "AA 1357"] });
+    expect(mocks.listSerpReturns).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses different trips, the same market, a different outbound, or an unsold return without a booking call", async () => {
+    mocks.listSerpReturns.mockResolvedValue([{ segments: [seg("AA 1028")], price: 600, bookingToken: "other" }]);
+    const flights = "AA 1444,AA 616,AA 1293,AA 1357";
+    expect((await checkTwinBooking({}, twinForm(serp("us"), serp("us"), flights))).error).toMatch(/not the same trip/);
+    expect((await checkTwinBooking({}, twinForm(serp("us"), serp("br", { adults: 1 }), flights))).error).toMatch(/not the same trip/);
+    expect((await checkTwinBooking({}, twinForm(serp("us"), serp("br"), "AA 9,AA 616,AA 1293"))).error).toMatch(/not the same trip/);
+    expect((await checkTwinBooking({}, twinForm(serp("us"), serp("br"), flights))).error).toMatch(/Brazil market doesn't sell your picked return/);
+    expect(mocks.checkSerpBooking).not.toHaveBeenCalled();
   });
 });

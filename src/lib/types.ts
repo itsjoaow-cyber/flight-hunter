@@ -53,6 +53,8 @@ export interface SearchInput {
   currency: Currency;
   /** Country market / point of sale requested from providers that support it. */
   market?: Market;
+  /** Second market to price the same trip in (exact dates, one destination). */
+  compareMarket?: Market;
   directOnly: boolean;
 }
 

@@ -163,7 +163,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Field label="Travellers" name="adults" error={err("adults")}>
           <input id="adults" type="number" inputMode="numeric" min={1} max={9} name="adults" defaultValue={initial.adults ?? "1"} className={input} {...aria("adults")} />
         </Field>
@@ -186,6 +186,14 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
             ))}
           </select>
         </Field>
+        <Field label="Compare with" name="compare" error={err("compare")}>
+          <select id="compare" name="compare" defaultValue={initial.compare ?? ""} className={input} {...aria("compare")}>
+            <option value="">No second market</option>
+            {MARKET_CODES.map((market) => (
+              <option key={market} value={market}>{MARKET_LABELS[market]}</option>
+            ))}
+          </select>
+        </Field>
         <Field label="Currency" name="currency">
           <select id="currency" name="currency" defaultValue={initial.currency ?? "USD"} className={input}>
             {CURRENCIES.map((c) => (
@@ -195,7 +203,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         </Field>
       </div>
       <p className="text-xs text-muted">
-        Market changes the country point of sale for sources that support it; currency only changes the returned-price currency. Airline residency and payment rules can still apply.
+        Market changes the country point of sale for sources that support it; currency only changes the returned-price currency. Compare with prices the same trip in a second market in the same currency (exact dates, one destination). Airline residency and payment rules can still apply.
       </p>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">

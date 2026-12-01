@@ -79,7 +79,7 @@ export function TripCalendar({ initial, flexible, oneWay, errors }: {
     setHover("");
   }
 
-  return <section className="trip-calendar" aria-label="Travel dates">
+  return <section className="trip-calendar" aria-label="Travel dates" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setActive(null); }}>
     <div className="trip-date-fields" ref={fields}>
       {names.slice(0, paired ? 2 : 1).map((name, i) => {
         const value = i ? end : start;

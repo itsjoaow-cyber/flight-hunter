@@ -239,19 +239,19 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
   return (
       <div className="grid gap-3 rounded-2xl border border-accent/25 bg-canvas/70 p-3 text-sm sm:p-4" data-testid="booking-check">
         <div className="flex items-center gap-3">
-          <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${expired ? "bg-amber-500/15 text-amber-300" : "bg-success/15 text-emerald-300"}`}>
+          <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${expired || !lowestFare ? "bg-amber-500/15 text-amber-300" : "bg-success/15 text-emerald-300"}`}>
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Zm-3-10 2 2 4-4" /></svg>
           </span>
           <div>
-            <p className="font-display text-lg font-bold italic leading-tight">{expired ? "Quote expired" : "Deal checked"}</p>
-            <p className="text-xs text-muted">Fresh airline prices for these exact flights</p>
+            <h3 className="font-display text-lg font-bold italic leading-tight">{expired ? "Quote expired" : lowestFare ? "Deal checked" : "Checked: no airline fare returned"}</h3>
+            <p className="text-xs text-muted">{expired ? "Refresh to check these exact flights again" : "Airline prices just re-checked for these exact flights"}</p>
           </div>
         </div>
         <ul className="grid gap-1.5 sm:grid-cols-2" aria-label="What was checked">
           <Check ok={!expired}>{expired ? "Price check expired: refresh" : `Price re-checked ${timeAgo(c.checkedAt)}`}</Check>
-          <Check ok={Boolean(lowestFare)}>{lowestFare ? `Total for ${c.adults} traveller${c.adults > 1 ? "s" : ""} incl. taxes: from ${formatMoney(lowestFare.price, c.currency)}` : "No online airline fare returned"}</Check>
+          <Check ok={Boolean(lowestFare)}>{lowestFare ? `Total for ${c.adults} traveller${c.adults > 1 ? "s" : ""} incl. taxes: from ${formatMoney(lowestFare.price, c.currency)}, before bags` : "No online airline fare returned"}</Check>
           <Check ok={airline.length > 0}>{airline.length ? `Sold by the airline (${[...new Set(airline.map((o) => o.seller))].join(", ")})` : "No airline-direct checkout"}</Check>
-          <Check ok={coverage.onlineFares > 0 && coverage.baggageConfirmed === coverage.onlineFares}>{coverage.onlineFares > 0 && coverage.baggageConfirmed === coverage.onlineFares ? "Baggage reported for every fare" : "Baggage not confirmed for every fare"}</Check>
+          <Check ok={coverage.baggageComparable}>{coverage.baggageComparable ? "Same baggage policy on every online fare" : coverage.onlineFares > 0 && coverage.baggageConfirmed === coverage.onlineFares ? "Baggage differs between fares: compare below" : "Baggage not confirmed for every online fare"}</Check>
         </ul>
         <p role="status" className="text-xs text-muted">
           Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · market {c.market.toUpperCase()} · {c.currency}

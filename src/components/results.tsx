@@ -222,7 +222,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
                 <li key={deal.id}>
                   <DealCard
                     deal={deal}
-                    ribbon={sort === "price" && i === 0 && group === shown[0] && group.items.length > 1 ? "Lowest price found" : undefined}
+                    ribbon={sort === "price" && i === 0 && group === shown[0] && group.items.length > 1 ? (shownCount < items.length ? "Lowest of these results" : "Lowest price found") : undefined}
                     aside={
                       deal.provider === "serpapi" && deal.dataKind === "live" ? (
                         <div className="grid gap-2">

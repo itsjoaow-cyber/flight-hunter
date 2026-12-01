@@ -329,3 +329,8 @@ Branch `feat/nip-hunter-brand`, stacked on `fix/airport-country-search` (#8). Ow
 6. Provider usage dashboard + persistent request accounting (today only per-search caps and in-memory caches).
 7. Logo: licensed display typeface (owner choice) instead of synthesized italic.
 8. Duffel production activation: still blocked on the owner (Stripe onboarding).
+
+## Homepage photo (owner chose photo 3, 2026-12-01)
+- `src/assets/paris-night.jpg`: Kiarash Mansouri, Unsplash License (https://unsplash.com/photos/o82VrILeiPo), downloaded at 2400×1600 (463 KB). Served through `next/image` (blur placeholder, responsive sizes). Credit shown at the hero's bottom-right.
+- **Risk accepted by the owner:** SETE claims rights over images of the illuminated Eiffel Tower used commercially. Revisit (ask SETE, or swap to a dusk/Haussmann shot) before commercial launch.
+- On desktop the photo is 155% wide, offset so the tower sits right of the search panel; phones show it centred behind the glass panel. Replaced the vector `paris-night.tsx` scene; kept a dashed flight path + plane overlay.

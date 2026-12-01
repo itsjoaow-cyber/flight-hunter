@@ -10,7 +10,8 @@ import { getSession } from "@/lib/auth/session";
 import { signToken } from "@/lib/auth/sign";
 import { airports } from "@/lib/airports/server";
 import { runSearch } from "@/lib/providers";
-import { serpapiProvider } from "@/lib/providers/serpapi";
+import { exploreSerp, serpapiProvider, type ExploreLead } from "@/lib/providers/serpapi";
+import { Discovery } from "@/components/discovery";
 import { pairMarkets } from "@/lib/deals/market-compare";
 import { MarketComparison } from "@/components/market-comparison";
 import { rateLimit } from "@/lib/rate-limit";
@@ -79,6 +80,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         session ? session.store.listGroups() : Promise.resolve([]),
       ])
     : [null, null, []];
+  // "Anywhere" with the live source: one cached Google Explore request for destination ideas.
+  const anywhere = input_.destinations[0] === "ANY";
+  const explored: { leads: ExploreLead[] } | { error: string } | null =
+    limit.ok && anywhere && serpapiProvider.configured()
+      ? await exploreSerp(input_, AbortSignal.timeout(20_000)).then(
+          (leads) => ({ leads }),
+          (e: unknown) => ({ error: e instanceof Error ? e.message : "Google Flights Explore could not run this search" }),
+        )
+      : null;
+  const leads = explored && "leads" in explored ? explored.leads : null;
+  const exploreError = explored && "error" in explored ? explored.error : null;
   const pairing = outcome && outcomeB ? pairMarkets(outcome.deals, outcomeB.deals) : null;
   // Signed so the save action can trust what it stores (no fabricated fares).
   const sign = (deal: (typeof outcome & {})["deals"][number]) => signToken("deal", JSON.stringify(deal));
@@ -201,7 +213,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               suggestions in Edit search to be sure.
             </Notice>
           )}
-          {outcome!.notices.map((n, i) => (
+          {exploreError && <Notice tone="warning">Destination ideas are unavailable right now: {exploreError}.</Notice>}
+          {leads && (
+            <Discovery
+              leads={leads}
+              homeCountry={homeCountry}
+              adults={input_.adults}
+              monthNote={input_.dateMode === "flexible" ? `trips starting ${formatDate(input_.windowStart!)} – ${formatDate(input_.windowEnd!)} (Google Explore looks at the first month of your window)` : undefined}
+              searchBase={Object.fromEntries([...new URLSearchParams(query)].filter(([k]) => !["to", "dateMode", "depart", "return", "from", "until", "tripMin", "tripMax", "oneWay", "compare"].includes(k)))}
+            />
+          )}
+          {outcome!.notices.filter((n) => !(leads && n.provider === serpapiProvider.name)).map((n, i) => (
             <Notice key={i} tone={n.level}>
               {n.message}
             </Notice>
@@ -223,7 +245,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 It is not a historical price claim. Prices and availability can change at any time; confirm on the booking site.
               </p>
             </>
-          ) : (
+          ) : leads ? null : (
             <>
               <EmptyState title="No fares found">
                 Try a wider date window, more destinations, “Anywhere”, or remove the budget and nonstop-only filters.

@@ -299,3 +299,78 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
     notes: [...new Set(notes)],
   };
 }
+
+/** A destination idea from Google's Explore map: a recent price for some dates, not a checked fare. */
+export interface ExploreLead {
+  destination: string;
+  name: string;
+  country?: string;
+  departDate: string;
+  returnDate?: string;
+  price: number;
+  currency: string;
+  stops?: number;
+  durationMinutes?: number;
+  airline?: string;
+}
+interface SerpExploreDestination {
+  name?: string;
+  country?: string;
+  destination_airport?: { code?: string };
+  start_date?: string;
+  end_date?: string;
+  flight_price?: number;
+  flight_duration?: number;
+  number_of_stops?: number;
+  airline?: string;
+}
+
+/** Keeps leads with a real airport, date and price inside the searched dates; one (cheapest) per airport. */
+export function mapExploreDestinations(list: SerpExploreDestination[], input: SearchInput): ExploreLead[] {
+  const [from, until] = input.dateMode === "exact" ? [input.departDate!, input.departDate!] : [input.windowStart!, input.windowEnd!];
+  const best = new Map<string, ExploreLead>();
+  for (const d of list) {
+    const code = d.destination_airport?.code;
+    if (!code || !/^[A-Z]{3}$/.test(code) || typeof d.flight_price !== "number" || !d.start_date || d.start_date < from || d.start_date > until) continue;
+    if (airports.area(input.origin).includes(code)) continue;
+    const lead: ExploreLead = {
+      destination: code, name: d.name ?? code, country: d.country, departDate: d.start_date, returnDate: input.oneWay ? undefined : d.end_date,
+      price: d.flight_price, currency: input.currency, stops: d.number_of_stops, durationMinutes: d.flight_duration, airline: d.airline,
+    };
+    const cur = best.get(code);
+    if (!cur || lead.price < cur.price) best.set(code, lead);
+  }
+  return [...best.values()].sort((a, b) => a.price - b.price);
+}
+
+const exploreCache = new Map<string, { at: number; leads: Promise<ExploreLead[]> }>();
+const EXPLORE_TTL_MS = 30 * 60_000;
+
+/**
+ * One SerpApi Google Travel Explore request for an "anywhere" search. Cached for 30 minutes and
+ * shared by concurrent identical searches, so reloading or sharing the page costs nothing.
+ */
+export function exploreSerp(input: SearchInput, signal: AbortSignal): Promise<ExploreLead[]> {
+  const nights = input.tripMax ?? 7;
+  const params: Record<string, string> = {
+    engine: "google_travel_explore",
+    departure_id: airports.area(input.origin).join(","),
+    type: input.oneWay ? "2" : "1",
+    ...(input.dateMode === "exact"
+      ? { outbound_date: input.departDate!, ...(input.returnDate ? { return_date: input.returnDate } : {}) }
+      : { month: String(Number(input.windowStart!.slice(5, 7))), travel_duration: nights <= 3 ? "1" : nights <= 9 ? "2" : "3" }),
+    adults: String(input.adults),
+    currency: input.currency,
+    gl: input.market ?? "us",
+    travel_class: CLASS[input.cabin],
+    stops: input.directOnly ? "1" : "0",
+    ...(input.maxPrice ? { max_price: String(Math.floor(input.maxPrice)) } : {}),
+  };
+  const key = JSON.stringify(params);
+  const hit = exploreCache.get(key);
+  if (hit && Date.now() - hit.at < EXPLORE_TTL_MS) return hit.leads;
+  const leads = serp(params, signal).then((body) => mapExploreDestinations((body as { destinations?: SerpExploreDestination[] }).destinations ?? [], input));
+  exploreCache.set(key, { at: Date.now(), leads });
+  leads.catch(() => exploreCache.delete(key));
+  return leads;
+}

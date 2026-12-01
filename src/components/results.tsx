@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { saveDeal } from "@/app/actions";
+import { refreshOffer, saveDeal } from "@/app/actions";
 import type { Deal, GroupSummary } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
 import { DealCard } from "./deal-card";
@@ -110,6 +110,11 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
             <li key={deal.id}>
               <DealCard
                 deal={deal}
+                aside={deal.provider === "duffel" && (deal.dataKind === "live" || deal.dataKind === "test") && (
+                  <ActionForm key={token} action={refreshOffer} hidden={{ token }}>
+                    <Submit variant="secondary">{deal.dataKind === "test" ? "Check sandbox price" : "Recheck supplier price"}</Submit>
+                  </ActionForm>
+                )}
                 footer={
                   signedIn ? (
                     <SaveControls token={token} groups={groups} />

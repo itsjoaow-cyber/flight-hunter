@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { checkAirlineBooking, type BookingCheckState } from "@/app/actions";
 import type { BookingOption } from "@/lib/providers/serpapi";
 import { groupBookingOptions } from "@/lib/deals/booking-options";
@@ -52,7 +52,7 @@ function ReturnPicker({ state, token, action, currency }: { state: BookingCheckS
   );
 }
 
-function FareOption({ o, currency, adults }: { o: BookingOption; currency: string; adults: number }) {
+function FareOption({ o, currency, adults, handoffActive }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean }) {
   const avg = perTravellerAverage(o.price, adults);
   return (
     <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-surface p-3">
@@ -66,7 +66,7 @@ function FareOption({ o, currency, adults }: { o: BookingOption; currency: strin
       <div className="ml-auto text-right">
         <p className="text-lg font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
-        {o.handoffToken ? (
+        {o.handoffToken && handoffActive ? (
           <form method="post" action={GOOGLE_BOOKING_URL} target="_blank" rel="noopener noreferrer" className="mt-2">
             <input type="hidden" name="u" value={o.handoffToken} />
             <button type="submit" className={btn.primary}>
@@ -76,7 +76,9 @@ function FareOption({ o, currency, adults }: { o: BookingOption; currency: strin
             </button>
           </form>
         ) : (
-          <p className="text-xs text-muted">{o.phone ? `Phone booking: ${o.phone}` : "Online checkout link unavailable"}</p>
+          <p className="text-xs text-muted">
+            {o.handoffToken ? "Quote expired — refresh before opening airline checkout" : o.phone ? `Phone booking: ${o.phone}` : "Online checkout link unavailable"}
+          </p>
         )}
       </div>
     </div>
@@ -86,16 +88,24 @@ function FareOption({ o, currency, adults }: { o: BookingOption; currency: strin
 function CheckPanel({ token, currency, onReset }: { token: string; currency: string; onReset: () => void }) {
   const [state, action] = useActionState(checkAirlineBooking, {} as BookingCheckState);
   const c = state.check;
+  const expiresAt = c?.expiresAt;
+  const [expiredAt, setExpiredAt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = window.setTimeout(() => setExpiredAt(expiresAt), Math.max(0, Date.parse(expiresAt) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
+  const expired = Boolean(expiresAt && expiredAt === expiresAt);
   const { online: airline, offline, agencies: others } = groupBookingOptions(c?.options ?? []);
   const cheapest = airline[0];
   const started = Boolean(state.returns || c);
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {!state.returns && (
+        {!state.returns && (!c || expired) && (
           <form action={action}>
             <input type="hidden" name="token" value={token} />
-            <Submit variant="secondary" pendingLabel="Checking with Google Flights… (~10s)">{c ? "Check again" : "Check airline booking"}</Submit>
+            <Submit variant="secondary" pendingLabel="Checking with Google Flights… (~10s)">{expired ? "Refresh airline prices" : "Check airline booking"}</Submit>
           </form>
         )}
         {started && (
@@ -112,6 +122,11 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
             Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · {c.currency}
             {cheapest ? ` · ${airline.length} online airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(cheapest.price, c.currency)}` : " · no online airline fare returned"}
           </p>
+          {expired && (
+            <Notice tone="warning">
+              This airline quote expired. Refresh it before opening checkout so the flights and price are checked again.
+            </Notice>
+          )}
           <ul className="grid gap-0.5">
             {c.segments.map((s) => (
               <li key={s.flight + s.depart}>
@@ -128,7 +143,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
             <div className="grid gap-2">
               <p className="font-semibold">Book directly with the airline</p>
               {airline.slice(0, 3).map((o, i) => (
-                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} />
+                <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} />
               ))}
               {airline.length > 3 && (
                 <details>
@@ -137,7 +152,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
                   </summary>
                   <div className="mt-2 grid gap-2">
                     {airline.slice(3).map((o, i) => (
-                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} />
+                      <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} />
                     ))}
                   </div>
                 </details>
@@ -154,7 +169,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
               <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
                 Airline quotes without online checkout ({offline.length})
               </summary>
-              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} />)}
+              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} />)}
             </details>
           )}
           {others.length > 0 && (

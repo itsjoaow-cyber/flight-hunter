@@ -75,7 +75,7 @@ export function Discovery({ leads, homeCountry, searchBase, adults, monthNote }:
               <p className="text-xs text-muted">
                 {[l.stops === 0 ? "Nonstop" : l.stops ? `${l.stops} stop${l.stops > 1 ? "s" : ""}` : null, formatDuration(l.durationMinutes), l.airline].filter(Boolean).join(" · ")}
               </p>
-              <Link href={check(l)} className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
+              <Link href={check(l)} aria-label={`Check live fares to ${l.name}`} className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
                 <Icon name="search" className="size-4" /> Check live fares
               </Link>
             </li>

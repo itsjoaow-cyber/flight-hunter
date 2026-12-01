@@ -300,3 +300,32 @@ Branch `feat/nip-hunter-brand`, stacked on `fix/airport-country-search` (#8). Ow
 - Labels were copied from `login/page.tsx`, `search-form.tsx`, `trip-calendar.tsx`, `search/page.tsx` and `deal-card.tsx`. Not followed in a live browser.
 - Commands: `npm run check` and `npm test` both failed immediately with "'eslint' / 'vitest' is not recognized" because `node_modules` isn't installed in this worktree. `npm ci` needed approval and was not run. **Next step:** `npm ci`, then `npm run check` and `npm test`.
 - Claude Code review (2026-12-01): rebased onto main after the NIP Hunter redesign and updated the labels to the current UI ("Search flights", Budget/Currency under "More options", results heading). Followed the steps in a demo-mode browser (no provider keys); `npm run check` passed.
+
+## Milestones after the stack merge (Claude Code, 2026-12-01)
+**PR #10 (bridge/issue-9) resolved:** rebased onto the redesign, README labels fixed to the current UI ("Search flights", More options, "Newark → Paris, France"), followed in a demo browser, CI green, merged; issue #9 closed.
+
+**PR #13 merged: one-row search bar, price calendar, nearby airports**
+- `search-form.tsx`: one row (From · To · Dates · Travellers · Cabin · Search) when the *form* is at least 56rem wide (`@container` + `@4xl:`); stacks in narrow cards and on phones. Round trip/One way and Exact/Flexible are segmented controls (hidden `oneWay=1`); Anywhere and Direct only are chips. Date popover is absolute at that width and closes on blur.
+- `src/lib/deals/insights.ts` (+ tests): `priceCalendar` (cheapest returned fare per departure day, thirds; `none` band under 3 days) and `airportComparison` (cheapest per airport pair + gap). Rendered by `trip-insights.tsx` from the top comparable group only; tapping filters results. No extra provider calls.
+- Independent Claude review subagent found 5 issues (viewport vs container breakpoints, 2-day "cheapest" claim, airport panel for unrelated routes, wording, popover blur). All fixed before merge.
+
+**Destination discovery (branch `feat/discovery`)**
+- `exploreSerp` in `serpapi.ts`: one SerpApi `google_travel_explore` request per Anywhere search, cached 30 min and shared by concurrent identical requests. `mapExploreDestinations` keeps leads with a real airport, inside the searched dates, cheapest per airport, never the origin metro. Flexible windows use Explore's `month` = first month of the window (noted in the UI).
+- `discovery.tsx`: destination cards (city, country, airport, dates, party price, stops, duration, airline) with Everywhere/International/Domestic, sort and nonstop filters. "Check live fares" opens a normal exact search, so the existing live results and airline handoff apply.
+- **Live verification (2026-12-01):** NYC → Anywhere, March weekends, 2 adults returned 51 destinations. Detroit lead $213 (Mar 4–7) matched the live exact search exactly: Frontier F9 2651 LGA→DTW nonstop, $213 for 2 travellers. So Explore's `flight_price` is the party total. The live nearby-airport panel showed LGA $213 vs EWR/JFK $316 (+$103).
+- Google's destination thumbnails are returned but **not shown**: image rights unclear.
+
+**SerpApi usage this session:** about 5 requests (1 Explore probe, 1 Explore via UI, 1–2 for the Detroit check, plus the earlier probe). Check the account counter before broad experiments.
+
+## Task queue (keep this current)
+1. **Blocked on owner:** photoreal Paris hero. Candidates are Unsplash-licensed (see below), but SETE claims rights over the lit tower at night for commercial use. Needs owner approval to download and accept that risk (or pick a dusk/Haussmann shot).
+   - Jean-Baptiste D., blue hour over the Seine: https://unsplash.com/photos/D7yjlYa1bCI (~414 KB at 2400px). Moderate risk.
+   - Andy Thanh Hai, Opéra / Haussmann at night, tower tiny: https://unsplash.com/photos/DdmTCq8XvzE (~909 KB). Lowest risk.
+   - Kiarash Mansouri, tower over the Seine: https://unsplash.com/photos/o82VrILeiPo (~463 KB). Highest risk.
+2. Discovery v2: region chips (Europe/Caribbean/Asia via `arrival_area_id` kgmids; verify ids with one call each), budget slider, multiple months.
+3. Results card redesign to match the mobile reference (airline mark, bigger price, verified badge), plus a mobile booking-handoff screen.
+4. Flexible ±1/±3 day mode on exact searches (needs a quota plan: each extra date pair is a SerpApi request).
+5. Nearby airports by radius (e.g. PHL/ISP/HPN for NYC) via metros.json; show ground-transport caveat.
+6. Provider usage dashboard + persistent request accounting (today only per-search caps and in-memory caches).
+7. Logo: licensed display typeface (owner choice) instead of synthesized italic.
+8. Duffel production activation: still blocked on the owner (Stripe onboarding).

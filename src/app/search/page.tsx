@@ -214,7 +214,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             </Notice>
           )}
           {exploreError && <Notice tone="warning">Destination ideas are unavailable right now: {exploreError}.</Notice>}
-          {leads && (
+          {leads?.length ? (
             <Discovery
               leads={leads}
               homeCountry={homeCountry}
@@ -222,8 +222,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               monthNote={input_.dateMode === "flexible" ? `trips starting ${formatDate(input_.windowStart!)} – ${formatDate(input_.windowEnd!)} (Google Explore looks at the first month of your window)` : undefined}
               searchBase={Object.fromEntries([...new URLSearchParams(query)].filter(([k]) => !["to", "dateMode", "depart", "return", "from", "until", "tripMin", "tripMax", "oneWay", "compare"].includes(k)))}
             />
-          )}
-          {outcome!.notices.filter((n) => !(leads && n.provider === serpapiProvider.name)).map((n, i) => (
+          ) : null}
+          {outcome!.notices.filter((n) => !(leads?.length && n.provider === serpapiProvider.name)).map((n, i) => (
             <Notice key={i} tone={n.level}>
               {n.message}
             </Notice>
@@ -245,7 +245,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 It is not a historical price claim. Prices and availability can change at any time; confirm on the booking site.
               </p>
             </>
-          ) : leads ? null : (
+          ) : leads?.length ? null : (
             <>
               <EmptyState title="No fares found">
                 Try a wider date window, more destinations, “Anywhere”, or remove the budget and nonstop-only filters.

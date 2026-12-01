@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { airports } from "@/lib/airports/server";
-import { datePairs } from "@/lib/search/schema";
+import { MAX_DAYS_AHEAD, datePairs } from "@/lib/search/schema";
 import type { Cabin, Deal, Market, SearchInput } from "@/lib/types";
 import { ProviderError, providerFetch, type FlightProvider } from "./types";
 
@@ -325,14 +325,26 @@ interface SerpExploreDestination {
   airline?: string;
 }
 
-/** Keeps leads with a real airport, date and price inside the searched dates; one (cheapest) per airport. */
-export function mapExploreDestinations(list: SerpExploreDestination[], input: SearchInput): ExploreLead[] {
+const DAY_MS = 86_400_000;
+const nightsBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
+
+/**
+ * Keeps leads that a "Check live fares" search can reproduce: a real airport, a price within budget,
+ * a start date inside the searched dates, a return (for round trips) within the trip length and the
+ * booking horizon. One lead, the cheapest, per airport; never the origin's own airports.
+ */
+export function mapExploreDestinations(list: SerpExploreDestination[], input: SearchInput, today = new Date()): ExploreLead[] {
   const [from, until] = input.dateMode === "exact" ? [input.departDate!, input.departDate!] : [input.windowStart!, input.windowEnd!];
+  const horizon = new Date(today.getTime() + MAX_DAYS_AHEAD * DAY_MS).toISOString().slice(0, 10);
   const best = new Map<string, ExploreLead>();
   for (const d of list) {
     const code = d.destination_airport?.code;
     if (!code || !/^[A-Z]{3}$/.test(code) || typeof d.flight_price !== "number" || !d.start_date || d.start_date < from || d.start_date > until) continue;
-    if (airports.area(input.origin).includes(code)) continue;
+    if (airports.area(input.origin).includes(code) || (input.maxPrice && d.flight_price > input.maxPrice)) continue;
+    if (!input.oneWay) {
+      if (!d.end_date || d.end_date > horizon) continue;
+      if (input.dateMode === "exact" ? d.end_date !== input.returnDate : nightsBetween(d.start_date, d.end_date) < (input.tripMin ?? 1) || nightsBetween(d.start_date, d.end_date) > (input.tripMax ?? 30)) continue;
+    }
     const lead: ExploreLead = {
       destination: code, name: d.name ?? code, country: d.country, departDate: d.start_date, returnDate: input.oneWay ? undefined : d.end_date,
       price: d.flight_price, currency: input.currency, stops: d.number_of_stops, durationMinutes: d.flight_duration, airline: d.airline,
@@ -343,8 +355,9 @@ export function mapExploreDestinations(list: SerpExploreDestination[], input: Se
   return [...best.values()].sort((a, b) => a.price - b.price);
 }
 
-const exploreCache = new Map<string, { at: number; leads: Promise<ExploreLead[]> }>();
+const exploreCache = new Map<string, { at: number; body: Promise<{ destinations?: SerpExploreDestination[] }> }>();
 const EXPLORE_TTL_MS = 30 * 60_000;
+const EXPLORE_CACHE_MAX = 200;
 
 /**
  * One SerpApi Google Travel Explore request for an "anywhere" search. Cached for 30 minutes and
@@ -364,13 +377,17 @@ export function exploreSerp(input: SearchInput, signal: AbortSignal): Promise<Ex
     gl: input.market ?? "us",
     travel_class: CLASS[input.cabin],
     stops: input.directOnly ? "1" : "0",
-    ...(input.maxPrice ? { max_price: String(Math.floor(input.maxPrice)) } : {}),
   };
+  // Budget, window and trip length are filtered locally, so they never create a new paid request.
   const key = JSON.stringify(params);
-  const hit = exploreCache.get(key);
-  if (hit && Date.now() - hit.at < EXPLORE_TTL_MS) return hit.leads;
-  const leads = serp(params, signal).then((body) => mapExploreDestinations((body as { destinations?: SerpExploreDestination[] }).destinations ?? [], input));
-  exploreCache.set(key, { at: Date.now(), leads });
-  leads.catch(() => exploreCache.delete(key));
-  return leads;
+  const now = Date.now();
+  let hit = exploreCache.get(key);
+  if (!hit || now - hit.at >= EXPLORE_TTL_MS) {
+    for (const [k, v] of exploreCache) if (now - v.at >= EXPLORE_TTL_MS) exploreCache.delete(k);
+    while (exploreCache.size >= EXPLORE_CACHE_MAX) exploreCache.delete(exploreCache.keys().next().value!);
+    hit = { at: now, body: serp(params, signal) as Promise<{ destinations?: SerpExploreDestination[] }> };
+    exploreCache.set(key, hit);
+    hit.body.catch(() => exploreCache.delete(key));
+  }
+  return hit.body.then((body) => mapExploreDestinations(body.destinations ?? [], input));
 }

@@ -175,7 +175,10 @@ describe("mapExploreDestinations", () => {
       { name: "Aruba", destination_airport: { code: "AUA" }, start_date: "2027-04-02", end_date: "2027-04-05", flight_price: 300 },
       { name: "Newark", destination_airport: { code: "EWR" }, start_date: "2027-03-06", flight_price: 10 },
       { name: "No price", destination_airport: { code: "MIA" }, start_date: "2027-03-06" },
-    ], input);
+      { name: "Too long", destination_airport: { code: "SFO" }, start_date: "2027-03-06", end_date: "2027-03-16", flight_price: 200 },
+      { name: "No return", destination_airport: { code: "BOS" }, start_date: "2027-03-06", flight_price: 150 },
+      { name: "Over budget", destination_airport: { code: "LHR" }, start_date: "2027-03-06", end_date: "2027-03-08", flight_price: 2000 },
+    ], { ...input, maxPrice: 1000 }, new Date("2026-12-01"));
     expect(leads.map((l) => [l.destination, l.price, l.departDate, l.returnDate])).toEqual([["LAX", 540, "2027-03-13", "2027-03-15"]]);
   });
 });

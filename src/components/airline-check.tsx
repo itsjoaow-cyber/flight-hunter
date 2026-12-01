@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { checkAirlineBooking, type BookingCheckState } from "@/app/actions";
 import type { BookingOption } from "@/lib/providers/serpapi";
+import { groupBookingOptions } from "@/lib/deals/booking-options";
 import { formatDuration, formatMoney, perTravellerAverage, timeAgo } from "@/lib/format";
 import { Submit } from "./action-form";
 import { btn, Notice } from "./ui";
@@ -60,7 +61,7 @@ function FareOption({ o, currency, adults }: { o: BookingOption; currency: strin
           {o.seller}
           {o.fareBrand && <span className="font-normal text-muted"> · {o.fareBrand}</span>}
         </p>
-        <p className="mt-0.5 text-xs text-muted">{[...o.baggage, ...o.terms].join(" · ")}</p>
+        <p className="mt-0.5 text-xs text-muted">{[...(o.baggage.length ? o.baggage : ["Baggage allowance unconfirmed"]), ...(o.terms.length ? o.terms : ["Fare rules unconfirmed"])].join(" · ")}</p>
       </div>
       <div className="ml-auto text-right">
         <p className="text-lg font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
@@ -75,7 +76,7 @@ function FareOption({ o, currency, adults }: { o: BookingOption; currency: strin
             </button>
           </form>
         ) : (
-          o.phone && <p className="text-xs text-muted">Phone booking only: {o.phone}</p>
+          <p className="text-xs text-muted">{o.phone ? `Phone booking: ${o.phone}` : "Online checkout link unavailable"}</p>
         )}
       </div>
     </div>
@@ -85,8 +86,7 @@ function FareOption({ o, currency, adults }: { o: BookingOption; currency: strin
 function CheckPanel({ token, currency, onReset }: { token: string; currency: string; onReset: () => void }) {
   const [state, action] = useActionState(checkAirlineBooking, {} as BookingCheckState);
   const c = state.check;
-  const airline = c?.options.filter((o) => o.airline) ?? [];
-  const others = c?.options.filter((o) => !o.airline) ?? [];
+  const { online: airline, offline, agencies: others } = groupBookingOptions(c?.options ?? []);
   const cheapest = airline[0];
   const started = Boolean(state.returns || c);
   return (
@@ -110,7 +110,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
         <div className="grid gap-3 rounded-xl border border-line bg-canvas/60 p-3 text-sm" data-testid="booking-check">
           <p role="status" className="text-xs text-muted">
             Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · {c.currency}
-            {cheapest ? ` · ${airline.length} airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(cheapest.price, c.currency)}` : " · no airline-direct fare"}
+            {cheapest ? ` · ${airline.length} online airline fare${airline.length > 1 ? "s" : ""} from ${formatMoney(cheapest.price, c.currency)}` : " · no online airline fare returned"}
           </p>
           <ul className="grid gap-0.5">
             {c.segments.map((s) => (
@@ -121,7 +121,7 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
           </ul>
           {cheapest && cheapest.price !== c.searchedPrice && (
             <Notice tone="warning">
-              Price changed: Google Flights listed {formatMoney(c.searchedPrice, c.currency)}; the lowest airline fare now is {formatMoney(cheapest.price, c.currency)}.
+              Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline quote returned is {formatMoney(cheapest.price, c.currency)} before optional extras.
             </Notice>
           )}
           {airline.length ? (
@@ -147,7 +147,15 @@ function CheckPanel({ token, currency, onReset }: { token: string; currency: str
               </p>
             </div>
           ) : (
-            <p>No airline sells this exact itinerary directly right now.</p>
+            <p>This check returned no online airline checkout for the selected flights.</p>
+          )}
+          {offline.length > 0 && (
+            <details>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
+                Airline quotes without online checkout ({offline.length})
+              </summary>
+              {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} />)}
+            </details>
           )}
           {others.length > 0 && (
             <details>

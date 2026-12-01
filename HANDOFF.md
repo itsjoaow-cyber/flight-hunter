@@ -72,3 +72,7 @@ _Last updated: 2026-11-29 by Claude Code (Opus 5.5). All work is committed on br
 - Refined the shared typography and loaded the Geist assets included in the installed Next.js distribution. Check those font paths when upgrading Next.js.
 - Verified npm run lint, npm run typecheck, and 53 Vitest tests. Tested the actual search-form components in an offline Chrome preview at 375px and 1080px, including flexible, one-way, metro suggestions, and the weekend shortcut.
 - Full Next.js production build remains unverified. Turbopack could not connect to its CSS worker in the isolated environment. After applying the patch to the active branch, run npm run check and test the normal search page.
+
+## Public deal discovery branch
+- Added a home link, `/public-deals` reader and fixed-source `/api/public-deals` RSS handler. Leads have source links, publication dates, text and NYC-area filters, and an explicit unverified status. Publisher errors link back to the source.
+- Changes made on the remote feature branch. Local git status, npm checks, and browser testing were unavailable. The web lookup returned 403 for the RSS endpoint. Verify upstream access in the target deployment, run `npm run check`, and smoke-test `/public-deals` and the unavailable state before merging.

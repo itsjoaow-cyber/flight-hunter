@@ -21,6 +21,7 @@ describe("parseSearch", () => {
     expect(v.destinations).toEqual(["BCN", "ATH"]);
     expect(v.adults).toBe(1);
     expect(v.cabin).toBe("economy");
+    expect(v.market).toBe("us");
   });
 
   it("supports anywhere", () => {
@@ -39,10 +40,12 @@ describe("parseSearch", () => {
     expect(errs({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2027-03-30" }).until).toMatch(/limited/);
     expect(errs({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2026-12-20", tripMin: "7", tripMax: "3" }).tripMax).toBeTruthy();
     expect(errs({ origin: "LIS", to: "BCN", depart: "2026-12-10", oneWay: "1", cabin: "suite" }).cabin).toBeTruthy();
+    expect(errs({ origin: "LIS", to: "BCN", depart: "2026-12-10", oneWay: "1", market: "xx" }).market).toBeTruthy();
   });
 
   it("round-trips through URL params", () => {
-    const v = ok({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2026-12-30", tripMin: "2", tripMax: "4", maxPrice: "200", direct: "1" });
+    const v = ok({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2026-12-30", tripMin: "2", tripMax: "4", maxPrice: "200", market: "br", currency: "USD", direct: "1" });
+    expect(v.market).toBe("br");
     expect(ok(Object.fromEntries(searchToParams(v)))).toEqual(v);
   });
 });
@@ -71,7 +74,7 @@ describe("metro-aware validation and saved-search compatibility", () => {
     ] as const;
     for (const s of legacy) {
       const r = parse(Object.fromEntries(searchToParams(s as never)));
-      expect(r.ok && r.value).toEqual(s);
+      expect(r.ok && r.value).toEqual({ ...s, market: "us" });
     }
   });
 });

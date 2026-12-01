@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
-import { GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary } from "./serpapi";
+import { BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
-  flight_number: flight, airline: "JetBlue", departure_airport: { id: from, time: dep }, arrival_airport: { id: to, time: arr },
+  flight_number: flight, travel_class: "Economy", airline: "JetBlue", departure_airport: { id: from, time: dep }, arrival_airport: { id: to, time: arr },
 });
 const out = seg("B6 1057", "JFK", "AUA", "2027-03-05 09:30", "2027-03-05 15:18");
 const back = seg("B6 1058", "AUA", "JFK", "2027-03-08 16:45", "2027-03-08 20:32");
@@ -55,10 +55,15 @@ describe("SerpApi Google Flights", () => {
     expect(mapSerpItinerary({ flights: [out] }, { input, depart: "2027-03-05", fetchedAt: "x" })).toBeNull();
   });
 
-  it("only accepts a POST of `u` to Google's booking endpoint as a handoff", () => {
+  it("only accepts a canonical POST of `u` to Google's booking endpoint as a handoff", () => {
     expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc" })).toBe("abc");
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=opaque%2Btoken" })).toBe("opaque+token");
     expect(handoffToken({ url: "https://evil.example/clk", post_data: "u=abc" })).toBeUndefined();
     expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc&x=1" })).toBeUndefined();
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc&u=def" })).toBeUndefined();
+    // The browser would serialize these differently, violating the supplier's send-as-is contract.
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=space%20token" })).toBeUndefined();
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=%61bc" })).toBeUndefined();
     expect(handoffToken({ url: GOOGLE_BOOKING_URL })).toBeUndefined();
   });
 
@@ -86,6 +91,7 @@ describe("SerpApi Google Flights", () => {
     expect(calls[0].searchParams.get("booking_token")).toBe("book_tok_1011");
     expect(calls[0].searchParams.get("adults")).toBe("2");
     expect(c.searchedPrice).toBe(1011);
+    expect(Date.parse(c.expiresAt) - Date.parse(c.checkedAt)).toBe(BOOKING_HANDOFF_TTL_MS);
     expect(c.segments.map((s) => s.flight)).toEqual(["B6 1057", "B6 1058"]);
     expect(c.options.map((o) => [o.seller, o.fareBrand, o.price, Boolean(o.handoffToken)])).toEqual([
       ["JetBlue", "Main Base", 1011, true],
@@ -103,6 +109,27 @@ describe("SerpApi Google Flights", () => {
     await expect(checkSerpBooking(deal({ flightNumbers: ["B6 1457"] }), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
     stubSerp(booking([option()]));
     await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), { ...pick, flights: ["B6 158"] })).rejects.toThrow(/return flights changed/);
+  });
+
+  it("rejects the same flight numbers on changed dates, airports or legs", async () => {
+    for (const legs of [
+      [{ flights: [{ ...out, departure_airport: { ...out.departure_airport, time: "2027-03-06 09:30" } }] }, { flights: [back] }],
+      [{ flights: [out] }, { flights: [{ ...back, arrival_airport: { ...back.arrival_airport, id: "EWR" } }] }],
+      [{ flights: [out, back] }],
+    ]) {
+      stubSerp({ ...booking([option()]), selected_flights: legs });
+      await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
+    }
+  });
+
+  it("requires matching cabin evidence on every leg before offering checkout", async () => {
+    const business = { ...out, travel_class: "Business" };
+    expect(mapSerpItinerary({ flights: [business], price: 900, booking_token: "book_tok_1011" },
+      { input, depart: input.departDate!, fetchedAt: "x" })).toBeNull();
+    for (const cabin of ["Premium Economy", "", "First"]) {
+      stubSerp({ ...booking([option()]), selected_flights: [{ flights: [out] }, { flights: [{ ...back, travel_class: cabin }] }] });
+      await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/selected cabin/);
+    }
   });
 
   it("requires a picked return for round trips and spends no search without one", async () => {

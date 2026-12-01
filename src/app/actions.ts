@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -9,7 +10,7 @@ import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
 import { isDemoAuth } from "@/lib/env";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
-import { checkSerpBooking, listSerpReturns, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
+import { BOOKING_HANDOFF_TTL_MS, checkSerpBooking, listSerpReturns, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
@@ -280,7 +281,8 @@ export interface BookingCheckState {
 
 // shortcut: per-process cache of SerpApi calls (saves quota); move to a shared KV for multi-instance deploys.
 const bookingCache = new Map<string, { at: number; value: unknown }>();
-const BOOKING_CHECK_TTL_MS = 10 * 60_000;
+// Leave a safety margin so an expiry-triggered refresh cannot reuse the quote it is replacing.
+const BOOKING_CHECK_TTL_MS = Math.max(0, BOOKING_HANDOFF_TTL_MS - 5_000);
 
 async function cachedSerp<T>(key: string, fn: () => Promise<T>): Promise<T | "limited"> {
   const hit = bookingCache.get(key);
@@ -297,27 +299,28 @@ export async function checkAirlineBooking(prev: BookingCheckState, formData: For
   if (!payload) return { error: "Run the search again to check this trip." };
   const deal: Deal = JSON.parse(payload);
   if (deal.provider !== "serpapi" || deal.dataKind !== "live") return { error: "This source does not support airline booking checks." };
-  const limited = { ...prev, error: "You have used this hour's booking checks. Please wait before checking more." };
+  const quoteKey = createHash("sha256").update(payload).digest("hex");
+  const limited = { returns: prev.returns, error: "You have used this hour's booking checks. Please wait before checking more." };
   const signal = AbortSignal.timeout(25_000);
   try {
     const picked = String(formData.get("ret") ?? "");
     if (picked) {
       const r = verifyToken("serp-return", picked);
-      const ret = r && (JSON.parse(r) as { dealId: string; bookingToken: string; price: number; flights: string[] });
-      if (!ret || ret.dealId !== deal.id) return { ...prev, error: "Check the trip again to pick a return flight." };
-      const check = await cachedSerp(`${deal.id}|${ret.bookingToken}`, () => checkSerpBooking(deal, signal, ret));
+      const ret = r && (JSON.parse(r) as { quoteKey: string; bookingToken: string; price: number; flights: string[] });
+      if (!ret || ret.quoteKey !== quoteKey) return { returns: prev.returns, error: "Check the trip again to pick a return flight." };
+      const check = await cachedSerp(`${quoteKey}|${ret.bookingToken}`, () => checkSerpBooking(deal, signal, ret));
       return check === "limited" ? limited : { returns: prev.returns, picked, check };
     }
     if (deal.returnDate) {
-      const choices = await cachedSerp(`${deal.id}|returns`, () => listSerpReturns(deal, signal));
+      const choices = await cachedSerp(`${quoteKey}|returns`, () => listSerpReturns(deal, signal));
       if (choices === "limited") return limited;
       const returns = choices.map(({ bookingToken, ...c }) => ({
         ...c,
-        token: signToken("serp-return", JSON.stringify({ dealId: deal.id, bookingToken, price: c.price, flights: c.segments.map((s) => s.flight) })),
+        token: signToken("serp-return", JSON.stringify({ quoteKey, bookingToken, price: c.price, flights: c.segments.map((s) => s.flight) })),
       }));
       return { returns };
     }
-    const check = await cachedSerp(`${deal.id}|oneway`, () => checkSerpBooking(deal, signal));
+    const check = await cachedSerp(`${quoteKey}|oneway`, () => checkSerpBooking(deal, signal));
     return check === "limited" ? limited : { check };
   } catch (error) {
     return { returns: prev.returns, error: bookingError(error) };

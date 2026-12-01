@@ -13,6 +13,8 @@ import { ProviderError, providerFetch, type FlightProvider } from "./types";
 export const SERPAPI_MAX_REQUESTS = 2;
 /** The only booking endpoint a handoff form may post to. */
 export const GOOGLE_BOOKING_URL = "https://www.google.com/travel/clk/f";
+/** Direct-checkout links are deliberately short-lived; the airline still makes the final price authoritative. */
+export const BOOKING_HANDOFF_TTL_MS = 2 * 60_000;
 
 const CLASS: Record<Cabin, string> = { economy: "1", premium_economy: "2", business: "3", first: "4" };
 
@@ -56,9 +58,17 @@ async function serp(params: Record<string, string>, signal: AbortSignal): Promis
 
 const minutes = (t: string) => t.slice(11, 16);
 
+/** A mixed-cabin connection cannot satisfy a request for one cabin on every segment. */
+function matchesCabin(flights: SerpSegment[], cabin: Cabin): boolean {
+  return flights.length > 0 && flights.every(flight => {
+    const label = flight.travel_class?.trim().toLowerCase().replace(/ class$/, "").replace(/ +/g, "_");
+    return label === cabin;
+  });
+}
+
 export function mapSerpItinerary(it: SerpItinerary, ctx: { input: SearchInput; depart: string; ret?: string; fetchedAt: string }): Deal | null {
   const segs = it.flights ?? [];
-  if (!segs.length || typeof it.price !== "number") return null;
+  if (!matchesCabin(segs, ctx.input.cabin) || typeof it.price !== "number") return null;
   const ref = ctx.ret ? it.departure_token && `d:${it.departure_token}` : it.booking_token && `b:${it.booking_token}`;
   if (!ref) return null;
   const flightNumbers = segs.map((s) => s.flight_number);
@@ -148,6 +158,8 @@ export interface BookingOption {
 }
 export interface BookingCheck {
   checkedAt: string;
+  /** After this time the UI must suppress handoff links and require a fresh supplier check. */
+  expiresAt: string;
   currency: string;
   adults: number;
   searchedPrice: number;
@@ -170,7 +182,10 @@ export function handoffToken(req?: { url?: string; post_data?: string }): string
   if (req?.url !== GOOGLE_BOOKING_URL || !req.post_data) return undefined;
   const p = new URLSearchParams(req.post_data);
   const u = p.get("u");
-  return [...p.keys()].length === 1 && u ? u : undefined;
+  if ([...p.keys()].length !== 1 || !u) return undefined;
+  // The browser form serializes this one field canonically. Accept only an identical supplier body
+  // so decoding and rendering the hidden input cannot alter the required POST bytes.
+  return new URLSearchParams({ u }).toString() === req.post_data ? u : undefined;
 }
 
 export interface ReturnChoice {
@@ -206,7 +221,7 @@ export async function listSerpReturns(deal: Deal, signal: AbortSignal): Promise<
   if (ref.kind !== "d") throw new ProviderError("bad_request", "Offer unavailable");
   const body = await serp({ ...checkParams(deal), departure_token: ref.token }, signal);
   const choices = [...(body.best_flights ?? []), ...(body.other_flights ?? [])]
-    .filter((r) => typeof r.price === "number" && r.booking_token && TOKEN_RE.test(r.booking_token) && r.flights?.length)
+    .filter((r) => typeof r.price === "number" && r.booking_token && TOKEN_RE.test(r.booking_token) && matchesCabin(r.flights ?? [], deal.cabin))
     .map((r) => ({ segments: r.flights.map(toSegment), price: r.price!, durationMinutes: r.total_duration, bookingToken: r.booking_token! }))
     .sort((a, b) => a.price - b.price);
   if (!choices.length) throw new ProviderError("unavailable", "No return flights are available for this outbound any more");
@@ -222,12 +237,23 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
   if (ref.kind === "d" && (!ret || !TOKEN_RE.test(ret.bookingToken))) throw new ProviderError("bad_request", "Choose a return flight first");
   const notes: string[] = [];
   const body = await serp({ ...checkParams(deal), booking_token: ref.kind === "d" ? ret!.bookingToken : ref.token }, signal);
-  const segments = (body.selected_flights ?? []).flatMap((s) => s.flights.map(toSegment));
-  if (!segments.length) throw new ProviderError("unavailable", "This itinerary is no longer offered");
-  const outbound = segments.slice(0, deal.flightNumbers?.length ?? 0).map((s) => s.flight);
-  if (deal.flightNumbers && outbound.join() !== deal.flightNumbers.join()) throw new ProviderError("unavailable", "The flights changed since the search");
-  if (ret && segments.slice(outbound.length).map((s) => s.flight).join() !== ret.flights.join())
+  const legs = (body.selected_flights ?? []).map((leg) => leg.flights.map(toSegment));
+  if (!legs.length) throw new ProviderError("unavailable", "This itinerary is no longer offered");
+  if (legs.length !== (deal.returnDate ? 2 : 1))
+    throw new ProviderError("unavailable", "The flights changed since the search");
+  function matchesLeg(segments: BookingSegment[], flights: string[] | undefined, from: string, to: string, day: string) {
+    return flights?.length === segments.length && segments.length > 0 &&
+      segments.every((segment, i) => segment.flight === flights[i]) &&
+      segments[0].from === from && segments.at(-1)?.to === to && segments[0].depart.slice(0, 10) === day;
+  }
+  if (!matchesLeg(legs[0], deal.flightNumbers, deal.origin, deal.destination, deal.departDate))
+    throw new ProviderError("unavailable", "The flights changed since the search");
+  if (deal.returnDate && !matchesLeg(legs[1], ret?.flights, deal.returnOrigin ?? deal.destination,
+    deal.returnDestination ?? deal.origin, deal.returnDate))
     throw new ProviderError("unavailable", "The return flights changed since you picked them");
+  if (body.selected_flights?.some(leg => !matchesCabin(leg.flights, deal.cabin)))
+    throw new ProviderError("unavailable", "The supplier could not confirm your selected cabin on every flight");
+  const segments = legs.flat();
   if (String(body.search_parameters?.adults) !== String(deal.adults) || body.search_parameters?.currency !== deal.currency)
     throw new ProviderError("unavailable", "The booking check did not match your party size or currency");
 
@@ -256,5 +282,15 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
     });
   }
   options.sort((a, b) => Number(b.airline) - Number(a.airline) || a.price - b.price);
-  return { checkedAt: new Date().toISOString(), currency: deal.currency, adults: deal.adults, searchedPrice: ret?.price ?? deal.priceTotal, segments, options, notes: [...new Set(notes)] };
+  const checkedAt = new Date();
+  return {
+    checkedAt: checkedAt.toISOString(),
+    expiresAt: new Date(checkedAt.getTime() + BOOKING_HANDOFF_TTL_MS).toISOString(),
+    currency: deal.currency,
+    adults: deal.adults,
+    searchedPrice: ret?.price ?? deal.priceTotal,
+    segments,
+    options,
+    notes: [...new Set(notes)],
+  };
 }

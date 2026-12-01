@@ -5,11 +5,18 @@ import type { Deal } from "@/lib/types";
 
 const mocks = vi.hoisted(() => ({
   refreshDuffelTotal: vi.fn(),
+  checkSerpBooking: vi.fn(),
+  listSerpReturns: vi.fn(),
   ip: { current: "203.0.113.1" },
 }));
 
 // Supplier I/O is mocked; token signing and rate limiting are real.
 vi.mock("@/lib/providers/duffel", () => ({ refreshDuffelTotal: mocks.refreshDuffelTotal }));
+vi.mock("@/lib/providers/serpapi", () => ({
+  BOOKING_HANDOFF_TTL_MS: 120_000,
+  checkSerpBooking: mocks.checkSerpBooking,
+  listSerpReturns: mocks.listSerpReturns,
+}));
 vi.mock("@/lib/providers", () => ({ runSearch: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: vi.fn() }));
@@ -21,7 +28,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
 }));
 
-import { refreshOffer } from "./actions";
+import { checkAirlineBooking, refreshOffer } from "./actions";
 
 let seq = 0;
 const uniq = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -63,6 +70,8 @@ const signed = (deal: Deal) => signToken("deal", JSON.stringify(deal));
 
 beforeEach(() => {
   mocks.refreshDuffelTotal.mockReset();
+  mocks.checkSerpBooking.mockReset();
+  mocks.listSerpReturns.mockReset();
   freshIp();
 });
 
@@ -138,5 +147,51 @@ describe("refreshOffer", () => {
 
     expect(res).toEqual({ error: "Supplier price checks are temporarily unavailable." });
     expect(JSON.stringify(res)).not.toMatch(/401|token|duffel_test/);
+  });
+});
+
+
+describe("checkAirlineBooking cache", () => {
+  it("expires before the checkout handoff so a refresh cannot reuse an expired quote", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T16:00:00.000Z"));
+    try {
+      const deal = makeDeal({
+        id: `serpapi:${uniq()}`,
+        provider: "serpapi",
+        providerName: "Google Flights via SerpApi",
+        dataKind: "live",
+        providerRef: "b:booking_token_abc123",
+        returnDate: undefined,
+      });
+      const checked = () => {
+        const now = Date.now();
+        return {
+          checkedAt: new Date(now).toISOString(),
+          expiresAt: new Date(now + 120_000).toISOString(),
+          currency: deal.currency,
+          adults: deal.adults,
+          searchedPrice: deal.priceTotal,
+          segments: [],
+          options: [],
+          notes: [],
+        };
+      };
+      mocks.checkSerpBooking.mockImplementation(async () => checked());
+      const input = form(signed(deal));
+
+      await checkAirlineBooking({}, input);
+      vi.advanceTimersByTime(114_999);
+      await checkAirlineBooking({}, input);
+      expect(mocks.checkSerpBooking).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(2);
+      const refreshed = await checkAirlineBooking({}, input);
+      expect(mocks.checkSerpBooking).toHaveBeenCalledTimes(2);
+      expect(refreshed.check?.checkedAt).toBe("2026-12-01T16:01:55.001Z");
+      expect(Date.parse(refreshed.check!.expiresAt) - Date.parse(refreshed.check!.checkedAt)).toBe(120_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

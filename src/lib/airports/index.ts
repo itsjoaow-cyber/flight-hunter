@@ -44,6 +44,7 @@ interface Entry {
 
 export interface AirportIndex {
   get(code: string): Place | undefined;
+  matchPublishedPlace(label: string): Place | undefined;
   /** Airports a code covers: a metro's members, or just the code itself. */
   area(code: string): string[];
   search(query: string, limit?: number): Place[];
@@ -88,6 +89,19 @@ export function createIndex(data: AirportData): AirportIndex {
   return {
     size: byCode.size,
     get: (code) => byCode.get(code.toUpperCase()),
+    matchPublishedPlace(label) {
+      const [name, ...qualifiers] = label.split(",").map(normalize);
+      if (!name) return undefined;
+      if (/^[A-Z]{3}$/.test(label)) return byCode.get(label);
+      const matches = entries.filter(({ place, city, name: airportName }) =>
+        (city === name || airportName === name) &&
+        qualifiers.every((part) => [place.region, place.country].some((value) => normalize(value) === part)),
+      ).map(({ place }) => place);
+      const choices = matches.filter((place) => !matches.some((other) => place.metro === other.code));
+      if (choices.length || qualifiers.length) return choices.length === 1 ? choices[0] : undefined;
+      const inCountry = entries.filter(({ place }) => place.kind === "airport" && normalize(place.country) === name);
+      return inCountry.length === 1 ? inCountry[0].place : undefined;
+    },
     area(code) {
       const p = byCode.get(code.toUpperCase());
       return p?.kind === "metro" ? p.airports! : [code.toUpperCase()];

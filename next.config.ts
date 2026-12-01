@@ -13,7 +13,8 @@ const csp = [
   `connect-src 'self' ${supabase}`.trim(),
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  // Airline handoffs POST to Google's booking endpoint (src/components/airline-check.tsx).
+  "form-action 'self' https://www.google.com",
   "object-src 'none'",
 ].join("; ");
 

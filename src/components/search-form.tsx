@@ -4,14 +4,14 @@ import { useState, type ReactNode } from "react";
 import { MAX_DESTINATIONS, parseSearch, type SearchErrors } from "@/lib/search/schema";
 import { CABINS, CURRENCIES } from "@/lib/types";
 import { AirportPicker, resolvePlace, useAirportIndex } from "./airport-picker";
-import { btn, input } from "./ui";
+import { btn, fieldLabel, input } from "./ui";
 
 import { TripCalendar } from "./trip-calendar";
 
 function Field({ label, name, error, children, className = "" }: { label: string; name: string; error?: string; children: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <label htmlFor={name} className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+      <label htmlFor={name} className={fieldLabel}>
         {label}
       </label>
       {children}
@@ -30,7 +30,9 @@ const codesFrom = (s?: string) =>
     .split(/[\s,]+/)
     .filter((c) => /^[A-Z]{3}$/.test(c) && c !== "ANY");
 
-export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Record<string, string>; serverErrors?: SearchErrors }) {
+export function SearchForm({ initial = {}, serverErrors = {}, source }: {
+  initial?: Record<string, string>; serverErrors?: SearchErrors; source?: string;
+}) {
   const [errors, setErrors] = useState<SearchErrors>(serverErrors);
   const [anywhere, setAnywhere] = useState((initial.to ?? "").toUpperCase() === "ANY");
   const [mode, setMode] = useState(initial.dateMode === "flexible" ? "flexible" : "exact");
@@ -57,6 +59,7 @@ export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Reco
         }
       }}
     >
+      {source && <input type="hidden" name="source" value={source} />}
       <input type="hidden" name="origin" value={origin} />
       <input type="hidden" name="to" value={anywhere ? "ANY" : dests.join(",")} />
       <div className="grid gap-3 md:grid-cols-[1fr_1.3fr]">
@@ -78,7 +81,7 @@ export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Reco
         <Field label={dests.length > 1 ? `To (${dests.length} destinations)` : "To"} name={anywhere ? "to-any" : dests.length ? "to-0" : "to-add"} error={err("to")}>
           <div className="grid gap-2">
             {anywhere ? (
-              <div id="to-any" className={`${input} flex min-h-14 items-center text-zinc-600 dark:text-zinc-400`}>
+              <div id="to-any" className={`${input} flex min-h-14 items-center text-muted`}>
                 Anywhere: show me the cheapest places
               </div>
             ) : (
@@ -130,15 +133,15 @@ export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Reco
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label="Date type" className="inline-flex rounded-full border border-zinc-300 p-1 dark:border-zinc-700">
+        <fieldset className="inline-flex rounded-full border border-line bg-soft p-1"><legend className="sr-only">Date type</legend>
           {(["exact", "flexible"] as const).map((m) => (
-            <label key={m} className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${mode === m ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : ""}`}>
+            <label key={m} className={`inline-flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${mode === m ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
               <input type="radio" name="dateMode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
               {m === "exact" ? "Exact dates" : "Flexible window"}
             </label>
           ))}
-        </div>
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 px-2 text-sm">
+        </fieldset>
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm">
           <input type="checkbox" name="oneWay" value="1" checked={oneWay} onChange={(e) => setOneWay(e.target.checked)} className="size-4 accent-accent" />
           One-way
         </label>
@@ -177,7 +180,7 @@ export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Reco
           <input id="maxPrice" type="number" inputMode="decimal" min={1} name="maxPrice" defaultValue={initial.maxPrice ?? ""} placeholder="Any" className={input} {...aria("maxPrice")} />
         </Field>
         <Field label="Currency" name="currency">
-          <select id="currency" name="currency" defaultValue={initial.currency ?? "EUR"} className={input}>
+          <select id="currency" name="currency" defaultValue={initial.currency ?? "USD"} className={input}>
             {CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -186,12 +189,12 @@ export function SearchForm({ initial = {}, serverErrors = {} }: { initial?: Reco
       </div>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
           <input type="checkbox" name="direct" value="1" defaultChecked={initial.direct === "1"} className="size-4 accent-accent" />
           Direct flights only
         </label>
         <button type="submit" className={`${btn.primary} sm:min-w-44`}>
-          Hunt for deals
+          Search flights
         </button>
       </div>
     </form>

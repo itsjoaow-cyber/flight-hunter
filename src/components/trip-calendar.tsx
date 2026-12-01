@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_DAYS_AHEAD, MAX_WINDOW_DAYS, type SearchErrors } from "@/lib/search/schema";
 
 const DAY = 86400000;
@@ -39,6 +39,16 @@ export function TripCalendar({ initial, flexible, oneWay, errors }: {
   const offset = (first.getUTCDay() + 6) % 7;
   const days = date(moveMonth(month, 1)).getTime() - first.getTime();
   const rangeEnd = pickingEnd && hover ? hover : end;
+  const grid = useRef<HTMLDivElement>(null);
+  // Single tab stop in the grid: the date being edited when it is in view, else the first enabled day.
+  const wanted = pickingEnd ? end : start;
+  const inMonth = (d: string) => d.slice(0, 7) === month.slice(0, 7);
+  const focusDay = inMonth(wanted) && wanted >= earliest && wanted <= latest ? wanted : earliest > month ? earliest : month;
+
+  // Move focus into the grid when the panel opens or switches to picking the return date.
+  useEffect(() => {
+    if (active !== null) grid.current?.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus();
+  }, [active]);
 
   function close() {
     fields.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
@@ -75,12 +85,12 @@ export function TripCalendar({ initial, flexible, oneWay, errors }: {
         const value = i ? end : start;
         return <div key={name}>
           <input type="hidden" name={name} value={value} />
-          <button type="button" aria-expanded={active === i} className="trip-date" onClick={() => {
+          <button type="button" aria-expanded={active === i} className="trip-date" aria-describedby={errors[name] ? `${name}-error` : undefined} onClick={() => {
             setMonth(value.slice(0, 7) + "-01");
             setHover("");
             setActive(active === i ? null : i as 0 | 1);
           }}><span>{labels[i]}</span><strong>{shortLabel.format(date(value))}</strong></button>
-          {errors[name] && <p role="alert" className="text-sm text-red-600">{errors[name]}</p>}
+          {errors[name] && <p id={`${name}-error`} role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{errors[name]}</p>}
         </div>;
       })}
     </div>
@@ -93,8 +103,8 @@ export function TripCalendar({ initial, flexible, oneWay, errors }: {
       <div className="trip-month"><button type="button" aria-label="Previous month" disabled={month.slice(0,7) <= earliest.slice(0,7)} onClick={() => setMonth(moveMonth(month,-1))}>‹</button>
         <strong aria-live="polite">{monthLabel.format(first)}</strong>
         <button type="button" aria-label="Next month" disabled={month.slice(0,7) >= latest.slice(0,7)} onClick={() => setMonth(moveMonth(month,1))}>›</button></div>
-      <div className="trip-grid" onKeyDown={e => {
-        const delta: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+      <div className="trip-grid" ref={grid} role="group" aria-label={`${pickingEnd ? labels[1] : labels[0]}: choose a day`} onKeyDown={e => {
+        const delta: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, PageUp: -28, PageDown: 28 };
         const value = (e.target as HTMLElement).dataset.day;
         if (!value || !(e.key in delta)) return;
         e.preventDefault();
@@ -109,9 +119,11 @@ export function TripCalendar({ initial, flexible, oneWay, errors }: {
         {Array.from({length: days / DAY}, (_, i) => {
           const d = shift(month,i);
           const edge = d === start || (paired && d === end);
-          return <button key={d} data-day={d} type="button" disabled={d < earliest || d > latest} aria-label={dayLabel.format(date(d))}
+          const inRange = paired && d > start && d < rangeEnd;
+          const role = d === start ? `, ${labels[0].toLowerCase()}` : paired && d === end ? `, ${labels[1].toLowerCase()}` : inRange ? ", in selected range" : "";
+          return <button key={d} data-day={d} type="button" tabIndex={d === focusDay ? 0 : -1} disabled={d < earliest || d > latest} aria-label={dayLabel.format(date(d)) + role}
             aria-pressed={edge} aria-current={d === today ? "date" : undefined}
-            data-range={paired && d > start && d < rangeEnd} data-weekend={(offset+i)%7 >= 5}
+            data-range={inRange} data-weekend={(offset+i)%7 >= 5}
             onMouseEnter={() => setHover(d)} onClick={() => select(d)}>{i+1}</button>;
         })}
       </div>

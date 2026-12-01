@@ -41,11 +41,12 @@ export function ActionForm({
   );
 }
 
-export function Submit({ children, variant = "primary", className = "", ...rest }: { children: ReactNode; variant?: keyof typeof btn; className?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Submit({ children, variant = "primary", className = "", pendingLabel = "Working…", ...rest }: { children: ReactNode; variant?: keyof typeof btn; className?: string; pendingLabel?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} aria-busy={pending} className={`${btn[variant]} ${className}`} {...rest}>
-      {pending ? "Working…" : children}
+      {pending && <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />}
+      {pending ? pendingLabel : children}
     </button>
   );
 }

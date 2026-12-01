@@ -1,31 +1,29 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+const base = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+
 export const btn = {
-  primary:
-    "inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-strong disabled:opacity-60 min-h-11",
-  secondary:
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 min-h-11",
-  ghost:
-    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-900 disabled:opacity-60 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 min-h-10",
-  danger:
-    "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950 min-h-10",
+  // Light: deep orange keeps white text above 4.5:1. Dark: bright orange with dark text.
+  primary: `${base} min-h-11 bg-accent-strong px-5 py-2.5 text-white shadow-sm shadow-accent/20 hover:brightness-110 dark:bg-accent dark:text-zinc-950`,
+  secondary: `${base} min-h-11 border border-line bg-surface px-4 py-2 font-medium text-ink hover:border-muted/50 hover:bg-soft`,
+  ghost: `${base} min-h-11 px-2.5 py-2 font-medium text-muted hover:bg-soft hover:text-ink sm:px-3`,
+  danger: `${base} min-h-11 px-3 py-2 font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950`,
 };
 
 export const input =
-  "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-base sm:text-sm placeholder:text-zinc-400 focus:border-accent focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 aria-[invalid=true]:border-red-500";
+  "w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-base text-ink sm:text-sm placeholder:text-muted/70 transition-colors hover:border-muted/50 focus:border-accent focus:outline-none aria-[invalid=true]:border-red-500";
+
+/** Small uppercase field label used across forms. */
+export const fieldLabel = "mb-1 block text-xs font-semibold uppercase tracking-wide text-muted";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-900 ${className}`}>
-      {children}
-    </div>
-  );
+  return <div className={`rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5 ${className}`}>{children}</div>;
 }
 
 const tones = {
-  neutral: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  accent: "bg-accent-soft text-accent-strong dark:bg-orange-950 dark:text-orange-300",
+  neutral: "bg-soft text-muted",
+  accent: "bg-accent-soft text-accent-strong",
   green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
   amber: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
   blue: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
@@ -41,9 +39,10 @@ export function Badge({ children, tone = "neutral", title }: { children: ReactNo
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: { href: string; label: string } }) {
   return (
-    <div className="rounded-2xl border border-dashed border-zinc-300 px-6 py-10 text-center dark:border-zinc-700">
-      <p className="font-semibold">{title}</p>
-      {children && <div className="mx-auto mt-1 max-w-md text-sm text-zinc-600 dark:text-zinc-400">{children}</div>}
+    <div className="rounded-2xl border border-dashed border-line bg-surface/50 px-6 py-12 text-center">
+      <p aria-hidden className="text-3xl">🧭</p>
+      <p className="mt-2 font-semibold">{title}</p>
+      {children && <div className="mx-auto mt-1 max-w-md text-sm text-muted">{children}</div>}
       {action && (
         <Link href={action.href} className={`${btn.secondary} mt-4`}>
           {action.label}
@@ -57,8 +56,8 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {children}
     </div>

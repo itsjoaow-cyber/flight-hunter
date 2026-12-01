@@ -25,7 +25,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - UI in `src/app` + `src/components`; mutations only in `src/app/actions.ts` (server actions).
 - Data access only through `DataStore` (`src/lib/store/types.ts`): `MemoryStore` (demo/tests) and `SupabaseStore` (RLS-backed). Get it via `getSession()`.
 - Authorization rules live in `src/lib/store/policy.ts` **and** the RLS policies in `supabase/migrations`. Change both together and add a test in `memory.test.ts` / `supabase/tests/rls_test.sql`.
-- Flight data only via `FlightProvider` adapters in `src/lib/providers`. Official APIs only; no scraping. Every `Deal` must carry an honest `dataKind`.
+- Flight data only via `FlightProvider` adapters in `src/lib/providers`. Official APIs only; no scraping. Owner-approved exception (2026-12-01): `serpapi.ts` (SerpApi's Google Flights engine), the only source with airline-direct handoffs; keep it quota-capped (`SERPAPI_MAX_REQUESTS`, booking checks cached and rate-limited). Every `Deal` must carry an honest `dataKind`.
 - Airports: `src/data/airports.json` is generated. Edit `src/data/metros.json` and run `npm run airports:build` (+ `npm run airports:check-duffel`); see docs/airports.md. `Deal.origin/destination` must always be actual airports, never metro codes.
 - Never invent savings claims: `annotateNotable` is the only source of "below similar" badges.
 - Provider secrets are server-only (`import "server-only"`). Never add `NEXT_PUBLIC_` to them.

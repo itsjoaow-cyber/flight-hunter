@@ -58,8 +58,8 @@ export default function PrivacyPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-zinc-500">
-          Server admins: see README.md for how to set <code>DUFFEL_ACCESS_TOKEN</code>, <code>TRAVELPAYOUTS_TOKEN</code> and the Supabase variables.
+        <p className="mt-2 text-muted">
+          Server admins: see <code>.env.example</code> for <code>SERPAPI_API_KEY</code>, <code>DUFFEL_ACCESS_TOKEN</code>, <code>TRAVELPAYOUTS_TOKEN</code> and the Supabase variables.
         </p>
       </Card>
     </div>

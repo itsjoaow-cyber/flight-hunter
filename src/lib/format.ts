@@ -14,6 +14,15 @@ export function formatMoney(amount: number, currency: string, locale = "en"): st
   }
 }
 
+/**
+ * Average per traveller, rounded to cents, for display under an unchanged party total.
+ * It is an average: suppliers may price travellers differently. Null for a single traveller.
+ */
+export function perTravellerAverage(total: number, travellers: number): number | null {
+  if (!Number.isFinite(total) || !Number.isInteger(travellers) || travellers < 2) return null;
+  return Math.round((total / travellers) * 100) / 100;
+}
+
 export function formatDuration(minutes?: number): string | null {
   if (minutes == null || !Number.isFinite(minutes) || minutes <= 0) return null;
   const h = Math.floor(minutes / 60);

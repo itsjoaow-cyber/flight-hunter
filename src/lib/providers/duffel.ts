@@ -2,7 +2,7 @@ import "server-only";
 import { datePairs } from "@/lib/search/schema";
 import { isoDurationToMinutes } from "@/lib/format";
 import type { Deal, SearchInput } from "@/lib/types";
-import { googleFlightsUrl, providerFetch, type FlightProvider } from "./types";
+import { providerFetch, type FlightProvider } from "./types";
 
 /**
  * Max offer requests per user search: flexible windows are sampled, not exhaustively queried.
@@ -58,9 +58,8 @@ export function mapDuffelOffer(
     durationMinutes: durations.every((d) => d != null) ? durations.reduce((a, b) => a! + b!, 0) : undefined,
     carrier: o.owner?.name,
     fetchedAt: ctx.fetchedAt,
-    // Duffel offers are booked through an agency integration, not a consumer page; send people to verify with the airline.
-    bookingUrl: googleFlightsUrl(origin, destination, ctx.depart, ctx.ret),
-    bookingLabel: "Verify & book with airline",
+    bookingUrl: "",
+    bookingLabel: "Airline checkout unavailable",
   };
 }
 
@@ -120,3 +119,31 @@ export const duffelProvider: FlightProvider = {
     return ok;
   },
 };
+
+/** Re-fetch the exact supplier offer. Retrieving it creates no order. */
+export async function refreshDuffelTotal(deal: Deal): Promise<string> {
+  const token = process.env.DUFFEL_ACCESS_TOKEN;
+  if (!token || deal.provider !== "duffel" || !/^duffel:off_[A-Za-z0-9_-]+$/.test(deal.id)) {
+    throw new Error("Offer unavailable");
+  }
+  const id = deal.id.slice("duffel:".length);
+  const response = await providerFetch(
+    "https://api.duffel.com/air/offers/" + encodeURIComponent(id),
+    {
+      signal: AbortSignal.timeout(10000),
+      headers: { Authorization: `Bearer ${token}`, "Duffel-Version": "v2", Accept: "application/json" },
+    },
+    "Duffel",
+  );
+  const { data } = await response.json();
+  if (data?.id !== id || data.live_mode !== (deal.dataKind === "live") ||
+      !(Date.parse(data.expires_at) > Date.now()) || data.passengers?.length !== deal.adults ||
+      !/^[A-Z]{3}$/.test(data.total_currency) || typeof data.total_amount !== "string" ||
+      !/^\d+(\.\d+)?$/.test(data.total_amount)) throw new Error("Offer no longer valid");
+  const latest = Number(data.total_amount);
+  if (!Number.isFinite(latest)) throw new Error("Invalid price");
+  const amount = new Intl.NumberFormat("en-US", { style: "currency", currency: data.total_currency }).format(latest);
+  const changed = data.total_currency !== deal.currency || latest !== deal.priceTotal;
+  const source = data.live_mode ? "Supplier" : "Sandbox";
+  return `${source} total ${changed ? "changed to" : "confirmed at"} ${amount} for ${deal.adults} traveller(s). Airline checkout unavailable.`;
+}

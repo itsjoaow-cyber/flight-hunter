@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { signToken } from "@/lib/auth/sign";
+import { ProviderError } from "@/lib/providers/types";
+import type { Deal } from "@/lib/types";
+
+const mocks = vi.hoisted(() => ({
+  refreshDuffelTotal: vi.fn(),
+  ip: { current: "203.0.113.1" },
+}));
+
+// Supplier I/O is mocked; token signing and rate limiting are real.
+vi.mock("@/lib/providers/duffel", () => ({ refreshDuffelTotal: mocks.refreshDuffelTotal }));
+vi.mock("@/lib/providers", () => ({ runSearch: vi.fn() }));
+vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: vi.fn() }));
+vi.mock("@/lib/airports/server", () => ({ airports: {} }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": mocks.ip.current }),
+  cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
+}));
+
+import { refreshOffer } from "./actions";
+
+let seq = 0;
+const uniq = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+/** Fresh client IP per call so the per-client limiter never interferes unless a test wants it to. */
+const freshIp = () => {
+  mocks.ip.current = `198.51.100.${seq++ % 250}-${uniq()}`;
+};
+
+function makeDeal(overrides: Partial<Deal> = {}): Deal {
+  return {
+    id: `duffel:off_${uniq()}`,
+    provider: "duffel",
+    providerName: "Duffel",
+    dataKind: "test",
+    origin: "EWR",
+    destination: "LAX",
+    departDate: "2026-12-29",
+    returnDate: "2027-01-05",
+    priceTotal: 586.66,
+    priceIsEstimate: false,
+    currency: "USD",
+    adults: 2,
+    cabin: "economy",
+    stops: 0,
+    fetchedAt: "2026-12-01T10:00:00.000Z",
+    bookingUrl: "https://example.test/search",
+    bookingLabel: "Search",
+    ...overrides,
+  };
+}
+
+function form(token: string): FormData {
+  const fd = new FormData();
+  fd.set("token", token);
+  return fd;
+}
+
+const signed = (deal: Deal) => signToken("deal", JSON.stringify(deal));
+
+beforeEach(() => {
+  mocks.refreshDuffelTotal.mockReset();
+  freshIp();
+});
+
+describe("refreshOffer", () => {
+  it("accepts a validly signed Duffel offer and returns the supplier confirmation", async () => {
+    const deal = makeDeal();
+    mocks.refreshDuffelTotal.mockResolvedValueOnce("Price confirmed: $586.66 total.");
+
+    const res = await refreshOffer({}, form(signed(deal)));
+
+    expect(res).toEqual({ ok: "Price confirmed: $586.66 total." });
+    expect(mocks.refreshDuffelTotal).toHaveBeenCalledTimes(1);
+    expect(mocks.refreshDuffelTotal).toHaveBeenCalledWith(deal);
+  });
+
+  it("rejects invalid tokens before any supplier I/O", async () => {
+    const deal = makeDeal();
+    const good = signed(deal);
+    const sig = good.slice(good.lastIndexOf("."));
+    const tampered = Buffer.from(JSON.stringify({ ...deal, priceTotal: 1 })).toString("base64url") + sig;
+    const wrongPurpose = signToken("demo-session", JSON.stringify(deal));
+
+    for (const token of [tampered, wrongPurpose, "garbage", "", `${good}x`]) {
+      const res = await refreshOffer({}, form(token));
+      expect(res).toEqual({ error: "Run the search again to refresh this offer." });
+    }
+    const missing = await refreshOffer({}, new FormData());
+    expect(missing).toEqual({ error: "Run the search again to refresh this offer." });
+
+    expect(mocks.refreshDuffelTotal).not.toHaveBeenCalled();
+  });
+
+  it("throttles a single offer at 15 checks per minute, even across clients", async () => {
+    const deal = makeDeal();
+    const token = signed(deal);
+    mocks.refreshDuffelTotal.mockResolvedValue("Price confirmed.");
+
+    for (let i = 0; i < 15; i++) {
+      freshIp();
+      expect(await refreshOffer({}, form(token))).toEqual({ ok: "Price confirmed." });
+    }
+    expect(mocks.refreshDuffelTotal).toHaveBeenCalledTimes(15);
+
+    freshIp();
+    expect(await refreshOffer({}, form(token))).toEqual({
+      error: "Please wait a minute before checking another offer.",
+    });
+    expect(mocks.refreshDuffelTotal).toHaveBeenCalledTimes(15);
+
+    // A different offer is not affected by the throttled one.
+    freshIp();
+    expect(await refreshOffer({}, form(signed(makeDeal())))).toEqual({ ok: "Price confirmed." });
+    expect(mocks.refreshDuffelTotal).toHaveBeenCalledTimes(16);
+  });
+
+  it("maps supplier throttling to a customer-safe message", async () => {
+    mocks.refreshDuffelTotal.mockRejectedValueOnce(
+      new ProviderError("rate_limited", "Duffel 429: internal request id req_secret_123"),
+    );
+
+    const res = await refreshOffer({}, form(signed(makeDeal())));
+
+    expect(res).toEqual({ error: "The supplier is busy. Try again shortly." });
+    expect(JSON.stringify(res)).not.toMatch(/429|req_secret|Duffel/);
+  });
+
+  it("maps supplier auth rejection to a customer-safe message", async () => {
+    mocks.refreshDuffelTotal.mockRejectedValueOnce(
+      new ProviderError("auth", "Duffel 401: invalid token duffel_test_abc"),
+    );
+
+    const res = await refreshOffer({}, form(signed(makeDeal())));
+
+    expect(res).toEqual({ error: "Supplier price checks are temporarily unavailable." });
+    expect(JSON.stringify(res)).not.toMatch(/401|token|duffel_test/);
+  });
+});

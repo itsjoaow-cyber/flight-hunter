@@ -11,7 +11,7 @@ export function Reactions({ deal }: { deal: SavedDeal }) {
         <button
           aria-pressed={active}
           aria-label={active ? `Remove ${label}` : label}
-          className={`inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border text-base ${active ? "border-accent bg-accent-soft dark:bg-orange-950" : "border-zinc-300 dark:border-zinc-700"}`}
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border text-base ${active ? "border-accent bg-accent-soft" : "border-line"}`}
         >
           {icon}
         </button>

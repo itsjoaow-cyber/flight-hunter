@@ -1,13 +1,15 @@
 import "server-only";
 import { airports } from "@/lib/airports/server";
+import { groupComparable } from "@/lib/deals/compare";
 import { annotateNotable } from "@/lib/deals/notable";
-import type { Deal, SearchInput } from "@/lib/types";
+import type { DataKind, Deal, SearchInput } from "@/lib/types";
 import { demoProvider } from "./demo";
 import { duffelProvider } from "./duffel";
+import { serpapiProvider } from "./serpapi";
 import { travelpayoutsProvider } from "./travelpayouts";
 import { ProviderError, type FlightProvider } from "./types";
 
-export const REAL_PROVIDERS: FlightProvider[] = [duffelProvider, travelpayoutsProvider];
+export const REAL_PROVIDERS: FlightProvider[] = [serpapiProvider, duffelProvider, travelpayoutsProvider];
 export const PROVIDER_TIMEOUT_MS = 15_000;
 const CACHE_TTL_MS = 5 * 60_000;
 const MAX_RESULTS = 80;
@@ -18,10 +20,27 @@ export interface Notice {
   message: string;
 }
 
+/**
+ * What happened to each configured source in this search. `carriers` lists only airlines named on
+ * matching *live* results; it is not a list of every airline the source checked (none of our
+ * providers report that).
+ */
+export interface SourceCoverage {
+  id: string;
+  name: string;
+  kind: FlightProvider["kind"];
+  status: "searched" | "failed" | "skipped";
+  reason?: string;
+  /** Matching results shown, by data kind (so sandbox/sample never read as live). */
+  results: Partial<Record<DataKind, number>>;
+  carriers: string[];
+}
+
 export interface SearchOutcome {
   deals: Deal[];
   notices: Notice[];
   providers: { id: string; name: string; kind: FlightProvider["kind"] }[];
+  coverage: SourceCoverage[];
   demo: boolean;
 }
 
@@ -41,12 +60,16 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
   const notices: Notice[] = [];
+  const skipped = new Map<string, string>();
+  const failed = new Map<string, string>();
   const runnable = providers.filter((p) => {
     if (input.destinations[0] === "ANY" && !p.supportsAnywhere) {
+      skipped.set(p.id, "needs specific destinations");
       notices.push({ provider: p.name, level: "info", message: `${p.name} needs specific destinations, so it was skipped for an "anywhere" search.` });
       return false;
     }
     if (input.cabin !== "economy" && p.economyOnly) {
+      skipped.set(p.id, `economy prices only, not ${input.cabin.replace("_", " ")}`);
       notices.push({ provider: p.name, level: "info", message: `${p.name} only has economy prices, so it was skipped for ${input.cabin.replace("_", " ")}.` });
       return false;
     }
@@ -63,6 +86,7 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     else {
       const msg = r.reason instanceof ProviderError ? r.reason.message : `${p.name} failed unexpectedly`;
       if (!(r.reason instanceof ProviderError)) console.error(`[provider:${p.id}]`, r.reason);
+      failed.set(p.id, msg);
       notices.push({ provider: p.name, level: "error", message: msg });
     }
   });
@@ -104,11 +128,23 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     if (other)
       notices.push({ provider: "Flight Hunter", level: "info", message: `${other} fares are priced in another currency and weren't filtered by your ${input.currency} budget (we don't convert prices).` });
   }
-  deals = annotateNotable(deals)
-    .sort((a, b) => a.priceTotal - b.priceTotal)
-    .slice(0, MAX_RESULTS);
+  const ranked = groupComparable(annotateNotable(deals).map((deal) => ({ deal })), (a, b) => a.priceTotal - b.priceTotal);
+  deals = ranked.flatMap((group) => group.items.map(({ deal }) => deal));
+  if (deals.length > MAX_RESULTS) {
+    notices.push({ provider: "Flight Hunter", level: "info", message: `Showing ${MAX_RESULTS} of ${deals.length} matching fares.` });
+    deals = deals.slice(0, MAX_RESULTS);
+  }
 
-  const value: SearchOutcome = { deals, notices, providers: runnable.map(({ id, name, kind }) => ({ id, name, kind })), demo };
+  const coverage: SourceCoverage[] = providers.map(({ id, name, kind }) => {
+    const mine = deals.filter((d) => d.provider === id);
+    const results: SourceCoverage["results"] = {};
+    for (const d of mine) results[d.dataKind] = (results[d.dataKind] ?? 0) + 1;
+    const carriers = [...new Set(mine.filter((d) => d.dataKind === "live" && d.carrier?.trim()).map((d) => d.carrier!.trim()))].sort();
+    const status = skipped.has(id) ? "skipped" : failed.has(id) ? "failed" : "searched";
+    return { id, name, kind, status, reason: skipped.get(id) ?? failed.get(id), results, carriers };
+  });
+
+  const value: SearchOutcome = { deals, notices, providers: runnable.map(({ id, name, kind }) => ({ id, name, kind })), coverage, demo };
   // Don't cache total failures, so a retry actually retries.
   if (deals.length || !settled.some((r) => r.status === "rejected")) cache.set(key, { at: Date.now(), value });
   return value;

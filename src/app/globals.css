@@ -1,24 +1,61 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Semantic colors switch with the color scheme, so components use
+ * bg-surface / text-muted / border-line instead of raw zinc shades.
+ */
+:root {
+  color-scheme: light dark;
+  --canvas: #f6f4f1;
+  --surface: #ffffff;
+  --soft: #f3f1ee;
+  --ink: #17171a;
+  --muted: #5b5753;
+  --line: #e5e1dc;
+  --accent: #e8542a;
+  --accent-strong: #b83f18;
+  --accent-soft: #fde8de;
+  --sky: #0b5f86;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0d0d10;
+    --surface: #17171b;
+    --soft: #222227;
+    --ink: #f3f3f5;
+    --muted: #a8a8b1;
+    --line: #2c2c32;
+    --accent: #f26a3f;
+    --accent-strong: #ff9670;
+    --accent-soft: #3a1c11;
+    --sky: #7cc8ef;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --color-accent: #ef5a2f;
-  --color-accent-strong: #c9431c;
-  --color-accent-soft: #fde6dc;
-}
-
-:root {
-  color-scheme: light dark;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-sky: var(--sky);
 }
 
 body {
-  @apply bg-stone-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-canvas text-ink antialiased;
+  /* Keep date and price columns steady as the user changes a search. */
+  font-variant-numeric: tabular-nums;
 }
 
 /* Visible focus for keyboard users everywhere. */
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -26,41 +63,44 @@ body {
   * {
     animation: none !important;
     transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 
-/* Keep date and price columns steady as the user changes a search. */
-body { font-variant-numeric: tabular-nums; }
-h1, h2 { text-wrap: balance; letter-spacing: -.035em; }
+h1, h2 { text-wrap: balance; letter-spacing: -.03em; }
+
+/* Horizontal chip rows scroll on phones instead of stacking. */
+.chip-row { scrollbar-width: none; }
+.chip-row::-webkit-scrollbar { display: none; }
+
+/* Trip calendar: uses the shared palette (weekend tint marks day of week, not price). */
 .trip-calendar {
-  --ink: #153c4d;
-  --ocean: #096974;
-  --wash: #e1f4f0;
-  --paper: #fffefa;
-  --rule: #b9d4d2;
-  --weekend: #994421;
-  color: var(--ink);
+  --cal-ink: var(--ink);
+  --cal-on: var(--accent-strong);
+  --cal-wash: var(--accent-soft);
+  --cal-paper: var(--surface);
+  --cal-rule: var(--line);
+  --cal-weekend: var(--sky);
+  color: var(--cal-ink);
 }
 .trip-date-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(115px,1fr)); gap: .5rem; }
-.trip-date { width: 100%; text-align: left; border: 1px solid var(--rule); border-radius: .85rem; padding: .7rem 1rem; background: var(--paper); }
-.trip-date span, .trip-weekday { display: block; font-size: .72rem; font-weight: 600; }
-.trip-date strong { display: block; font-size: clamp(1rem,3vw,1.3rem); letter-spacing: -.035em; }
-.trip-date[aria-expanded=true] { border-color: var(--ocean); background: var(--wash); box-shadow: inset 0 0 0 1px var(--ocean); }
-.trip-panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 1rem; margin-top: .5rem; padding: clamp(.5rem,2vw,1rem); }
+.trip-date { width: 100%; text-align: left; border: 1px solid var(--cal-rule); border-radius: .85rem; padding: .7rem 1rem; background: var(--cal-paper); transition: border-color .15s, background-color .15s; }
+.trip-date:hover { border-color: var(--muted); }
+.trip-date span, .trip-weekday { display: block; font-size: .72rem; font-weight: 600; color: var(--muted); }
+.trip-date strong { display: block; font-size: clamp(1rem,3vw,1.25rem); letter-spacing: -.03em; }
+.trip-date[aria-expanded=true] { border-color: var(--cal-on); background: var(--cal-wash); box-shadow: inset 0 0 0 1px var(--cal-on); }
+.trip-panel { background: var(--cal-paper); border: 1px solid var(--cal-rule); border-radius: 1rem; margin-top: .5rem; padding: clamp(.5rem,2vw,1rem); box-shadow: 0 12px 32px -16px rgb(0 0 0 / .25); }
 .trip-month, .trip-footer { display: flex; gap: .5rem; justify-content: space-between; align-items: center; }
-.trip-month strong { font-size: 1.15rem; letter-spacing: -.025em; }
-.trip-month button { width: 44px; min-height: 44px; font-size: 1.5rem; }
+.trip-month strong { font-size: 1.1rem; letter-spacing: -.02em; }
+.trip-month button { width: 44px; min-height: 44px; font-size: 1.5rem; border-radius: 99px; }
 .trip-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); row-gap: 3px; text-align: center; }
 .trip-weekday { padding: .4rem 0; }
-.trip-grid button { min-height: 42px; font-size: .93rem; font-weight: 550; border-radius: .55rem; }
-.trip-grid button[data-weekend=true] { color: var(--weekend); }
-.trip-grid button[data-range=true] { background: var(--wash); border-radius: .2rem; }
+.trip-grid button { min-height: 44px; font-size: .93rem; font-weight: 550; border-radius: .6rem; }
+.trip-grid button[data-weekend=true] { color: var(--cal-weekend); }
+.trip-grid button[data-range=true] { background: var(--cal-wash); border-radius: .2rem; }
 .trip-grid button[aria-current=date] { text-decoration: underline; text-underline-offset: .3em; }
-.trip-grid button[aria-pressed=true] { color: white; background: #096974; }
-.trip-grid button:enabled:hover, .trip-month button:enabled:hover { box-shadow: inset 0 0 0 1px var(--ocean); }
+.trip-grid button[aria-pressed=true] { color: white; background: var(--accent); }
+.trip-grid button:enabled:hover, .trip-month button:enabled:hover { box-shadow: inset 0 0 0 1px var(--cal-on); }
 .trip-calendar button:disabled { opacity: .36; }
-.trip-footer { margin-top: .6rem; border-top: 1px solid var(--rule); padding-top: .6rem; font-size: .8rem; flex-wrap: wrap; }
-.trip-footer button { border-radius: 99px; padding: .55rem .85rem; background: var(--wash); color: var(--ocean); font-weight: 650; }
-@media (prefers-color-scheme: dark) {
-  .trip-calendar { --ink: #e7f3ef; --ocean: #80d9ca; --wash: #193f40; --paper: #142629; --rule: #395758; --weekend: #ffb695; }
-}
+.trip-footer { margin-top: .6rem; border-top: 1px solid var(--cal-rule); padding-top: .6rem; font-size: .8rem; flex-wrap: wrap; color: var(--muted); }
+.trip-footer button { border-radius: 99px; padding: .55rem .85rem; min-height: 44px; background: var(--cal-wash); color: var(--cal-on); font-weight: 650; }

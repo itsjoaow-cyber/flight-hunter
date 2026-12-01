@@ -104,8 +104,6 @@ h1, h2 { text-wrap: balance; letter-spacing: -.03em; }
 .glass { background: rgb(7 24 43 / .72); border: 1px solid rgb(79 211 255 / .18); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7), inset 0 1px 0 rgb(255 255 255 / .06); }
 .hero-bleed { width: 100vw; margin-left: calc(50% - 50vw); }
 .brand-glow { filter: drop-shadow(0 0 18px rgb(0 191 255 / .45)); }
-@keyframes twinkle { 50% { opacity: .25; } }
-.twinkle { animation: twinkle 4s ease-in-out infinite; }
 
 /* In the one-row desktop bar the calendar opens as a popover instead of pushing the bar down. */
 @container (min-width: 56rem) {

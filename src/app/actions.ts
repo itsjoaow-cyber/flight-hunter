@@ -10,6 +10,7 @@ import { isDemoAuth } from "@/lib/env";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
 import { runSearch } from "@/lib/providers";
+import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseSearch, searchToParams } from "@/lib/search/schema";
 import { DEMO_PERSONAS } from "@/lib/store/demo-db";
@@ -249,11 +250,16 @@ export async function refreshOffer(_: ActionState, formData: FormData): Promise<
   const deal: Deal = JSON.parse(payload);
   if (deal.provider !== "duffel" || !["live", "test"].includes(deal.dataKind))
     return { error: "This source does not support offer refresh." };
-  if (!rateLimit(`refresh:${await clientKey()}`, 15, 60000).ok)
+  if (!rateLimit(`refresh:${await clientKey()}`, 15, 60_000).ok ||
+      !rateLimit(`refresh-offer:${deal.id}`, 15, 60_000).ok)
     return { error: "Please wait a minute before checking another offer." };
   try {
     return { ok: await refreshDuffelTotal(deal) };
-  } catch {
+  } catch (error) {
+    if (error instanceof ProviderError) {
+      if (error.kind === "rate_limited") return { error: "The supplier is busy. Try again shortly." };
+      if (error.kind === "auth") return { error: "Supplier price checks are temporarily unavailable." };
+    }
     return { error: "The supplier could not reconfirm this offer. Search again for current prices." };
   }
 }

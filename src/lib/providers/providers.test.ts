@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { annotateNotable } from "@/lib/deals/notable";
 import { formatMoney, isoDurationToMinutes } from "@/lib/format";
 import type { Deal, SearchInput } from "@/lib/types";
-import { mapDuffelOffer } from "./duffel";
+import { mapDuffelOffer, refreshDuffelTotal } from "./duffel";
 import { activeProviders, runSearch } from "./index";
 import { fitsWindow, mapTpRow } from "./travelpayouts";
 import { ProviderError, providerFetch, type FlightProvider } from "./types";
@@ -22,7 +22,10 @@ const fake = (over: Partial<FlightProvider>): FlightProvider => ({
   id: "fake", name: "Fake", kind: "live", supportsAnywhere: false, economyOnly: false, configured: () => true, search: async () => [], ...over,
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe("notable fares", () => {
   it("makes no claim without a baseline of at least 5 comparable fares", () => {
@@ -54,7 +57,7 @@ describe("Duffel mapping", () => {
       },
       { origin: "LIS", destination: "BCN", depart: "2027-01-10", ret: "2027-01-14", input, fetchedAt: "2027-01-01T00:00:00Z" },
     );
-    expect(d).toMatchObject({ priceTotal: 245.1, currency: "GBP", stops: 1, durationMinutes: 270, dataKind: "test", carrier: "Duffel Airways", priceIsEstimate: false });
+    expect(d).toMatchObject({ priceTotal: 245.1, currency: "GBP", stops: 1, durationMinutes: 270, dataKind: "test", carrier: "Duffel Airways", priceIsEstimate: false, bookingUrl: "", bookingLabel: "Airline checkout unavailable" });
   });
 
   it("reports the actual airports flown, not the metro code searched", () => {
@@ -63,7 +66,6 @@ describe("Duffel mapping", () => {
       { origin: "NYC", destination: "LAX", depart: "2027-01-10", ret: "2027-01-14", input, fetchedAt: "2027-01-01T00:00:00Z" },
     );
     expect(d).toMatchObject({ origin: "EWR", destination: "LAX", returnOrigin: "LAX", returnDestination: "JFK" });
-    expect(d.bookingUrl).toContain(encodeURIComponent("from EWR to LAX"));
   });
 
   it("sends the metro code (NYC) or the single airport (JFK) exactly as chosen", async () => {
@@ -76,7 +78,6 @@ describe("Duffel mapping", () => {
     const { duffelProvider } = await import("./duffel");
     await duffelProvider.search({ ...input, origin: "NYC" }, AbortSignal.timeout(1000));
     await duffelProvider.search({ ...input, origin: "JFK" }, AbortSignal.timeout(1000));
-    vi.unstubAllEnvs();
     expect(bodies[0].data.slices).toEqual([
       { origin: "NYC", destination: "BCN", departure_date: "2027-01-10" },
       { origin: "BCN", destination: "NYC", departure_date: "2027-01-14" },
@@ -89,6 +90,58 @@ describe("Duffel mapping", () => {
   it("parses ISO durations", () => {
     expect(isoDurationToMinutes("P1DT2H5M")).toBe(1565);
     expect(isoDurationToMinutes("garbage")).toBeUndefined();
+  });
+});
+
+describe("Duffel offer recheck", () => {
+  const deal = mk("duffel:off_1", 245.1, { provider: "duffel", dataKind: "test", currency: "GBP", adults: 2 });
+  const offer = {
+    id: "off_1", live_mode: false, total_amount: "245.10", total_currency: "GBP",
+    expires_at: "2999-01-01T00:00:00Z", passengers: [{ id: "pas_1" }, { id: "pas_2" }],
+  };
+
+  function mockOffer(data: typeof offer) {
+    vi.stubEnv("DUFFEL_ACCESS_TOKEN", "duffel_test_x");
+    return vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ data }));
+  }
+
+  it("confirms the exact sandbox total with a fresh, read-only offer request", async () => {
+    const fetchOffer = mockOffer(offer);
+
+    await expect(refreshDuffelTotal(deal)).resolves.toBe(
+      "Sandbox total confirmed at £245.10 for 2 traveller(s). Airline checkout unavailable.",
+    );
+    expect(fetchOffer).toHaveBeenCalledOnce();
+    const [url, request] = fetchOffer.mock.calls[0];
+    expect(url).toBe("https://api.duffel.com/air/offers/off_1");
+    expect(new Request(url, request).method).toBe("GET");
+    expect(request?.body).toBeUndefined();
+    expect(request?.cache).toBe("no-store");
+  });
+
+  it.each([
+    ["amount", { total_amount: "260.00" }, "£260.00"],
+    ["currency", { total_currency: "EUR" }, "€245.10"],
+  ] as const)("reports a changed %s", async (_field, patch, formatted) => {
+    mockOffer({ ...offer, ...patch });
+    await expect(refreshDuffelTotal(deal)).resolves.toContain(`Sandbox total changed to ${formatted}`);
+  });
+
+  it.each([
+    ["expired", { expires_at: "2000-01-01T00:00:00Z" }],
+    ["wrong party size", { passengers: [{ id: "pas_1" }] }],
+    ["wrong mode", { live_mode: true }],
+    ["wrong ID", { id: "off_other" }],
+    ["malformed price", { total_amount: "1e3" }],
+  ] as const)("rejects a recheck with %s", async (_reason, patch) => {
+    mockOffer({ ...offer, ...patch, passengers: "passengers" in patch ? [...patch.passengers] : offer.passengers });
+    await expect(refreshDuffelTotal(deal)).rejects.toThrow("Offer no longer valid");
+  });
+
+  it("rejects an invalid offer ID before contacting Duffel", async () => {
+    const fetchOffer = mockOffer(offer);
+    await expect(refreshDuffelTotal({ ...deal, id: "duffel:invalid" })).rejects.toThrow("Offer unavailable");
+    expect(fetchOffer).not.toHaveBeenCalled();
   });
 });
 

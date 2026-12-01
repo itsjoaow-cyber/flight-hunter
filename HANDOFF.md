@@ -285,4 +285,13 @@ Branch `feat/nip-hunter-brand`, stacked on `fix/airport-country-search` (#8). Ow
 - The search form is still a stacked form inside the glass panel, not the single-row bar from the reference. A compact one-row desktop layout is the next design step.
 - Mobile onboarding/splash screen, discovery cards with imagery, flexible calendar with prices, airport comparison screen, dashboard: not started.
 - Logo uses Geist synthesized italic; a licensed display face would match the reference more closely (needs owner choice, no new dependency added).
-- The stacked PRs #1–#8 are still unmerged drafts; main is at the MVP commit. Merging into main needs the owner's go-ahead (the directive says merge "only where authorized").
+- See "Stack merged into main" below.
+
+## Stack merged into main (owner approved in chat, 2026-12-01)
+- Merged in order with merge commits, each PR first retargeted to `main`: #1 → #2 → #3 → #4 → #5 → #6 → #7 → #8 → #11. `main` is now `60c915a`, and its tree is identical to the #11 head `b6f03d6`.
+- CI on `main` `60c915a`: success. Runs for the intermediate merge commits were cancelled by the next push, as expected.
+- Local `npm run check` on `main`: exit 0, 102 tests in 12 files, build OK.
+- The #1 and #2 heads never had their own CI run (the workflow arrived later). They are covered by the green runs on later heads that contain them.
+- Still open: PR #10 (`bridge/issue-9`, README demo walkthrough, from the bridge pipeline). Not reviewed by Claude yet.
+- Worktree note: the `remote.origin.fetch` setting here only tracks `feat/airline-direct-results`, so a plain `git fetch` does not update `origin/main`. Use `git fetch origin +refs/heads/main:refs/remotes/origin/main`.
+- Next: the one-row desktop search bar from the reference, then the Phase 2/3 roadmap (flexible-date price calendar, nearby airports).

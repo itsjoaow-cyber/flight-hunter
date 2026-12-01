@@ -35,7 +35,7 @@ export default async function Home() {
       <section className="hero-bleed relative -mt-6 overflow-hidden sm:-mt-10">
         <ParisNight className="absolute inset-x-0 top-0 h-[min(780px,100%)] w-full" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_25%,rgb(2_11_25/.55),transparent_65%)]" />
-        <div className="relative mx-auto grid max-w-5xl justify-items-center gap-6 px-4 pb-14 pt-10 text-center sm:pt-16">
+        <div className="relative mx-auto grid max-w-6xl justify-items-center gap-6 px-4 pb-14 pt-10 text-center sm:pt-16">
           <h1 className="w-full max-w-xl">
             <Logo className="brand-glow mx-auto h-auto w-full max-w-[34rem]" tagline />
             <span className="sr-only">: travel without limits</span>

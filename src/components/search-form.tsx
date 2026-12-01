@@ -25,6 +25,24 @@ function Field({ label, name, error, children, className = "" }: { label: string
   );
 }
 
+const chip = "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink";
+
+function Segmented<T extends string>({ legend, name, value, onChange, options }: {
+  legend: string; name: string; value: T; onChange: (v: T) => void; options: [T, string][];
+}) {
+  return (
+    <fieldset className="inline-flex rounded-full border border-line bg-soft/60 p-1">
+      <legend className="sr-only">{legend}</legend>
+      {options.map(([v, label]) => (
+        <label key={v} className={`inline-flex min-h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${value === v ? "bg-accent text-[#021022] shadow-sm" : "text-muted hover:text-ink"}`}>
+          <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 const codesFrom = (s?: string) =>
   (s ?? "")
     .toUpperCase()
@@ -36,7 +54,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
 }) {
   const [errors, setErrors] = useState<SearchErrors>(serverErrors);
   const [anywhere, setAnywhere] = useState((initial.to ?? "").toUpperCase() === "ANY");
-  const [mode, setMode] = useState(initial.dateMode === "flexible" ? "flexible" : "exact");
+  const [mode, setMode] = useState<"exact" | "flexible">(initial.dateMode === "flexible" ? "flexible" : "exact");
   const [oneWay, setOneWay] = useState(initial.oneWay === "1");
   const [origin, setOrigin] = useState(codesFrom(initial.origin)[0] ?? "");
   const [dests, setDests] = useState(codesFrom(initial.to).slice(0, MAX_DESTINATIONS));
@@ -66,125 +84,110 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
       {source && <input type="hidden" name="source" value={source} />}
       <input type="hidden" name="origin" value={origin} />
       <input type="hidden" name="to" value={anywhere ? "ANY" : dests.join(",")} />
-      <div className="relative grid gap-3 md:grid-cols-[1fr_1.3fr]">
-        {canSwap && (
-          <button
-            type="button"
-            onClick={() => { setOrigin(dests[0]); setDests([origin]); }}
-            aria-label="Swap origin and destination"
-            title="Swap origin and destination"
-            className="absolute right-2 top-0 z-10 grid size-11 place-items-center rounded-full border border-line bg-soft text-accent transition-colors hover:border-accent md:left-[calc(43.5%-1.375rem)] md:right-auto md:top-6"
-          >
-            <Icon name="swap" className="size-5" />
-          </button>
-        )}
-        <Field label="From" name="origin" error={err("origin")}>
-          <AirportPicker
-            key={origin}
-            id="origin"
-            label="From"
-            place={origin ? resolvePlace(idx, origin) : null}
-            onChange={(p) => {
-              setOrigin(p.code);
-              setErrors((x) => ({ ...x, origin: undefined, to: undefined }));
-            }}
-            idx={idx}
-            failed={failed}
-            error={err("origin")}
-            placeholder="Leaving from: city or airport"
-          />
-        </Field>
-        <Field label={dests.length > 1 ? `To (${dests.length} destinations)` : "To"} name={anywhere ? "to-any" : dests.length ? "to-0" : "to-add"} error={err("to")}>
-          <div className="grid gap-2">
-            {anywhere ? (
-              <div id="to-any" className={`${input} flex min-h-14 items-center text-muted`}>
-                Anywhere: show me the cheapest places
-              </div>
-            ) : (
-              <>
-                {dests.map((code, i) => (
-                  <AirportPicker
-                    key={`${i}-${code}`}
-                    id={`to-${i}`}
-                    label={`Destination ${i + 1}`}
-                    place={resolvePlace(idx, code)}
-                    onChange={(p) => {
-                      setDests((d) => d.map((c, j) => (j === i ? p.code : c)));
-                      setErrors((x) => ({ ...x, to: undefined }));
-                    }}
-                    onRemove={() => setDests((d) => d.filter((_, j) => j !== i))}
-                    idx={idx}
-                    failed={failed}
-                    exclude={dests.filter((_, j) => j !== i)}
-                    error={err("to")}
-                  />
-                ))}
-                {dests.length < MAX_DESTINATIONS && (
-                  <AirportPicker
-                    key={`add-${dests.length}`}
-                    id="to-add"
-                    label={dests.length ? "Add another destination" : "To"}
-                    place={null}
-                    onChange={(p) => {
-                      setDests((d) => [...d, p.code]);
-                      setJustAdded(true);
-                      setErrors((x) => ({ ...x, to: undefined }));
-                    }}
-                    addMode
-                    startEditing={justAdded}
-                    idx={idx}
-                    failed={failed}
-                    exclude={dests}
-                    error={dests.length ? undefined : err("to")}
-                    placeholder={dests.length ? "+ Add another destination (optional)" : "Going to: city or airport"}
-                  />
-                )}
-              </>
-            )}
-            <button type="button" aria-pressed={anywhere} onClick={() => setAnywhere((v) => !v)} className={`${anywhere ? btn.primary : btn.secondary} justify-self-start`}>
-              {anywhere ? "✓ Anywhere" : "Anywhere"}
-            </button>
-          </div>
-        </Field>
-      </div>
-
       <div className="flex flex-wrap items-center gap-2">
-        <fieldset className="inline-flex rounded-full border border-line bg-soft p-1"><legend className="sr-only">Date type</legend>
-          {(["exact", "flexible"] as const).map((m) => (
-            <label key={m} className={`inline-flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${mode === m ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
-              <input type="radio" name="dateMode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
-              {m === "exact" ? "Exact dates" : "Flexible window"}
-            </label>
-          ))}
-        </fieldset>
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm">
-          <input type="checkbox" name="oneWay" value="1" checked={oneWay} onChange={(e) => setOneWay(e.target.checked)} className="size-4 accent-accent" />
-          One-way
+        <Segmented legend="Trip type" name="tripType" value={oneWay ? "oneway" : "round"} onChange={(v) => setOneWay(v === "oneway")} options={[["round", "Round trip"], ["oneway", "One way"]]} />
+        {oneWay && <input type="hidden" name="oneWay" value="1" />}
+        <Segmented legend="Date type" name="dateMode" value={mode} onChange={setMode} options={[["exact", "Exact dates"], ["flexible", "Flexible window"]]} />
+        <button type="button" aria-pressed={anywhere} onClick={() => setAnywhere((v) => !v)} className={`${chip} ${anywhere ? "border-accent bg-accent-soft text-accent-strong" : ""}`}>
+          <Icon name="globe" className="size-4" /> {anywhere ? "✓ Anywhere" : "Anywhere"}
+        </button>
+        <label className={`${chip} cursor-pointer has-[:checked]:border-accent has-[:checked]:text-accent-strong`}>
+          <input type="checkbox" name="direct" value="1" defaultChecked={initial.direct === "1"} className="size-4 accent-accent" />
+          Direct only
         </label>
       </div>
 
-      <TripCalendar key={mode} initial={initial} flexible={mode === "flexible"} oneWay={oneWay} errors={errors} />
-      {mode === "flexible" && (
-        <div className="grid grid-cols-2 gap-3">
-          {!oneWay && (
-            <>
-              <Field label="Min nights" name="tripMin" error={err("tripMin")}>
-                <input id="tripMin" type="number" inputMode="numeric" min={1} max={30} name="tripMin" defaultValue={initial.tripMin ?? "3"} className={input} {...aria("tripMin")} />
-              </Field>
-              <Field label="Max nights" name="tripMax" error={err("tripMax")}>
-                <input id="tripMax" type="number" inputMode="numeric" min={1} max={30} name="tripMax" defaultValue={initial.tripMax ?? "7"} className={input} {...aria("tripMax")} />
-              </Field>
-            </>
+      {/* One row on desktop (From · To · Dates · Travellers · Cabin · Search), stacked on phones. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_5rem_8rem_auto] lg:items-start lg:[&_input]:min-h-14">
+        <div className="relative col-span-2 lg:col-span-1">
+          <Field label="From" name="origin" error={err("origin")}>
+            <AirportPicker
+              key={origin}
+              id="origin"
+              label="From"
+              place={origin ? resolvePlace(idx, origin) : null}
+              onChange={(p) => {
+                setOrigin(p.code);
+                setErrors((x) => ({ ...x, origin: undefined, to: undefined }));
+              }}
+              idx={idx}
+              failed={failed}
+              error={err("origin")}
+              placeholder="Leaving from: city or airport"
+            />
+          </Field>
+          {canSwap && (
+            <button
+              type="button"
+              onClick={() => { setOrigin(dests[0]); setDests([origin]); }}
+              aria-label="Swap origin and destination"
+              title="Swap origin and destination"
+              className="absolute -bottom-[1.6rem] right-4 z-10 grid size-11 place-items-center rounded-full border border-line bg-soft text-accent shadow-md transition-colors hover:border-accent lg:-right-[1.75rem] lg:bottom-auto lg:top-[1.85rem]"
+            >
+              <Icon name="swap" className="size-5" />
+            </button>
           )}
         </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2 lg:col-span-1">
+          <Field label={dests.length > 1 ? `To (${dests.length} destinations)` : "To"} name={anywhere ? "to-any" : dests.length ? "to-0" : "to-add"} error={err("to")}>
+            <div className="grid gap-2">
+              {anywhere ? (
+                <div id="to-any" className={`${input} flex min-h-14 items-center text-muted`}>
+                  Anywhere: cheapest places
+                </div>
+              ) : (
+                <>
+                  {dests.map((code, i) => (
+                    <AirportPicker
+                      key={`${i}-${code}`}
+                      id={`to-${i}`}
+                      label={`Destination ${i + 1}`}
+                      place={resolvePlace(idx, code)}
+                      onChange={(p) => {
+                        setDests((d) => d.map((c, j) => (j === i ? p.code : c)));
+                        setErrors((x) => ({ ...x, to: undefined }));
+                      }}
+                      onRemove={() => setDests((d) => d.filter((_, j) => j !== i))}
+                      idx={idx}
+                      failed={failed}
+                      exclude={dests.filter((_, j) => j !== i)}
+                      error={err("to")}
+                    />
+                  ))}
+                  {dests.length < MAX_DESTINATIONS && (
+                    <AirportPicker
+                      key={`add-${dests.length}`}
+                      id="to-add"
+                      label={dests.length ? "Add another destination" : "To"}
+                      place={null}
+                      onChange={(p) => {
+                        setDests((d) => [...d, p.code]);
+                        setJustAdded(true);
+                        setErrors((x) => ({ ...x, to: undefined }));
+                      }}
+                      addMode
+                      startEditing={justAdded}
+                      idx={idx}
+                      failed={failed}
+                      exclude={dests}
+                      error={dests.length ? undefined : err("to")}
+                      placeholder={dests.length ? "+ Add destination" : "Going to: city or airport"}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </Field>
+        </div>
+        <div className="col-span-2 lg:col-span-1">
+          <span className={fieldLabel} aria-hidden>{mode === "flexible" ? "Date window" : "Dates"}</span>
+          <TripCalendar key={mode} initial={initial} flexible={mode === "flexible"} oneWay={oneWay} errors={errors} />
+        </div>
         <Field label="Travellers" name="adults" error={err("adults")}>
-          <input id="adults" type="number" inputMode="numeric" min={1} max={9} name="adults" defaultValue={initial.adults ?? "1"} className={input} {...aria("adults")} />
+          <input id="adults" type="number" inputMode="numeric" min={1} max={9} name="adults" defaultValue={initial.adults ?? "1"} className={`${input} lg:min-h-14`} {...aria("adults")} />
         </Field>
         <Field label="Cabin" name="cabin">
-          <select id="cabin" name="cabin" defaultValue={initial.cabin ?? "economy"} className={input}>
+          <select id="cabin" name="cabin" defaultValue={initial.cabin ?? "economy"} className={`${input} lg:min-h-14`}>
             {CABINS.map((c) => (
               <option key={c} value={c}>
                 {c.replace("_", " ").replace(/^\w/, (x) => x.toUpperCase())}
@@ -192,7 +195,22 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
             ))}
           </select>
         </Field>
+        <button type="submit" className={`${btn.primary} col-span-2 min-h-14 text-base lg:col-span-1 lg:mt-5 lg:px-6`}>
+          <Icon name="search" className="size-5" /> Search flights
+        </button>
       </div>
+
+      {mode === "flexible" && !oneWay && (
+        <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+          <Field label="Min nights" name="tripMin" error={err("tripMin")}>
+            <input id="tripMin" type="number" inputMode="numeric" min={1} max={30} name="tripMin" defaultValue={initial.tripMin ?? "3"} className={input} {...aria("tripMin")} />
+          </Field>
+          <Field label="Max nights" name="tripMax" error={err("tripMax")}>
+            <input id="tripMax" type="number" inputMode="numeric" min={1} max={30} name="tripMax" defaultValue={initial.tripMax ?? "7"} className={input} {...aria("tripMax")} />
+          </Field>
+        </div>
+      )}
+
       <details open={advancedOpen} className="group rounded-2xl border border-line bg-soft/40 px-3 [&[open]]:pb-3">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold">
           More options: budget, market, currency
@@ -229,16 +247,6 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         Market changes the country point of sale for sources that support it; currency only changes the returned-price currency. Compare with prices the same trip in a second market in the same currency (exact dates, one destination). Airline residency and payment rules can still apply.
       </p>
       </details>
-
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" name="direct" value="1" defaultChecked={initial.direct === "1"} className="size-4 accent-accent" />
-          Direct flights only
-        </label>
-        <button type="submit" className={`${btn.primary} sm:min-w-44`}>
-          Search flights
-        </button>
-      </div>
     </form>
   );
 }

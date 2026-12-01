@@ -8,6 +8,7 @@ import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/
 import { ActionForm, Submit } from "./action-form";
 import { AirlineCheck } from "./airline-check";
 import { DealCard } from "./deal-card";
+import { AirportCompare, PriceCalendar } from "./trip-insights";
 import { EmptyState, input } from "./ui";
 
 type Sort = "price" | "duration" | "depart" | "notable";
@@ -81,6 +82,11 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
   const [provider, setProvider] = useState("all");
   const [dest, setDest] = useState("all");
   const [airline, setAirline] = useState("all");
+  const [day, setDay] = useState("all");
+  const [route, setRoute] = useState("all");
+  // Calendar and airport comparison only use the most trustworthy comparable group (same data kind + currency).
+  const top = useMemo(() => groupComparable(items, (a, b) => a.priceTotal - b.priceTotal)[0], [items]);
+  const topDeals = useMemo(() => top?.items.map((i) => i.deal) ?? [], [top]);
 
   const providers = useMemo(() => [...new Set(items.map((i) => i.deal.providerName))], [items]);
   const dests = useMemo(() => [...new Set(items.map((i) => i.deal.destination))].sort(), [items]);
@@ -92,7 +98,9 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
         d.stops <= maxStops &&
         (provider === "all" || d.providerName === provider) &&
         (dest === "all" || d.destination === dest) &&
-        (airline === "all" || d.carrier === airline),
+        (airline === "all" || d.carrier === airline) &&
+        (day === "all" || d.departDate === day) &&
+        (route === "all" || `${d.origin}-${d.destination}` === route),
     );
     const key: Record<Sort, (d: Deal) => number> = {
       price: (d) => d.priceTotal,
@@ -105,7 +113,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
       const x = key[sort](a), y = key[sort](b);
       return x === y ? a.priceTotal - b.priceTotal : x < y ? -1 : 1;
     });
-  }, [items, sort, maxStops, provider, dest, airline]);
+  }, [items, sort, maxStops, provider, dest, airline, day, route]);
   const shownCount = shown.reduce((n, g) => n + g.items.length, 0);
   const highlight = sort === "duration" ? "duration" : sort === "price" ? (maxStops === 0 ? "nonstop" : "price") : "";
 
@@ -114,6 +122,8 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
     setProvider("all");
     setDest("all");
     setAirline("all");
+    setDay("all");
+    setRoute("all");
   };
 
   return (
@@ -126,6 +136,13 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           setMaxStops(k === "nonstop" ? 0 : 9);
         }}
       />
+
+      {top && (
+        <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr] lg:items-start">
+          <PriceCalendar deals={topDeals} kind={top.dataKind} currency={top.currency} selected={day} onSelect={setDay} />
+          <AirportCompare deals={topDeals} currency={top.currency} selected={route} onSelect={setRoute} />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label className="flex items-center gap-2">

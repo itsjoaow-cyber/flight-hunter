@@ -182,7 +182,10 @@ export function handoffToken(req?: { url?: string; post_data?: string }): string
   if (req?.url !== GOOGLE_BOOKING_URL || !req.post_data) return undefined;
   const p = new URLSearchParams(req.post_data);
   const u = p.get("u");
-  return [...p.keys()].length === 1 && u ? u : undefined;
+  if ([...p.keys()].length !== 1 || !u) return undefined;
+  // The browser form serializes this one field canonically. Accept only an identical supplier body
+  // so decoding and rendering the hidden input cannot alter the required POST bytes.
+  return new URLSearchParams({ u }).toString() === req.post_data ? u : undefined;
 }
 
 export interface ReturnChoice {

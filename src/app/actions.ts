@@ -10,7 +10,7 @@ import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
 import { isDemoAuth } from "@/lib/env";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
-import { checkSerpBooking, listSerpReturns, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
+import { BOOKING_HANDOFF_TTL_MS, checkSerpBooking, listSerpReturns, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
@@ -281,7 +281,7 @@ export interface BookingCheckState {
 
 // shortcut: per-process cache of SerpApi calls (saves quota); move to a shared KV for multi-instance deploys.
 const bookingCache = new Map<string, { at: number; value: unknown }>();
-const BOOKING_CHECK_TTL_MS = 10 * 60_000;
+const BOOKING_CHECK_TTL_MS = BOOKING_HANDOFF_TTL_MS;
 
 async function cachedSerp<T>(key: string, fn: () => Promise<T>): Promise<T | "limited"> {
   const hit = bookingCache.get(key);

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { MAX_DESTINATIONS, parseSearch, type SearchErrors } from "@/lib/search/schema";
-import { CABINS, CURRENCIES } from "@/lib/types";
+import { CABINS, CURRENCIES, MARKET_CODES, MARKET_LABELS } from "@/lib/types";
 import { AirportPicker, resolvePlace, useAirportIndex } from "./airport-picker";
 import { btn, fieldLabel, input } from "./ui";
 
@@ -163,7 +163,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Field label="Travellers" name="adults" error={err("adults")}>
           <input id="adults" type="number" inputMode="numeric" min={1} max={9} name="adults" defaultValue={initial.adults ?? "1"} className={input} {...aria("adults")} />
         </Field>
@@ -179,6 +179,13 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         <Field label="Budget (total)" name="maxPrice" error={err("maxPrice")}>
           <input id="maxPrice" type="number" inputMode="decimal" min={1} name="maxPrice" defaultValue={initial.maxPrice ?? ""} placeholder="Any" className={input} {...aria("maxPrice")} />
         </Field>
+        <Field label="Market" name="market" error={err("market")}>
+          <select id="market" name="market" defaultValue={initial.market ?? "us"} className={input} {...aria("market")}>
+            {MARKET_CODES.map((market) => (
+              <option key={market} value={market}>{MARKET_LABELS[market]}</option>
+            ))}
+          </select>
+        </Field>
         <Field label="Currency" name="currency">
           <select id="currency" name="currency" defaultValue={initial.currency ?? "USD"} className={input}>
             {CURRENCIES.map((c) => (
@@ -187,6 +194,9 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
           </select>
         </Field>
       </div>
+      <p className="text-xs text-muted">
+        Market changes the country point of sale for sources that support it; currency only changes the returned-price currency. Airline residency and payment rules can still apply.
+      </p>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">

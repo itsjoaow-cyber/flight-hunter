@@ -76,3 +76,6 @@ _Last updated: 2026-11-29 by Claude Code (Opus 5.5). All work is committed on br
 ## Public deal discovery branch
 - Added a home link, `/public-deals` reader and fixed-source `/api/public-deals` RSS handler. Leads have source links, publication dates, text and NYC-area filters, and an explicit unverified status. Publisher errors link back to the source.
 - Changes made on the remote feature branch. Local git status, npm checks, and browser testing were unavailable. The web lookup returned 403 for the RSS endpoint. Verify upstream access in the target deployment, run `npm run check`, and smoke-test `/public-deals` and the unavailable state before merging.
+
+## Airline-direct work in progress
+Shared fare cards and saved detail views no longer present existing aggregator links as booking actions. Search cards support on-demand Duffel exact-offer refresh with signed result validation, per-client rate limiting, expiry, party-size and sandbox/live checks. No existing provider supplies a verified airline checkout link. Next: integrate a permitted source with exact airline handoffs, verify checkout and rank comparable totals. Six isolated mocked checks of refresh logic passed (unchanged/changed/expired/party size/mode/offer ID). Full npm checks, live supplier response and local UI remain unverified on this branch.

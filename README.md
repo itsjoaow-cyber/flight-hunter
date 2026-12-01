@@ -22,7 +22,7 @@ Next.js 16 (App Router, server actions, `src/proxy.ts`), TypeScript, Tailwind CS
 ```
 src/app/            routes + server actions (actions.ts)
 src/components/     UI
-src/lib/providers/  flight-data adapters behind FlightProvider (duffel, travelpayouts, demo)
+src/lib/providers/  flight-data adapters behind FlightProvider (SerpApi, Duffel, Travelpayouts, demo)
 src/lib/store/      DataStore interface, policy.ts (authz rules), MemoryStore, SupabaseStore
 src/lib/search/     input validation (shared by client and server)
 src/lib/airports/   airport + metro index and type-ahead ranking (shared by client and server)
@@ -39,7 +39,8 @@ Copy `.env.example` to `.env.local`. All variables are optional.
 | `APP_SECRET` | HMAC secret for demo sessions and signed search results. **Set in production.** |
 | `NEXT_PUBLIC_SITE_URL` | Public origin for magic-link redirects |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `..._ANON_KEY`) | Turns on real auth + database (disables demo mode) |
-| `DUFFEL_ACCESS_TOKEN` | Live airline offers (server-only) |
+| `SERPAPI_API_KEY` | Live Google Flights results and exact airline-direct booking checks (server-only; quota-capped) |
+| `DUFFEL_ACCESS_TOKEN` | Live or sandbox airline offers (server-only) |
 | `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | Cached fare data + affiliate attribution (server-only) |
 
 When any real provider is configured, demo fares are no longer used.
@@ -55,15 +56,18 @@ When any real provider is configured, demo fares are no longer used.
 
 | Provider | What you get | Access & cost (checked Nov 2026; confirm before relying on it) | Limits |
 |---|---|---|---|
+| **SerpApi / Google Flights** | Live flight results plus fresh airline-seller booking options and itinerary-specific Google handoff | API key with monthly quota; owner-approved exception to the repository's official-API-only rule | Specific destinations only; at most 2 discovery requests per search; airline checkout is shown only after exact itinerary/party/cabin/currency recheck and expires after 2 minutes |
 | **Duffel** | Live, bookable airline offers (NDC/GDS aggregator for travel sellers) | Self-serve signup. Test mode is free (`duffel_test_…` token, fake "Duffel Airways" data, labelled *Sandbox*). Live mode requires account activation; Duffel charges per booked order and may charge for high search-to-book ratios: see duffel.com/pricing | No "anywhere"; flexible windows are sampled (max 6 offer requests per search); prices in the airline's currency (no conversion) |
 | **Travelpayouts** (Aviasales Data API) | Cached prices other travellers found recently; supports "anywhere" | Free affiliate signup; you earn commission via the marker | Economy only, per-adult price (multi-adult totals shown as **estimates**), not a live quote, labelled *Cached* |
 | Demo | Generated sample data | n/a | Never presented as real |
 
 **Amadeus Self-Service is not used:** Amadeus shut down its Self-Service API portal on 17 July 2026. Enterprise access is by request only.
 
-Both real adapters follow the providers' public documentation but **have not been run against real credentials** in this repo (none were available). Verify the response mapping with a test token before launch (see HANDOFF.md).
+Duffel and Travelpayouts follow their public documentation but still require credentialed production verification. SerpApi has been exercised with a live Google Flights result and airline-direct handoff; repeat a fresh live checkout verification before merge (see HANDOFF.md).
 
-Booking links: Duffel offers are meant to be booked through a seller integration, which this app does not implement. Their link opens a Google Flights search for the same route and dates, labelled "Verify & book with airline". Travelpayouts results link to Aviasales with your marker.
+Booking actions are intentionally strict: only SerpApi airline-seller options with a validated itinerary-specific handoff are offered as airline checkout. Duffel is refreshed as an exact supplier offer but is not exposed as airline-direct checkout without a seller-confirmed airline handoff. Travelpayouts remains cached discovery and links to Aviasales, never to a verified airline checkout.
+
+The currency selector offers 14 Google Travel-supported display currencies. Currency does not change the point of sale; the separate market selector does that for sources that support it. Flight Hunter does not convert or compare amounts across currencies.
 
 **"Notable" fares:** a fare is flagged only when it is at least 15% below the median of 5 or more comparable fares *in the same search* (same route, trip type, cabin, currency and data kind). There is no historical-price claim, and the UI says so. With too little data, no claim is made.
 

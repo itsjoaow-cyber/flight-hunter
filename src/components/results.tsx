@@ -203,7 +203,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
                     deal={deal}
                     aside={
                       deal.provider === "serpapi" && deal.dataKind === "live" ? (
-                        <AirlineCheck key={token} token={token} currency={deal.currency} />
+                        <AirlineCheck key={token} token={token} currency={deal.currency} searchedPrice={deal.priceTotal} />
                       ) : (
                         deal.provider === "duffel" && deal.dataKind === "live" && (
                           <ActionForm key={token} action={refreshOffer} hidden={{ token }}>

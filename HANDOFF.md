@@ -181,3 +181,32 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 - The curated list is a subset of SerpApi's official Google Travel currency list, checked 2026-12-01: https://serpapi.com/google-travel-currencies. Travelpayouts documents `currency` as the returned-price currency for `/aviasales/v3/prices_for_dates`, checked 2026-12-01: https://support.travelpayouts.com/hc/en-us/articles/203956163-Aviasales-Data-API.
 - Added schema coverage for accepted/invalid currencies and URL persistence, plus mocked SerpApi and Travelpayouts request/response coverage using JPY. Updated README provider and checkout documentation, which had become stale after the airline-direct work. No live provider quota or checkout was used.
 - GitHub Actions run 46716110356 passed: the production dependency audit found 0 vulnerabilities, ESLint and TypeScript passed, all 93 tests in 10 files passed, and the Next.js production build generated all 15 routes.
+
+
+## Live checkout verification + expiry/refresh fixes (2026-12-01, Claude Code Opus 5.5)
+Branch `fix/checkout-expiry-refresh` (worktree `work/flight-hunter-claude`), stacked on PR #5 head `caaa9c8`. Codex ran out of usage; Claude took over. GPT has not been observed in this session.
+
+**Baseline on PR #5 head `caaa9c8` (run here):** `npm ci`, `npm run check` → lint ✓, tsc ✓, 93/93 tests ✓, build ✓. GitHub Actions run 46716446630 passed on the same head. PRs #1–#5 are open drafts with no review comments.
+
+**Provider:** SerpApi free plan. Account endpoint (doesn't use quota) showed 14/250 used before this session, 22 after the first flows (SerpApi's counter lags; later requests may not be counted yet). The key stays in the gitignored `.env.local` and was never printed.
+
+**Live handoff VERIFIED (Claude, built-in browser, production build on http://127.0.0.1:3002):**
+- UI flow: home form → New York (all airports) → AUA, Exact dates Fri 5 Mar → Mon 8 Mar 2027, 2 travellers, Economy, market US, USD → 13 live fares (AA, United, Copa, JetBlue, Delta).
+- Picked the cheapest card: AA 1444 · AA 616, card price $638 for 2 → "Check airline booking" → fresh return list from $627 → picked AA 1293 · AA 1357 → fresh booking check: American Basic Economy $627 / Main Cabin $827 / Main Plus $1,663 → "Continue to American" (submitted within 5 s of the check).
+- Landed on **aa.com** (`/airfare-sales/ui/passenger-ui/`, session parameters redacted). AA showed: Round trip New York → Aruba, Fri 5 Mar → Mon 8 Mar 2027. Depart JFK 7:46 AM → AUA 4:37 PM, JFK–CLT **AA 1444**, CLT–AUA **AA 616**. Return AUA 3:45 PM → JFK 10:59 PM, AUA–MIA **AA 1293**, MIA–JFK **AA 1357**. **Basic Economy** both ways, **Passenger 1 + Passenger 2**, **trip total $626.08 USD "Price for all passengers · Includes taxes and carrier imposed fees"**. Flight Hunter showed $627 (Google rounds up to whole units).
+- Stopped at AA's Passenger page. No traveller or payment details were entered.
+- Not verified at the airline: baggage and fare terms. AA's "Bag and options fees" opens a new tab, which the browser pane blocks. Flight Hunter's displayed terms (from SerpApi) were: 1 free carry-on · 1st checked bag: 110 · seat selection for a fee · no changes · no refunds.
+- Test-harness note: the pane blocks `target=_blank`, so for this click only, the handoff form's `target` was removed in the page. Action, method and the single `u` field were unchanged (`https://www.google.com/travel/clk/f`, POST, `[u]`).
+
+**Discrepancies found → fixed on this branch:**
+1. The price label said "base fare total", but AA confirms the amount includes taxes and carrier fees. Renamed to "party total incl. taxes, before bags". The coverage notice now says "Totals exclude bag fees".
+2. When a search card ($638) differed from the fresh return price ($627), nothing said so (`searchedPrice` is the return-step price). The return picker now shows "Price changed since search: $638 → now from $627 (−$11)". Verified in the browser.
+3. **Round trips had no Refresh button after expiry.** The button was hidden whenever a return list existed, so the expiry notice said "Refresh" with nothing to click. Now, after expiry, "Refresh airline prices" re-submits the same signed picked return: one fresh, uncached supplier request.
+4. A background tab only noticed expiry when the throttled timer fired. Expiry is now also re-checked on `visibilitychange`/`focus`. The deadline is computed from local receipt time + server TTL, so a skewed PC clock can't extend a quote.
+5. Homepage "NYC → Lisbon, one week" link asked for a 90-day flexible window and always failed validation (max 62). Now 60 days.
+
+**Expiry in a real browser (after fixes):** check completed → tab hidden from 49 s to 146 s (another tab in front) → on return: 0 Continue buttons, "This airline quote expired" notice, "Refresh airline prices" visible → Refresh → fresh check, same AA 1293 return still selected, 3 Continue buttons again. On the old build the expiry also fired while hidden, but no Refresh button appeared (bug 3).
+
+**Also noticed, not fixed:** typing the country "Aruba" in the destination picker finds nothing (only "Oranjestad" or "AUA" match).
+
+**Tests:** after the fixes: lint ✓, tsc ✓, 93/93 ✓, build ✓ (see commit). No new unit test for the client expiry/refresh UI: the project has no React component test setup, so this was verified in the browser as described above.

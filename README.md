@@ -16,6 +16,14 @@ With no environment variables the app runs in **demo mode**:
 - Searches return generated **sample** fares, labelled "Sample data, not a real fare" everywhere.
 - Data lives in server memory and resets on restart.
 
+### Walkthrough: your first demo fare (EWR → CDG)
+1. Open http://localhost:3000 and click **Sign in** (top right). On the **Sign in** page, choose **Ana (demo)**. You land back on the home page.
+2. **From:** type `EWR` and pick the option with the **EWR** code (Newark Liberty International). Pick the airport itself, not the "All airports" metro option below it.
+3. **To:** type `CDG` and pick the option with the **CDG** code (Charles de Gaulle).
+4. Keep **Exact dates** selected. Click **Departure** and choose any future day in the calendar (past days can't be picked), then choose a **Return** day. To fly one way instead, tick **One-way** before you pick the date.
+5. Leave **Travellers** and **Cabin** as they are (budget, market and currency stay folded under **More options**), then click **Search flights**.
+6. The results page opens with the heading **Newark → Paris, France** and a **Sample data.** notice above the fares, and every fare card shows the red badge **Sample data, not a real fare**. That badge means you've reached a demo fare. No provider credentials are used, and nothing can be bought: the card's link only opens a Google Flights search (**Search real fares on Google Flights**).
+
 ## Stack
 Next.js 16 (App Router, server actions, `src/proxy.ts`), TypeScript, Tailwind CSS v4 (Turbopack loader), Supabase (Auth + Postgres + RLS), Zod, Vitest 3.
 

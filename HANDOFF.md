@@ -295,3 +295,8 @@ Branch `feat/nip-hunter-brand`, stacked on `fix/airport-country-search` (#8). Ow
 - Still open: PR #10 (`bridge/issue-9`, README demo walkthrough, from the bridge pipeline). Not reviewed by Claude yet.
 - Worktree note: the `remote.origin.fetch` setting here only tracks `feat/airline-direct-results`, so a plain `git fetch` does not update `origin/main`. Use `git fetch origin +refs/heads/main:refs/remotes/origin/main`.
 - Next: the one-row desktop search bar from the reference, then the Phase 2/3 roadmap (flexible-date price calendar, nearby airports).
+## Issue #9: README demo walkthrough (2026-12-01, branch `bridge/issue-9`)
+- Docs only: added "Walkthrough: your first demo fare (EWR → CDG)" under the README quick start. It covers Ana (demo) sign-in, EWR/CDG pickers, a future **Departure**, **Hunt for deals**, and the **Sample data, not a real fare** badge.
+- Labels were copied from `login/page.tsx`, `search-form.tsx`, `trip-calendar.tsx`, `search/page.tsx` and `deal-card.tsx`. Not followed in a live browser.
+- Commands: `npm run check` and `npm test` both failed immediately with "'eslint' / 'vitest' is not recognized" because `node_modules` isn't installed in this worktree. `npm ci` needed approval and was not run. **Next step:** `npm ci`, then `npm run check` and `npm test`.
+- Claude Code review (2026-12-01): rebased onto main after the NIP Hunter redesign and updated the labels to the current UI ("Search flights", Budget/Currency under "More options", results heading). Followed the steps in a demo-mode browser (no provider keys); `npm run check` passed.

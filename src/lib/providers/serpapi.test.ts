@@ -55,10 +55,15 @@ describe("SerpApi Google Flights", () => {
     expect(mapSerpItinerary({ flights: [out] }, { input, depart: "2027-03-05", fetchedAt: "x" })).toBeNull();
   });
 
-  it("only accepts a POST of `u` to Google's booking endpoint as a handoff", () => {
+  it("only accepts a canonical POST of `u` to Google's booking endpoint as a handoff", () => {
     expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc" })).toBe("abc");
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=opaque%2Btoken" })).toBe("opaque+token");
     expect(handoffToken({ url: "https://evil.example/clk", post_data: "u=abc" })).toBeUndefined();
     expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc&x=1" })).toBeUndefined();
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=abc&u=def" })).toBeUndefined();
+    // The browser would serialize these differently, violating the supplier's send-as-is contract.
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=space%20token" })).toBeUndefined();
+    expect(handoffToken({ url: GOOGLE_BOOKING_URL, post_data: "u=%61bc" })).toBeUndefined();
     expect(handoffToken({ url: GOOGLE_BOOKING_URL })).toBeUndefined();
   });
 

@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth/session";
 import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
 import { isDemoAuth } from "@/lib/env";
 import { airports } from "@/lib/airports/server";
+import { refreshDuffelTotal } from "@/lib/providers/duffel";
 import { runSearch } from "@/lib/providers";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseSearch, searchToParams } from "@/lib/search/schema";
@@ -240,4 +241,19 @@ export async function deleteAlert(_: ActionState, formData: FormData): Promise<A
     await store.deleteAlert(uuid.parse(formData.get("id")));
     revalidatePath("/saved");
   });
+}
+
+export async function refreshOffer(_: ActionState, formData: FormData): Promise<ActionState> {
+  const payload = verifyToken("deal", String(formData.get("token") ?? ""));
+  if (!payload) return { error: "Run the search again to refresh this offer." };
+  const deal: Deal = JSON.parse(payload);
+  if (deal.provider !== "duffel" || !["live", "test"].includes(deal.dataKind))
+    return { error: "This source does not support offer refresh." };
+  if (!rateLimit(`refresh:${await clientKey()}`, 15, 60000).ok)
+    return { error: "Please wait a minute before checking another offer." };
+  try {
+    return { ok: await refreshDuffelTotal(deal) };
+  } catch {
+    return { error: "The supplier could not reconfirm this offer. Search again for current prices." };
+  }
 }

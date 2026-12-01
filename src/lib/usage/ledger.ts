@@ -1,0 +1,206 @@
+import "server-only";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseUrl } from "@/lib/env";
+
+/**
+ * Persistent accounting of outbound provider requests. Every request that providerFetch makes
+ * (or shares with an identical in-flight one) becomes one event. Budgets count only real requests.
+ *
+ * Storage: the `provider_usage` table through the service role when SUPABASE_SERVICE_ROLE_KEY is
+ * set, otherwise append-only JSON lines in `.data/provider-usage.jsonl` (USAGE_DATA_DIR overrides
+ * the folder). Under Vitest with no USAGE_DATA_DIR nothing is persisted.
+ */
+export interface UsageEvent {
+  at: string;
+  provider: string;
+  /** e.g. "serpapi:google_flights" */
+  kind: string;
+  /** "ok", a ProviderErrorKind, or "budget" when we refused to send it. */
+  outcome: string;
+  /** Served by sharing an identical in-flight request: no extra provider call. */
+  deduped: boolean;
+  /** Credentials stripped (see stripCredentials). */
+  url: string;
+}
+
+const SECRET_PARAM = /^(api_?key|key|token|access_token|secret|password|signature)$/i;
+
+/** Removes credential query params so a URL is safe to log, display, or use as a dedupe key. */
+export function stripCredentials(raw: string): string {
+  try {
+    const u = new URL(raw);
+    for (const k of [...u.searchParams.keys()]) if (SECRET_PARAM.test(k)) u.searchParams.delete(k);
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
+const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = { serpapi: { daily: 20, monthly: 230 } };
+
+function envLimit(name: string, fallback?: number): number | undefined {
+  const v = process.env[name];
+  if (v === undefined || v.trim() === "") return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
+/** `<PROVIDER>_DAILY_BUDGET` / `<PROVIDER>_MONTHLY_BUDGET`; undefined means unlimited. */
+export function budgetFor(provider: string): { daily?: number; monthly?: number } {
+  const p = provider.toUpperCase();
+  const d = DEFAULT_BUDGETS[provider] ?? {};
+  return { daily: envLimit(`${p}_DAILY_BUDGET`, d.daily), monthly: envLimit(`${p}_MONTHLY_BUDGET`, d.monthly) };
+}
+
+export const utcDay = (d: Date) => d.toISOString().slice(0, 10);
+export const utcMonth = (d: Date) => d.toISOString().slice(0, 7);
+/** Real outbound requests: not shared, not refused by our own budget. */
+const isSpend = (e: UsageEvent) => !e.deduped && e.outcome !== "budget";
+
+const TABLE = "provider_usage";
+const RETAIN_DAYS = 40;
+const REFRESH_MS = 60_000;
+
+export class UsageLedger {
+  private events: UsageEvent[] = [];
+  private loaded?: Promise<void>;
+  private loadedAt = 0;
+  private writes: Promise<void> = Promise.resolve();
+  /** Requests sent but not yet recorded, so concurrent callers can't overshoot a budget. */
+  private pending = new Map<string, number>();
+
+  constructor(private opts: { dir?: string; serviceKey?: string; url?: string } = {}) {}
+
+  private get file() {
+    return this.opts.dir ? path.join(this.opts.dir, "provider-usage.jsonl") : undefined;
+  }
+
+  private client?: ReturnType<typeof createClient>;
+  private db() {
+    const { url, serviceKey } = this.opts;
+    if (url && serviceKey) this.client ??= createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    return this.client;
+  }
+
+  /** Loads recent history once; with Supabase, refreshes so several server instances share counts. */
+  load(): Promise<void> {
+    const db = this.db();
+    // shortcut: with several instances counts converge every REFRESH_MS, so a burst can overshoot slightly; use a DB-side counter if that matters.
+    if (this.loaded && !(db && Date.now() - this.loadedAt > REFRESH_MS)) return this.loaded;
+    this.loadedAt = Date.now();
+    const since = new Date(Date.now() - RETAIN_DAYS * 86_400_000).toISOString();
+    this.loaded = (async () => {
+      let rows: UsageEvent[] = [];
+      if (db) {
+        const { data, error } = await db.from(TABLE).select("at,provider,kind,outcome,deduped,url").gte("at", since).order("at").limit(20_000);
+        if (error) throw new Error(`provider_usage read failed: ${error.message}`);
+        rows = (data ?? []) as UsageEvent[];
+      } else if (this.file) {
+        const text = await readFile(this.file, "utf8").catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? "" : Promise.reject(e)));
+        for (const line of text.split("\n")) {
+          try {
+            const e = JSON.parse(line) as UsageEvent;
+            if (typeof e.at === "string" && e.at >= since && typeof e.provider === "string") rows.push(e);
+          } catch {
+            // A torn final line after a crash is skipped, never fatal.
+          }
+        }
+      }
+      // Events recorded locally after the read started stay counted.
+      const newest = rows.at(-1)?.at ?? "";
+      this.events = [...rows, ...this.events.filter((e) => e.at > newest)];
+    })();
+    this.loaded.catch(() => (this.loaded = undefined));
+    return this.loaded;
+  }
+
+  /** Throws if sending one more request would exceed today's or this month's budget. Reserves a slot otherwise. */
+  async reserve(provider: string, now = new Date()): Promise<() => void> {
+    const { daily, monthly } = budgetFor(provider);
+    if (daily === undefined && monthly === undefined) return () => {};
+    await this.load();
+    const pending = this.pending.get(provider) ?? 0;
+    const s = this.summary(now).find((x) => x.provider === provider);
+    if (daily !== undefined && (s?.today ?? 0) + pending >= daily) throw new BudgetError(`daily budget of ${daily} requests reached`);
+    if (monthly !== undefined && (s?.month ?? 0) + pending >= monthly) throw new BudgetError(`monthly budget of ${monthly} requests reached`);
+    this.pending.set(provider, pending + 1);
+    let released = false;
+    return () => {
+      if (!released) this.pending.set(provider, (this.pending.get(provider) ?? 1) - 1);
+      released = true;
+    };
+  }
+
+  record(e: UsageEvent): Promise<void> {
+    this.events.push(e);
+    const cutoff = new Date(Date.now() - RETAIN_DAYS * 86_400_000).toISOString();
+    if (this.events.length > 5_000) this.events = this.events.filter((x) => x.at >= cutoff);
+    const db = this.db();
+    const file = this.file;
+    // Writes are serialized so lines never interleave; a failed write is logged, never thrown into a search.
+    this.writes = this.writes.then(async () => {
+      try {
+        if (db) {
+          const { error } = await db.from(TABLE).insert(e as never); // untyped client: no generated DB types in this repo
+          if (error) throw new Error(error.message);
+        } else if (file) {
+          await mkdir(path.dirname(file), { recursive: true });
+          await appendFile(file, JSON.stringify(e) + "\n", "utf8");
+        }
+      } catch (err) {
+        console.error("provider usage write failed", err);
+      }
+    });
+    return this.writes;
+  }
+
+  /** Resolves once every queued write has finished. */
+  flush(): Promise<void> {
+    return this.writes;
+  }
+
+  recent(n = 20): UsageEvent[] {
+    return this.events.slice(-n).reverse();
+  }
+
+  /** Per-provider counts for the UTC day and month containing `now`. */
+  summary(now = new Date()) {
+    const day = utcDay(now);
+    const month = utcMonth(now);
+    const by = new Map<string, { provider: string; today: number; month: number; deduped: number; blocked: number; errors: Record<string, number>; kinds: Record<string, number> }>();
+    for (const e of this.events) {
+      if (!e.at.startsWith(month)) continue;
+      const s = by.get(e.provider) ?? { provider: e.provider, today: 0, month: 0, deduped: 0, blocked: 0, errors: {}, kinds: {} };
+      by.set(e.provider, s);
+      if (e.deduped) s.deduped++;
+      else if (e.outcome === "budget") s.blocked++;
+      if (!isSpend(e)) continue;
+      s.month++;
+      if (e.at.startsWith(day)) s.today++;
+      s.kinds[e.kind] = (s.kinds[e.kind] ?? 0) + 1;
+      if (e.outcome !== "ok") s.errors[e.outcome] = (s.errors[e.outcome] ?? 0) + 1;
+    }
+    return [...by.values()];
+  }
+}
+
+export class BudgetError extends Error {}
+
+const g = globalThis as unknown as { __fhUsage?: UsageLedger };
+
+/** The process-wide ledger (shared across Next bundles via globalThis). */
+export function usageLedger(): UsageLedger {
+  if (!g.__fhUsage) {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const dir = process.env.USAGE_DATA_DIR || (process.env.VITEST ? undefined : path.join(process.cwd(), ".data"));
+    g.__fhUsage = serviceKey && supabaseUrl() ? new UsageLedger({ url: supabaseUrl(), serviceKey }) : new UsageLedger({ dir });
+  }
+  return g.__fhUsage;
+}
+
+/** Tests only: drop the process-wide ledger so the next call re-reads env. */
+export function resetUsageLedger() {
+  g.__fhUsage = undefined;
+}

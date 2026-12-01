@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
-import { GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, mapSerpItinerary } from "./serpapi";
+import { GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
@@ -29,7 +29,8 @@ const option = (over: Record<string, unknown> = {}) => ({
 const booking = (options: unknown[], params: { adults: number; currency: string } = { adults: 2, currency: "USD" }) => ({
   search_parameters: params, selected_flights: [{ flights: [out] }, { flights: [back] }], booking_options: options,
 });
-const returns = { best_flights: [{ flights: [back], price: 1200, booking_token: "pricier" }, { flights: [back], price: 1011, booking_token: "book_tok" }] };
+const pick = { bookingToken: "book_tok_1011", price: 1011, flights: ["B6 1058"] };
+const returns = { best_flights: [{ flights: [back], price: 1200, booking_token: "pricier_tok_1200" }, { flights: [back], price: 1011, booking_token: "book_tok_1011" }] };
 
 function stubSerp(...bodies: unknown[]) {
   const calls: URL[] = [];
@@ -59,18 +60,30 @@ describe("SerpApi Google Flights", () => {
     expect(handoffToken({ url: GOOGLE_BOOKING_URL })).toBeUndefined();
   });
 
-  it("selects the cheapest return, lists airline-sold fares first and keeps agencies without a link", async () => {
+  it("lists return flights for the outbound, cheapest first", async () => {
     vi.stubEnv("SERPAPI_API_KEY", "test-key");
-    const calls = stubSerp(returns, booking([
+    const calls = stubSerp(returns);
+    const list = await listSerpReturns(deal(), AbortSignal.timeout(1000));
+    expect(calls[0].searchParams.get("departure_token")).toBe("dep_token_abc123");
+    expect(list.map((r) => [r.price, r.bookingToken, r.segments[0].flight, r.segments[0].depart])).toEqual([
+      [1011, "book_tok_1011", "B6 1058", "2027-03-08 16:45"],
+      [1200, "pricier_tok_1200", "B6 1058", "2027-03-08 16:45"],
+    ]);
+  });
+
+  it("books the picked return, lists airline-sold fares first and keeps agencies without a link", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const calls = stubSerp(booking([
       option({ book_with: "Gotogate", airline: undefined, price: 980 }),
       option({ option_title: "Main", price: 1171 }),
       option(),
       option({ book_with: "Other Air", marketed_as: ["XX 1"] }),
     ]));
-    const c = await checkSerpBooking(deal(), AbortSignal.timeout(1000));
-    expect(calls[0].searchParams.get("departure_token")).toBe("dep_token_abc123");
-    expect(calls[1].searchParams.get("booking_token")).toBe("book_tok");
-    expect(calls[1].searchParams.get("adults")).toBe("2");
+    const c = await checkSerpBooking(deal(), AbortSignal.timeout(1000), pick);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].searchParams.get("booking_token")).toBe("book_tok_1011");
+    expect(calls[0].searchParams.get("adults")).toBe("2");
+    expect(c.searchedPrice).toBe(1011);
     expect(c.segments.map((s) => s.flight)).toEqual(["B6 1057", "B6 1058"]);
     expect(c.options.map((o) => [o.seller, o.fareBrand, o.price, Boolean(o.handoffToken)])).toEqual([
       ["JetBlue", "Main Base", 1011, true],
@@ -80,18 +93,29 @@ describe("SerpApi Google Flights", () => {
     expect(c.notes.some((n) => n.includes("Other Air"))).toBe(true);
   });
 
-  it("refuses a check whose party size, currency or flights no longer match", async () => {
+  it("refuses a check whose party size, currency, outbound or picked return no longer match", async () => {
     vi.stubEnv("SERPAPI_API_KEY", "test-key");
-    stubSerp(returns, booking([option()], { adults: 1, currency: "USD" }));
-    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000))).rejects.toThrow(/party size or currency/);
-    stubSerp(returns, booking([option()]));
-    await expect(checkSerpBooking(deal({ flightNumbers: ["B6 1457"] }), AbortSignal.timeout(1000))).rejects.toThrow(/flights changed/);
+    stubSerp(booking([option()], { adults: 1, currency: "USD" }));
+    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/party size or currency/);
+    stubSerp(booking([option()]));
+    await expect(checkSerpBooking(deal({ flightNumbers: ["B6 1457"] }), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
+    stubSerp(booking([option()]));
+    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), { ...pick, flights: ["B6 158"] })).rejects.toThrow(/return flights changed/);
+  });
+
+  it("requires a picked return for round trips and spends no search without one", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const calls = stubSerp();
+    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000))).rejects.toThrow(/Choose a return flight/);
+    expect(calls).toHaveLength(0);
   });
 
   it("reports sold-out or expired itineraries instead of an empty success", async () => {
     vi.stubEnv("SERPAPI_API_KEY", "test-key");
     stubSerp({ error: "Google hasn't returned any results for this query." });
-    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000))).rejects.toThrow(/No return flights/);
-    await expect(checkSerpBooking(deal({ providerRef: "x:bad" }), AbortSignal.timeout(1000))).rejects.toThrow(/Offer unavailable/);
+    await expect(listSerpReturns(deal(), AbortSignal.timeout(1000))).rejects.toThrow(/No return flights/);
+    stubSerp({ error: "Google hasn't returned any results for this query." });
+    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/no longer offered/);
+    await expect(listSerpReturns(deal({ providerRef: "x:bad" }), AbortSignal.timeout(1000))).rejects.toThrow(/Offer unavailable/);
   });
 });

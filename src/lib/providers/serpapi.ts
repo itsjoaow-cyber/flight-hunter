@@ -170,36 +170,61 @@ export function handoffToken(req?: { url?: string; post_data?: string }): string
   return [...p.keys()].length === 1 && u ? u : undefined;
 }
 
-/** Selects the itinerary's return (cheapest), then fetches fresh booking options and checks they match. */
-export async function checkSerpBooking(deal: Deal, signal: AbortSignal): Promise<BookingCheck> {
+export interface ReturnChoice {
+  segments: BookingSegment[];
+  /** Round-trip party total with this return. */
+  price: number;
+  durationMinutes?: number;
+  bookingToken: string;
+}
+
+const TOKEN_RE = /^[A-Za-z0-9+/=_-]{10,8000}$/;
+
+function serpRef(deal: Deal): { kind: "d" | "b"; token: string } {
   const ref = deal.providerRef ?? "";
-  if (deal.provider !== "serpapi" || !/^[db]:[A-Za-z0-9+/=_-]{10,8000}$/.test(ref)) throw new ProviderError("bad_request", "Offer unavailable");
+  if (deal.provider !== "serpapi" || !/^[db]:/.test(ref) || !TOKEN_RE.test(ref.slice(2))) throw new ProviderError("bad_request", "Offer unavailable");
+  return { kind: ref[0] as "d" | "b", token: ref.slice(2) };
+}
+
+const checkParams = (deal: Deal) => ({
+  departure_id: deal.origin,
+  arrival_id: deal.destination,
+  outbound_date: deal.departDate,
+  ...(deal.returnDate ? { return_date: deal.returnDate, type: "1" } : { type: "2" }),
+  adults: String(deal.adults),
+  currency: deal.currency,
+  travel_class: CLASS[deal.cabin],
+  no_cache: "true",
+});
+
+/** Fresh return flights Google Flights sells with this outbound, cheapest first. Round trips only. */
+export async function listSerpReturns(deal: Deal, signal: AbortSignal): Promise<ReturnChoice[]> {
+  const ref = serpRef(deal);
+  if (ref.kind !== "d") throw new ProviderError("bad_request", "Offer unavailable");
+  const body = await serp({ ...checkParams(deal), departure_token: ref.token }, signal);
+  const choices = [...(body.best_flights ?? []), ...(body.other_flights ?? [])]
+    .filter((r) => typeof r.price === "number" && r.booking_token && TOKEN_RE.test(r.booking_token) && r.flights?.length)
+    .map((r) => ({ segments: r.flights.map(toSegment), price: r.price!, durationMinutes: r.total_duration, bookingToken: r.booking_token! }))
+    .sort((a, b) => a.price - b.price);
+  if (!choices.length) throw new ProviderError("unavailable", "No return flights are available for this outbound any more");
+  return choices;
+}
+
+/**
+ * Fresh booking options for the itinerary, checked against the search. Round trips need the return
+ * the traveller picked (`ret`, from listSerpReturns, verified by the caller).
+ */
+export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { bookingToken: string; price: number; flights: string[] }): Promise<BookingCheck> {
+  const ref = serpRef(deal);
+  if (ref.kind === "d" && (!ret || !TOKEN_RE.test(ret.bookingToken))) throw new ProviderError("bad_request", "Choose a return flight first");
   const notes: string[] = [];
-  const base = {
-    departure_id: deal.origin,
-    arrival_id: deal.destination,
-    outbound_date: deal.departDate,
-    ...(deal.returnDate ? { return_date: deal.returnDate, type: "1" } : { type: "2" }),
-    adults: String(deal.adults),
-    currency: deal.currency,
-    travel_class: CLASS[deal.cabin],
-    no_cache: "true",
-  };
-  let bookingToken = ref.slice(2);
-  if (ref.startsWith("d:")) {
-    const returns = await serp({ ...base, departure_token: bookingToken }, signal);
-    const cheapest = [...(returns.best_flights ?? []), ...(returns.other_flights ?? [])]
-      .filter((r) => typeof r.price === "number" && r.booking_token)
-      .sort((a, b) => a.price! - b.price!)[0];
-    if (!cheapest) throw new ProviderError("unavailable", "No return flights are available for this outbound any more");
-    bookingToken = cheapest.booking_token!;
-    notes.push("Return flight: the cheapest one Google Flights offered with this outbound.");
-  }
-  const body = await serp({ ...base, booking_token: bookingToken }, signal);
+  const body = await serp({ ...checkParams(deal), booking_token: ref.kind === "d" ? ret!.bookingToken : ref.token }, signal);
   const segments = (body.selected_flights ?? []).flatMap((s) => s.flights.map(toSegment));
   if (!segments.length) throw new ProviderError("unavailable", "This itinerary is no longer offered");
   const outbound = segments.slice(0, deal.flightNumbers?.length ?? 0).map((s) => s.flight);
   if (deal.flightNumbers && outbound.join() !== deal.flightNumbers.join()) throw new ProviderError("unavailable", "The flights changed since the search");
+  if (ret && segments.slice(outbound.length).map((s) => s.flight).join() !== ret.flights.join())
+    throw new ProviderError("unavailable", "The return flights changed since you picked them");
   if (String(body.search_parameters?.adults) !== String(deal.adults) || body.search_parameters?.currency !== deal.currency)
     throw new ProviderError("unavailable", "The booking check did not match your party size or currency");
 
@@ -228,5 +253,5 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal): Promise
     });
   }
   options.sort((a, b) => Number(b.airline) - Number(a.airline) || a.price - b.price);
-  return { checkedAt: new Date().toISOString(), currency: deal.currency, adults: deal.adults, searchedPrice: deal.priceTotal, segments, options, notes: [...new Set(notes)] };
+  return { checkedAt: new Date().toISOString(), currency: deal.currency, adults: deal.adults, searchedPrice: ret?.price ?? deal.priceTotal, segments, options, notes: [...new Set(notes)] };
 }

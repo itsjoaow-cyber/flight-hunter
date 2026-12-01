@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { checkAirlineBooking, type BookingCheckState } from "@/app/actions";
-import { formatMoney, perTravellerAverage, timeAgo } from "@/lib/format";
+import { formatDuration, formatMoney, perTravellerAverage, timeAgo } from "@/lib/format";
 import { Submit } from "./action-form";
 import { btn } from "./ui";
 
@@ -10,7 +10,48 @@ import { btn } from "./ui";
 const GOOGLE_BOOKING_URL = "https://www.google.com/travel/clk/f";
 
 /** On-demand fresh booking check for a Google Flights (SerpApi) result, with airline-direct handoffs. */
-export function AirlineCheck({ token }: { token: string }) {
+function ReturnPicker({ state, token, action, currency }: { state: BookingCheckState; token: string; action: (f: FormData) => void; currency: string }) {
+  const returns = state.returns!;
+  const lowest = returns[0].price;
+  return (
+    <div className="grid gap-2 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-800" data-testid="return-picker">
+      <p className="font-semibold">Pick your return flight</p>
+      <p className="text-xs text-zinc-500">Round-trip totals for your party with this outbound, from Google Flights via SerpApi.</p>
+      <ul className="grid gap-2">
+        {returns.map((r) => {
+          const picked = r.token === state.picked;
+          const first = r.segments[0];
+          const last = r.segments.at(-1)!;
+          const stops = r.segments.length - 1;
+          return (
+            <li key={r.token}>
+              <form action={action} className={`flex flex-wrap items-center gap-2 rounded-lg p-2 ${picked ? "bg-orange-50 ring-1 ring-orange-300 dark:bg-orange-950/40 dark:ring-orange-800" : "bg-zinc-50 dark:bg-zinc-800/50"}`}>
+                <input type="hidden" name="token" value={token} />
+                <input type="hidden" name="ret" value={r.token} />
+                <div className="min-w-[12rem] flex-1">
+                  <p className="font-medium">
+                    {first.from} {first.depart.slice(11)} → {last.to} {last.arrive}
+                    <span className="font-normal text-zinc-500"> · {stops ? `${stops} stop${stops > 1 ? "s" : ""}` : "Nonstop"}{r.durationMinutes ? ` · ${formatDuration(r.durationMinutes)}` : ""}</span>
+                  </p>
+                  <p className="text-xs text-zinc-500">{r.segments.map((s) => `${s.flight} (${s.airline})`).join(" · ")}</p>
+                </div>
+                <div className="ml-auto flex items-center gap-2 text-right">
+                  <div>
+                    <p className="font-semibold">{formatMoney(r.price, currency)}</p>
+                    <p className="text-xs text-zinc-500">{r.price === lowest ? "lowest" : `+${formatMoney(r.price - lowest, currency)}`}</p>
+                  </div>
+                  {picked ? <span className="text-xs font-medium text-orange-700 dark:text-orange-300">Selected</span> : <Submit variant="secondary">Pick</Submit>}
+                </div>
+              </form>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function AirlineCheck({ token, currency }: { token: string; currency: string }) {
   const [state, action] = useActionState(checkAirlineBooking, {} as BookingCheckState);
   const c = state.check;
   const airline = c?.options.filter((o) => o.airline) ?? [];
@@ -18,11 +59,14 @@ export function AirlineCheck({ token }: { token: string }) {
   const cheapest = airline[0];
   return (
     <div className="grid gap-2">
-      <form action={action}>
-        <input type="hidden" name="token" value={token} />
-        <Submit variant="secondary">{c ? "Check again" : "Check airline booking"}</Submit>
-      </form>
+      {!state.returns && (
+        <form action={action}>
+          <input type="hidden" name="token" value={token} />
+          <Submit variant="secondary">{c ? "Check again" : "Check airline booking"}</Submit>
+        </form>
+      )}
       {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
+      {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} />}
       {c && (
         <div role="status" className="grid gap-3 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-800" data-testid="booking-check">
           <p className="text-xs text-zinc-500">
@@ -37,7 +81,7 @@ export function AirlineCheck({ token }: { token: string }) {
           </ul>
           {cheapest && cheapest.price !== c.searchedPrice && (
             <p className="text-amber-700 dark:text-amber-400">
-              Price changed: the search showed {formatMoney(c.searchedPrice, c.currency)}; the lowest airline fare now is {formatMoney(cheapest.price, c.currency)}.
+              Price changed: Google Flights listed {formatMoney(c.searchedPrice, c.currency)}; the lowest airline fare now is {formatMoney(cheapest.price, c.currency)}.
             </p>
           )}
           {airline.length ? (

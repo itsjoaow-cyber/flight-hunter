@@ -73,11 +73,11 @@ describe("SerpApi Google Flights", () => {
   it("uses the selected market independently from currency in the initial search", async () => {
     vi.stubEnv("SERPAPI_API_KEY", "test-key");
     const calls = stubSerp({ best_flights: [{ flights: [out], price: 500, booking_token: "booking_tok_500" }] });
-    const oneWay = { ...input, oneWay: true, returnDate: undefined };
+    const oneWay = { ...input, oneWay: true, returnDate: undefined, currency: "JPY" as const };
     const deals = await serpapiProvider.search(oneWay, AbortSignal.timeout(1000));
     expect(calls[0].searchParams.get("gl")).toBe("br");
-    expect(calls[0].searchParams.get("currency")).toBe("USD");
-    expect(deals[0]).toMatchObject({ market: "br", currency: "USD", priceTotal: 500 });
+    expect(calls[0].searchParams.get("currency")).toBe("JPY");
+    expect(deals[0]).toMatchObject({ market: "br", currency: "JPY", priceTotal: 500 });
   });
 
   it("lists return flights for the outbound, cheapest first", async () => {

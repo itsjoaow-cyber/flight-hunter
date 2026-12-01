@@ -1,7 +1,23 @@
 export type Cabin = "economy" | "premium_economy" | "business" | "first";
 export const CABINS: Cabin[] = ["economy", "premium_economy", "business", "first"];
-export const CURRENCIES = ["EUR", "USD", "GBP"] as const;
+export const CURRENCIES = ["USD", "EUR", "GBP", "BRL", "CAD", "MXN", "JPY", "CNY", "KRW", "INR", "AED", "AUD", "CHF", "SGD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
+export const CURRENCY_LABELS: Record<Currency, string> = {
+  USD: "US Dollar",
+  EUR: "Euro",
+  GBP: "British Pound",
+  BRL: "Brazilian Real",
+  CAD: "Canadian Dollar",
+  MXN: "Mexican Peso",
+  JPY: "Japanese Yen",
+  CNY: "Chinese Yuan",
+  KRW: "South Korean Won",
+  INR: "Indian Rupee",
+  AED: "UAE Dirham",
+  AUD: "Australian Dollar",
+  CHF: "Swiss Franc",
+  SGD: "Singapore Dollar",
+};
 
 export const MARKET_CODES = ["us", "gb", "fr", "de", "br", "ca", "jp", "au", "in", "ae"] as const;
 export type Market = (typeof MARKET_CODES)[number];

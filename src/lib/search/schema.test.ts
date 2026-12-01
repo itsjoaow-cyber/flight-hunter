@@ -41,11 +41,13 @@ describe("parseSearch", () => {
     expect(errs({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2026-12-20", tripMin: "7", tripMax: "3" }).tripMax).toBeTruthy();
     expect(errs({ origin: "LIS", to: "BCN", depart: "2026-12-10", oneWay: "1", cabin: "suite" }).cabin).toBeTruthy();
     expect(errs({ origin: "LIS", to: "BCN", depart: "2026-12-10", oneWay: "1", market: "xx" }).market).toBeTruthy();
+    expect(errs({ origin: "LIS", to: "BCN", depart: "2026-12-10", oneWay: "1", currency: "BTC" }).currency).toBeTruthy();
   });
 
   it("round-trips through URL params", () => {
-    const v = ok({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2026-12-30", tripMin: "2", tripMax: "4", maxPrice: "200", market: "br", currency: "USD", direct: "1" });
+    const v = ok({ origin: "LIS", to: "BCN", dateMode: "flexible", from: "2026-12-10", until: "2026-12-30", tripMin: "2", tripMax: "4", maxPrice: "200", market: "br", currency: "JPY", direct: "1" });
     expect(v.market).toBe("br");
+    expect(v.currency).toBe("JPY");
     expect(ok(Object.fromEntries(searchToParams(v)))).toEqual(v);
   });
 });

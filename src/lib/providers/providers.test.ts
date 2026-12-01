@@ -4,7 +4,7 @@ import { formatMoney, isoDurationToMinutes, perTravellerAverage } from "@/lib/fo
 import type { Deal, SearchInput } from "@/lib/types";
 import { mapDuffelOffer, refreshDuffelTotal } from "./duffel";
 import { activeProviders, runSearch } from "./index";
-import { fitsWindow, mapTpRow } from "./travelpayouts";
+import { fitsWindow, mapTpRow, travelpayoutsProvider } from "./travelpayouts";
 import { ProviderError, providerFetch, type FlightProvider } from "./types";
 
 const input: SearchInput = {
@@ -150,6 +150,19 @@ describe("Travelpayouts airport mapping", () => {
   it("uses the actual airports, and drops rows that don't name them", () => {
     expect(mapTpRow({ ...row, origin_airport: "EWR", destination_airport: "ORY" }, input, "EUR", "x")).toMatchObject({ origin: "EWR", destination: "ORY", priceTotal: 600, priceIsEstimate: true });
     expect(mapTpRow(row, input, "EUR", "x")).toBeNull();
+  });
+
+  it("requests an expanded currency and trusts the currency echoed by the API", async () => {
+    vi.stubEnv("TRAVELPAYOUTS_TOKEN", "test-token");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      currency: "jpy",
+      data: [{ ...row, origin_airport: "LIS", destination_airport: "BCN" }],
+    }), { status: 200 }));
+    const deals = await travelpayoutsProvider.search({ ...input, currency: "JPY" }, AbortSignal.timeout(1000));
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.searchParams.get("currency")).toBe("jpy");
+    expect(deals[0]).toMatchObject({ currency: "JPY", priceTotal: 600 });
   });
 });
 

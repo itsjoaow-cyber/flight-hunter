@@ -158,3 +158,9 @@ Shared fare cards and saved detail views no longer present existing aggregator l
 - SerpApi's official booking-options contract says a supplied `post_data` body must be sent as-is without decoding, re-encoding or modification. Source checked 2026-12-01: https://serpapi.com/google-flights-booking-options.
 - The client handoff remains a one-field HTML form to the fixed Google booking endpoint. The server now accepts a `post_data` body only when it contains exactly one non-empty `u` field and its raw bytes already equal the browser's canonical serialization. This proves rendering the hidden input will reproduce the supplier body exactly.
 - Regression coverage accepts canonical plain and percent-encoded plus tokens, and rejects extra fields, duplicate `u`, alternate percent encodings and `%20` space encoding. GitHub Actions run 46684150335 passed: production audit found 0 vulnerabilities, ESLint and TypeScript passed, all 90 tests in 10 files passed, and the Next.js production build generated all 15 routes. No live provider quota or checkout was used.
+
+
+## Expiry refresh cache margin
+- The booking cache now expires five seconds before the two-minute airline handoff. This prevents the expiry-triggered `Refresh airline prices` action from racing the cache and receiving the same quote it is replacing.
+- Added an action-level fake-clock regression test with the real signed quote key and cache path: the response is reused at 114,999 ms, then a new mocked supplier request is required at 115,001 ms and receives a fresh two-minute handoff lifetime.
+- GitHub Actions run 46694127908 passed: production audit found 0 vulnerabilities, ESLint and TypeScript passed, all 91 tests in 10 files passed, and the Next.js production build generated all 15 routes. No live provider quota or checkout was used.

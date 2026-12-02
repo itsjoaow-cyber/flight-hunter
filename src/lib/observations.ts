@@ -21,7 +21,8 @@ export function obsKey(input: Pick<SearchInput, "origin" | "destinations" | "adu
 /** Called for complete exact-date, single-destination searches after airport/nonstop filtering (before the budget filter). */
 export function recordObservation(input: SearchInput, deals: Deal[], demo: boolean, now = new Date()): void {
   if (input.dateMode !== "exact" || input.destinations.length !== 1 || input.destinations[0] === "ANY") return;
-  const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined) && !d.priceIsEstimate);
+  const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined)
+    && !d.priceIsEstimate && (!d.searchOnly || d.observedAt));
   let obs: Observation | null = null;
   for (const kind of DATA_KIND_ORDER) {
     const same = matching.filter((d) => d.dataKind === kind && d.currency === input.currency);

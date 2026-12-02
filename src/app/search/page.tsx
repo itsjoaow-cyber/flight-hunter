@@ -79,8 +79,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const base = { ...input_, compareMarket: undefined };
   const [outcome, outcomeB, groups] = limit.ok
     ? await Promise.all([
-        runSearch(base),
-        // Only SerpApi honours the market; other sources would just repeat the first search.
+        runSearch(input_),
+        // The checkout comparison needs SerpApi references in both markets.
         compare ? runSearch({ ...base, market: compare }, [serpapiProvider]) : Promise.resolve(null),
         session ? session.store.listGroups() : Promise.resolve([]),
       ])
@@ -98,7 +98,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       : null;
   const leads = explored && "leads" in explored ? explored.leads : null;
   const exploreError = explored && "error" in explored ? explored.error : null;
-  const pairing = outcome && outcomeB ? pairMarkets(outcome.deals, outcomeB.deals) : null;
+  const pairing = outcome && outcomeB ? pairMarkets(outcome.deals.filter(d => d.provider === "serpapi"), outcomeB.deals) : null;
   // Signed so the save action can trust what it stores (no fabricated fares).
   const sign = (deal: (typeof outcome & {})["deals"][number]) => signToken("deal", JSON.stringify(deal));
   const items = [

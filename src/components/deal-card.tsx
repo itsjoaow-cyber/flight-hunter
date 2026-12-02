@@ -5,6 +5,10 @@ import type { Deal } from "@/lib/types";
 import { Badge } from "./ui";
 
 export function DataKindBadge({ deal }: { deal: Deal }) {
+  if (deal.searchOnly && deal.dataKind === "cached")
+    return <Badge tone="blue">Public search price · may have changed</Badge>;
+  if (deal.provider === "serpapi" && deal.dataKind === "live")
+    return <Badge tone="blue">Search price · airline recheck required</Badge>;
   switch (deal.dataKind) {
     case "live":
       return isStale(deal.fetchedAt) ? (
@@ -22,6 +26,19 @@ export function DataKindBadge({ deal }: { deal: Deal }) {
 }
 
 export function Freshness({ deal }: { deal: Deal }) {
+  if (deal.searchOnly) {
+    const age = (source: Pick<Deal, "observedAt" | "fetchedAt">) => source.observedAt
+      ? `observed ${timeAgo(source.observedAt)}`
+      : `retrieved ${timeAgo(source.fetchedAt)} · observation time unknown`;
+    return (
+      <span suppressHydrationWarning>
+        {deal.providerName} · {age(deal)}
+        {deal.matchingSources?.map(source => (
+          <span key={source.provider} suppressHydrationWarning> · Same flights and search price via {source.providerName} ({age(source)})</span>
+        ))}
+      </span>
+    );
+  }
   return (
     <span suppressHydrationWarning>
       {deal.provider === "serpapi" && deal.dataKind === "live" ? "Search price found" : deal.dataKind === "cached" ? "Retrieved" : "Updated"} {timeAgo(deal.fetchedAt)} via {deal.providerName}

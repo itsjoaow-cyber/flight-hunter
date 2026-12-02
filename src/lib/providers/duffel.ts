@@ -69,7 +69,9 @@ export const duffelProvider: FlightProvider = {
   kind: "live",
   supportsAnywhere: false,
   economyOnly: false,
-  configured: () => Boolean(process.env.DUFFEL_ACCESS_TOKEN),
+  configured: () => !!process.env.DUFFEL_ACCESS_TOKEN &&
+    (process.env.DUFFEL_ACCESS_TOKEN.startsWith("duffel_test_") || process.env.DUFFEL_LIVE_SEARCH === "1"),
+  cacheScope: () => process.env.DUFFEL_ACCESS_TOKEN?.startsWith("duffel_test_") ? "sandbox" : "live",
 
   async search(input, signal) {
     const token = process.env.DUFFEL_ACCESS_TOKEN!;

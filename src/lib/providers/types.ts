@@ -1,7 +1,7 @@
 import type { Deal, SearchInput } from "@/lib/types";
 import { BudgetError, stripCredentials, usageLedger } from "@/lib/usage/ledger";
 
-export type ProviderErrorKind = "timeout" | "rate_limited" | "auth" | "unavailable" | "bad_request";
+export type ProviderErrorKind = "timeout" | "rate_limited" | "auth" | "unavailable" | "bad_request" | "circuit_open";
 
 export class ProviderError extends Error {
   constructor(
@@ -19,6 +19,10 @@ export interface FlightProvider {
   kind: "live" | "cached" | "demo";
   supportsAnywhere: boolean;
   economyOnly: boolean;
+  unsupported?(input: SearchInput): string | undefined;
+  primaryPublicFare?: boolean;
+  timeoutMs?: number;
+  cacheScope?(): string | undefined;
   configured(): boolean;
   search(input: SearchInput, signal: AbortSignal): Promise<Deal[]>;
 }

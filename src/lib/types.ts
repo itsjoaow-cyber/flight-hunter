@@ -106,6 +106,12 @@ export interface Deal {
   fetchedAt: string;
   /** When the provider itself observed the price (cached sources). */
   observedAt?: string;
+  /** Search-only supplier observations never participate in seller checkout verification. */
+  searchOnly?: boolean;
+  /** Identity of the complete ordered itinerary, including passenger context. */
+  searchItineraryKey?: string;
+  /** Other sources reporting the same itinerary and displayed price, with their own timestamps. */
+  matchingSources?: Pick<Deal, "provider" | "providerName" | "fetchedAt" | "observedAt">[];
   bookingUrl: string;
   bookingLabel: string;
   notable?: Notable;

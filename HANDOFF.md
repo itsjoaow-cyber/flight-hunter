@@ -1,5 +1,13 @@
 # HANDOFF: Flight Hunter
 
+## Multi-provider public fares (2026-12-02)
+
+- Branch `feat/public-fare-providers` starts from main at `1164504`, including PRs #42, #46 and #47. GitHub showed no open PRs before implementation and before verification.
+- Added Ignav and LetsFG search adapters in `src/lib/providers/public-fares.ts` and per-source cache and circuit breaker in `search-provider.ts`. The orchestrator preserves the existing SerpApi fallback and exact checkout flows, and invokes Travelpayouts only through its existing cached Data API. Live Duffel search now has an explicit flag. Budget defaults reuse the existing usage ledger. The search card shows source and observation age, and the admin usage page shows local circuit state.
+- LetsFG supports one adult while its live price basis is unverified. Its sandbox returned the same amount for an identical flight for one through three adults. Supported route shapes, quota defaults, official terms and owner activation steps are in [Public fare providers](docs/public-fare-providers.md).
+- Local checks passed lint, TypeScript and 199 tests. The opt-in benchmark passed separately against the real LetsFG sandbox, with 20 synthetic deals on each of four routes and four HTTP requests in total. The production build passed with Node 24.22.3, matching the major version in CI. Local Node 26.13.1 failed to connect to the Turbopack CSS worker.
+- Next action is a free Ignav pilot after the owner obtains a key with billing disabled. Benchmark authorized live coverage and compare exact itineraries with seller evidence before making availability or checkout claims. Leave LetsFG live disabled until the owner confirms the Developer API account setup and any prepaid budget. No accounts, purchases or live fare calls were made in this task.
+
 _Last updated: 2026-11-29 by Claude Code (Opus 5.5). All work is committed on branch `feat/flight-hunter-mvp` (not merged to `master`; no remote configured)._
 
 ## Implemented

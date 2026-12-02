@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { getSession } from "@/lib/auth/session";
 import { isDemoAuth } from "@/lib/env";
+import { providerStatus } from "@/lib/providers";
 import { budgetFor, usageLedger } from "@/lib/usage/ledger";
 import { serpAccount } from "@/lib/usage/serpapi-account";
 
@@ -41,11 +42,23 @@ export default async function UsagePage() {
   const summary = ledger.summary(now);
   const recent = ledger.recent(20);
   const account = await serpAccount();
+  const sources = providerStatus().filter(source => source.configured);
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 text-sm">
       <PageHeader title="Provider usage" subtitle={`Outbound provider requests by UTC day and month (now ${now.toISOString().slice(0, 16).replace("T", " ")} UTC). Cache hits are not requests.`} />
       {loadError && <Notice tone="error">The usage ledger could not be read. Budgeted providers are paused until it can.</Notice>}
+      {sources.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Search provider health for this server">
+          {sources.map(({ id, name, health }) => (
+            <li key={id}>
+              <Badge tone={health.state === "closed" ? "neutral" : "amber"}>
+                {name} · {health.state === "open" ? "Paused after errors" : health.state === "half-open" ? "Retry available" : "Circuit closed"}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {summary.length === 0 && <Notice>No provider requests recorded this month.</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">

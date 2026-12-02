@@ -38,7 +38,13 @@ export function stripCredentials(raw: string): string {
   }
 }
 
-const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = { serpapi: { daily: 20, monthly: 230 } };
+const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = {
+  serpapi: { daily: 20, monthly: 230 },
+  ignav: { daily: 20, monthly: 150 },
+  letsfg: { daily: 10, monthly: 100 },
+  duffel: { daily: 15, monthly: 100 },
+  travelpayouts: { daily: 100, monthly: 1500 },
+};
 
 function envLimit(name: string, fallback?: number): number | undefined {
   const v = process.env[name];

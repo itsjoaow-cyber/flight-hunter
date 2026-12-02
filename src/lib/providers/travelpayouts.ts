@@ -1,6 +1,6 @@
 import "server-only";
 import type { Deal, SearchInput } from "@/lib/types";
-import { providerFetch, type FlightProvider } from "./types";
+import { ProviderError, providerFetch, type FlightProvider } from "./types";
 
 interface TpRow {
   /** City codes (e.g. NYC); the *_airport fields hold the actual airports. */
@@ -77,7 +77,7 @@ export const travelpayoutsProvider: FlightProvider = {
   kind: "cached",
   supportsAnywhere: true,
   economyOnly: true,
-  configured: () => Boolean(process.env.TRAVELPAYOUTS_TOKEN),
+  configured: () => process.env.TRAVELPAYOUTS_ENABLED !== "0" && Boolean(process.env.TRAVELPAYOUTS_TOKEN),
 
   async search(input, signal) {
     const dests = input.destinations[0] === "ANY" ? [undefined] : input.destinations;
@@ -102,6 +102,8 @@ export const travelpayoutsProvider: FlightProvider = {
           "Travelpayouts",
         );
         const body = (await res.json()) as { success?: boolean; data?: TpRow[]; currency?: string };
+        if (body.success !== true || !Array.isArray(body.data))
+          throw new ProviderError("unavailable", "Travelpayouts returned an invalid discovery response");
         const fetchedAt = new Date().toISOString();
         const currency = (body.currency ?? input.currency).toUpperCase();
         return (body.data ?? [])

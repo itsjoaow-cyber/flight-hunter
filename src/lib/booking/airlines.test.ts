@@ -10,12 +10,6 @@ describe("handoffFor", () => {
     expect(handoffFor("JetBlue")).toEqual({ kind: "unverified" });
   });
 
-  it("rejects stale, future or incomplete evidence", () => {
-    const now = Date.parse("2026-12-02T13:03:00.001Z");
-    expect(matchesSellerConfirmation(expected, receipt, now)).toBe(false);
-    expect(matchesSellerConfirmation(expected, { ...receipt, confirmedAt: "2026-12-02T13:04:00.001Z" }, now)).toBe(false);
-    expect(matchesSellerConfirmation({ ...expected, terms: [] }, receipt, Date.parse("2026-12-02T13:01:00.000Z"))).toBe(false);
-  });
 });
 
 describe("tripSummary", () => {
@@ -50,5 +44,12 @@ describe("matchesSellerConfirmation", () => {
     { price: 901 }, { baggage: ["1 carry-on"] }, { terms: ["Refundable"] }, { handoff: "" },
   ])("rejects mismatched current evidence %j", (change) => {
     expect(matchesSellerConfirmation(expected, { ...receipt, ...change }, Date.parse("2026-12-02T13:01:00.000Z"))).toBe(false);
+  });
+
+  it("rejects stale, future or incomplete evidence", () => {
+    const now = Date.parse("2026-12-02T13:03:00.001Z");
+    expect(matchesSellerConfirmation(expected, receipt, now)).toBe(false);
+    expect(matchesSellerConfirmation(expected, { ...receipt, confirmedAt: "2026-12-02T13:04:00.001Z" }, now)).toBe(false);
+    expect(matchesSellerConfirmation({ ...expected, terms: [] }, receipt, Date.parse("2026-12-02T13:01:00.000Z"))).toBe(false);
   });
 });

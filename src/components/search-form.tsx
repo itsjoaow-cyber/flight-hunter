@@ -88,6 +88,17 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         <Segmented legend="Trip type" name="tripType" value={oneWay ? "oneway" : "round"} onChange={(v) => setOneWay(v === "oneway")} options={[["round", "Round trip"], ["oneway", "One way"]]} />
         {oneWay && <input type="hidden" name="oneWay" value="1" />}
         <Segmented legend="Date type" name="dateMode" value={mode} onChange={setMode} options={[["exact", "Exact dates"], ["flexible", "Flexible window"]]} />
+        {mode === "exact" && !anywhere && (
+          <label className={`${chip} cursor-pointer`}>
+            <span className="sr-only">Date flexibility</span>
+            <select name="flex" defaultValue={initial.flex ?? ""} className="cursor-pointer bg-transparent outline-none">
+              <option value="">Exact dates only</option>
+              <option value="1">± 1 day</option>
+              <option value="2">± 2 days</option>
+              <option value="3">± 3 days</option>
+            </select>
+          </label>
+        )}
         <button type="button" aria-pressed={anywhere} onClick={() => setAnywhere((v) => !v)} className={`${chip} ${anywhere ? "border-accent bg-accent-soft text-accent-strong" : ""}`}>
           <Icon name="globe" className="size-4" /> {anywhere ? "✓ Anywhere" : "Anywhere"}
         </button>

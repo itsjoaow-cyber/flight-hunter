@@ -23,6 +23,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MARKET_LABELS, type Deal, type PriceAlert, type SearchInput } from "@/lib/types";
 import { pickDue, recordCheck } from "@/lib/tracking";
 import { itineraryKey } from "@/lib/deals/market-compare";
+import { DATE_CHECK_BATCH, MAX_FLEX, cellKey, type Observation } from "@/lib/deals/date-matrix";
+import { getObservation, obsKey } from "@/lib/observations";
 
 export interface ActionState {
   error?: string;
@@ -471,4 +473,61 @@ export async function checkSplitTickets(_prev: SplitCheckState, formData: FormDa
   } catch (error) {
     return { error: bookingError(error) };
   }
+}
+
+export interface DateCheckResult {
+  obs: Record<string, Observation>;
+  /** Cells whose search failed (quota, timeout): still unchecked, not "no flights". */
+  failed: string[];
+  error?: string;
+}
+
+/**
+ * Prices up to DATE_CHECK_BATCH alternative date pairs for an exact-date search, one normal (cached) search each.
+ * Cells already observed are skipped, so a repeat click never spends twice. Daily/monthly provider budgets still apply.
+ */
+export async function checkDateCells(query: string, cells: { depart: string; ret?: string }[]): Promise<DateCheckResult> {
+  const raw = Object.fromEntries(new URLSearchParams(String(query)));
+  const base = parseSearch(raw, new Date(), airports);
+  if (!base.ok || base.value.dateMode !== "exact" || base.value.destinations.length !== 1 || base.value.destinations[0] === "ANY")
+    return { obs: {}, failed: [], error: "Date comparison needs an exact-date search to one destination." };
+  const orig = base.value;
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  const within = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) <= MAX_FLEX * 86_400_000;
+  const wanted = (Array.isArray(cells) ? cells : [])
+    .filter((c) => c && typeof c.depart === "string" && iso.test(c.depart) && within(c.depart, orig.departDate!) && (orig.returnDate ? typeof c.ret === "string" && iso.test(c.ret) && within(c.ret, orig.returnDate) : c.ret == null))
+    .slice(0, DATE_CHECK_BATCH);
+  const out: DateCheckResult = { obs: {}, failed: [] };
+  const todo = wanted.filter((c) => {
+    const o = getObservation(obsKey(orig, c.depart, c.ret));
+    if (o) out.obs[cellKey(c)] = o;
+    return !o;
+  });
+  if (!todo.length) return out;
+  if (!rateLimit(`date-check:${await clientKey()}`, 6, 60 * 60_000).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
+  // Validate each pair with the normal search rules (past dates, return after departure, booking horizon).
+  const inputs = todo.flatMap((c) => {
+    const p = parseSearch({ ...raw, depart: c.depart, return: c.ret ?? "" }, new Date(), airports);
+    return p.ok ? [{ c, input: p.value }] : [];
+  });
+  // Two at a time: fast enough, and a quota error stops the rest instead of failing four at once.
+  for (let i = 0; i < inputs.length; i += 2) {
+    const batch = inputs.slice(i, i + 2);
+    const results = await Promise.allSettled(batch.map(({ input }) => runSearch(input)));
+    let quota = false;
+    results.forEach((r, j) => {
+      const { c, input } = batch[j];
+      const o = r.status === "fulfilled" ? getObservation(obsKey(input, c.depart, c.ret)) : undefined;
+      if (o) out.obs[cellKey(c)] = o;
+      else {
+        out.failed.push(cellKey(c));
+        if (r.status === "fulfilled" && r.value.coverage.some((s) => s.status === "failed" && /quota|budget|limit/i.test(s.reason ?? ""))) quota = true;
+      }
+    });
+    if (quota) {
+      out.error = "The flight search budget is used up for now, so the remaining dates were not checked.";
+      break;
+    }
+  }
+  return out;
 }

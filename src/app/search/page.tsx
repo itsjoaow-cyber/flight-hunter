@@ -21,6 +21,9 @@ import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema
 import { formatDate, formatMoney } from "@/lib/format";
 import { MARKET_LABELS } from "@/lib/types";
 import { recordMatchingChecks } from "@/lib/tracking";
+import { DateMatrix } from "@/components/date-matrix";
+import { MAX_FLEX, cellKey, matrixCells, parseFlex, presetFlex, type Observation } from "@/lib/deals/date-matrix";
+import { getObservation, obsKey } from "@/lib/observations";
 
 export const metadata: Metadata = { title: "Search deals", robots: { index: false, follow: false } };
 
@@ -105,6 +108,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     }) ?? []),
     ...(pairing?.onlyOther.map((deal) => ({ deal, token: sign(deal), onlyIn: compare })) ?? []),
   ];
+  // Date grid for exact trips to one place: seeded only with prices already seen (no searches spent here).
+  const matrixOk = input_.dateMode === "exact" && input_.destinations.length === 1 && !anywhere && !compare;
+  const today = new Date().toISOString().slice(0, 10);
+  const flexParam = parseFlex(raw.flex);
+  const seenObs: Record<string, Observation> = {};
+  if (matrixOk && outcome)
+    for (const c of matrixCells(input_.departDate!, input_.returnDate, presetFlex(MAX_FLEX, "both"), today)) {
+      const o = getObservation(obsKey(base, c.depart, c.ret));
+      if (o) seenObs[cellKey(c)] = o;
+    }
   const lowest = outcome?.deals.find((d) => d.currency === input_.currency)?.priceTotal;
   const chosen = [input_.origin, ...input_.destinations.filter((d) => d !== "ANY")];
   const unknown = chosen.filter((c) => !airports.get(c));
@@ -242,6 +255,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           ))}
           {outcomeB && pairing && (
             <MarketComparison a={input_.market ?? "us"} b={compare!} outcomeB={outcomeB} twins={pairing.twins} onlyA={pairing.onlyPrimary.length} onlyB={pairing.onlyOther.length} currency={input_.currency} />
+          )}
+          {matrixOk && outcome && (
+            <DateMatrix query={query} depart={input_.departDate!} ret={input_.returnDate} today={today} initialObs={seenObs} initialFlex={flexParam} autoCheck={!!flexParam} />
           )}
           {items.length ? (
             <>

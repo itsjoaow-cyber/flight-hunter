@@ -2,6 +2,7 @@ import "server-only";
 import { airports } from "@/lib/airports/server";
 import { groupComparable } from "@/lib/deals/compare";
 import { annotateNotable } from "@/lib/deals/notable";
+import { recordObservation } from "@/lib/observations";
 import type { DataKind, Deal, SearchInput } from "@/lib/types";
 import { demoProvider } from "./demo";
 import { duffelProvider } from "./duffel";
@@ -156,6 +157,7 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     });
 
   if (input.directOnly) deals = deals.filter((d) => d.stops === 0);
+  recordObservation(input, deals, failed.size > 0, demo);
   if (input.maxPrice != null) {
     const other = deals.filter((d) => d.currency !== input.currency).length;
     deals = deals.filter((d) => d.currency !== input.currency || d.priceTotal <= input.maxPrice!);

@@ -1,13 +1,13 @@
 import type { BookingOption } from "@/lib/providers/serpapi";
 
-const baggageKey = (option: BookingOption) =>
-  option.baggage.map((line) => line.trim().toLowerCase().replace(/\s+/g, " ")).sort().join("|");
+function policyCoverage(options: BookingOption[], field: "baggage" | "terms") {
+  const policies = options.map(option =>
+    option[field].map(line => line.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean).sort()
+  ).filter(lines => lines.length > 0);
+  const distinct = new Set(policies.map(lines => JSON.stringify(lines)));
+  return { confirmed: policies.length, comparable: policies.length === options.length && distinct.size === 1 };
+}
 
-/**
- * Only online airline handoffs participate in price comparison. A lowest comparable fare exists
- * only when every online option reports the same baggage policy; otherwise base prices are sorted
- * for display but never described as the cheapest all-in choice.
- */
 export function groupBookingOptions(options: BookingOption[]) {
   const online: BookingOption[] = [];
   const offline: BookingOption[] = [];
@@ -19,22 +19,20 @@ export function groupBookingOptions(options: BookingOption[]) {
   }
   for (const group of [online, offline, agencies]) group.sort((a, b) => a.price - b.price);
 
-  const baggageConfirmed = online.filter((option) => option.baggage.length > 0).length;
-  const termsConfirmed = online.filter((option) => option.terms.length > 0).length;
-  const baggagePolicies = new Set(online.filter((option) => option.baggage.length > 0).map(baggageKey));
-  const baggageComparable = online.length > 0 && baggageConfirmed === online.length && baggagePolicies.size === 1;
+  const baggage = policyCoverage(online, "baggage");
+  const terms = policyCoverage(online, "terms");
 
   return {
     online,
     offline,
     agencies,
-    lowestComparable: baggageComparable ? online[0] : undefined,
+    lowestComparable: baggage.comparable && terms.comparable ? online[0] : undefined,
     coverage: {
       onlineFares: online.length,
       airlineSellers: new Set(online.map((option) => option.seller)).size,
-      baggageConfirmed,
-      termsConfirmed,
-      baggageComparable,
+      baggageConfirmed: baggage.confirmed,
+      termsConfirmed: terms.confirmed,
+      baggageComparable: baggage.comparable,
     },
   };
 }

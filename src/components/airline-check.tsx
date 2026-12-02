@@ -170,7 +170,7 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
       <div className="ml-auto text-right">
         <p className="font-display text-2xl font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
         <p className="text-xs text-muted">party total incl. taxes, before bags</p>
-        {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest with the same reported baggage policy</p>}
+        {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest base fare with matching baggage and fare rules</p>}
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
         {o.handoffToken && handoffActive ? (
           <CheckoutButton key={o.handoffToken} selection={o.handoffToken} seller={o.seller} currency={currency} />
@@ -319,7 +319,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
           <Check ok={!expired}>{expired ? "Price check expired: refresh" : `Price re-checked ${timeAgo(c.checkedAt)}`}</Check>
           <Check ok={Boolean(lowestFare)}>{lowestFare ? `Total for ${c.adults} traveller${c.adults > 1 ? "s" : ""} incl. taxes: from ${formatMoney(lowestFare.price, c.currency)}, before bags` : "No online airline fare returned"}</Check>
           <Check ok={airline.length > 0}>{airline.length ? `Sold by the airline (${[...new Set(airline.map((o) => o.seller))].join(", ")})` : "No airline-direct checkout"}</Check>
-          <Check ok={coverage.baggageComparable}>{coverage.baggageComparable ? "Same baggage policy on every online fare" : coverage.onlineFares > 0 && coverage.baggageConfirmed === coverage.onlineFares ? "Baggage differs between fares: compare below" : "Baggage not confirmed for every online fare"}</Check>
+          <Check ok={Boolean(lowestComparable)}>{lowestComparable ? "Matching baggage and fare rules on every online fare" : "Baggage or fare rules differ or are incomplete"}</Check>
         </ul>
         <p role="status" className="text-xs text-muted">
           Checked {timeAgo(c.checkedAt)} with Google Flights data via SerpApi · {c.adults} adult{c.adults > 1 ? "s" : ""} · market {c.market.toUpperCase()} · {c.currency}
@@ -334,10 +334,10 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
           </Notice>
         )}
         {airline.length > 0 && (
-          <Notice tone={coverage.baggageComparable ? "info" : "warning"}>
-            {coverage.baggageComparable && lowestComparable
-              ? `Lowest comparable airline fare: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}; all report the same baggage policy.`
-              : `No cheapest all-in airline is labeled. Totals exclude bag fees: baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares and the policies differ or are incomplete.`}
+          <Notice tone={lowestComparable ? "info" : "warning"}>
+            {lowestComparable
+              ? `Lowest comparable party price before optional fees: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}. All report matching baggage and fare rules.`
+              : `Party prices exclude optional fees. Baggage policies or fare rules differ or are missing. Baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares.`}
             {" "}Coverage: {coverage.airlineSellers} airline seller{coverage.airlineSellers !== 1 ? "s" : ""}; fare rules reported for {coverage.termsConfirmed} of {coverage.onlineFares}. Agencies are excluded.
           </Notice>
         )}

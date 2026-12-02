@@ -183,3 +183,33 @@ export interface PriceAlert {
   triggeredAt: string | null;
   createdAt: string;
 }
+
+/** Cheapest fare seen when a saved search or price alert was checked. */
+export interface PriceObservation {
+  id: string;
+  ownerId: string;
+  targetType: "alert" | "search";
+  targetId: string;
+  observedAt: string;
+  priceTotal: number;
+  currency: string;
+  dataKind: DataKind;
+  provider: string;
+  adults: number;
+  departDate: string;
+  returnDate: string | null;
+}
+export type NewObservation = Omit<PriceObservation, "id" | "ownerId" | "observedAt">;
+
+/** In-app notice that an alert check found a fare at or below its target. */
+export interface PriceNotification {
+  id: string;
+  ownerId: string;
+  alertId: string;
+  priceTotal: number;
+  currency: string;
+  dataKind: DataKind;
+  createdAt: string;
+  readAt: string | null;
+}
+export type NewNotification = Pick<PriceNotification, "alertId" | "priceTotal" | "currency" | "dataKind">;

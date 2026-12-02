@@ -146,3 +146,50 @@ describe("roles and invites", () => {
     expect((await a.getGroup(groupId))!.memberCount).toBe(2);
   });
 });
+
+describe("price tracking", () => {
+  const obs = (targetType: "alert" | "search", targetId: string, priceTotal = 30) => ({
+    targetType, targetId, priceTotal, currency: "EUR", dataKind: "sample" as const, provider: "demo", adults: 1, departDate: "2027-01-10", returnDate: null,
+  });
+
+  it("observations attach only to the user's own alert or private search, and stay owner-only", async () => {
+    const al = await a.createAlert("x", params, 40);
+    const s = await a.saveSearch("mine", params, null);
+    await a.recordObservation(obs("alert", al.id));
+    await a.recordObservation(obs("search", s.id, 25));
+    expect((await a.listObservations(s.id)).map((o) => o.priceTotal)).toEqual([25]);
+    expect(await b.listObservations(al.id)).toEqual([]);
+    await denied(b.recordObservation(obs("alert", al.id)));
+    await denied(b.recordObservation(obs("search", s.id)));
+    await denied(a.recordObservation(obs("search", al.id))); // wrong target type
+  });
+
+  it("group saved searches can't carry personal price history, even for members", async () => {
+    const g = await a.saveSearch("crew", params, groupId);
+    await denied(a.recordObservation(obs("search", g.id)));
+    await denied(b.recordObservation(obs("search", g.id)));
+  });
+
+  it("history is newest first and deleted with its target", async () => {
+    const al = await a.createAlert("x", params, 40);
+    await a.recordObservation(obs("alert", al.id, 30));
+    await a.recordObservation(obs("alert", al.id, 20));
+    expect((await a.listObservations(al.id)).map((o) => o.priceTotal)).toEqual([20, 30]);
+    await a.createNotification({ alertId: al.id, priceTotal: 20, currency: "EUR", dataKind: "sample" });
+    await a.deleteAlert(al.id);
+    expect(db.observations).toEqual([]);
+    expect(db.notifications).toEqual([]);
+  });
+
+  it("notifications are owner-only and only the owner can mark them read", async () => {
+    const al = await a.createAlert("x", params, 40);
+    await denied(b.createNotification({ alertId: al.id, priceTotal: 20, currency: "EUR", dataKind: "sample" }));
+    const n = await a.createNotification({ alertId: al.id, priceTotal: 20, currency: "EUR", dataKind: "sample" });
+    expect(await b.listNotifications()).toEqual([]);
+    await denied(b.markNotificationsRead(n.id));
+    await b.markNotificationsRead(); // "all" touches only B's own (none)
+    expect((await a.listNotifications())[0].readAt).toBeNull();
+    await a.markNotificationsRead(n.id);
+    expect((await a.listNotifications(al.id))[0].readAt).not.toBeNull();
+  });
+});

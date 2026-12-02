@@ -33,6 +33,10 @@ export const can = {
   changeRoles: (role?: Role) => role === "owner",
   removeMember: (actor: Role | undefined, target: Role, isSelf: boolean) =>
     isSelf ? target !== "owner" : (actor === "owner" && target !== "owner") || (actor === "admin" && target === "member"),
+  /** Price history and notifications attach only to the user's own alert or private saved search (never a group one). */
+  track: (target: Owned, userId: string) => target.groupId == null && target.ownerId === userId,
+  /** Observations and notifications are visible to, and changeable by, their owner only. */
+  ownRow: (row: { ownerId: string }, userId: string) => row.ownerId === userId,
 };
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

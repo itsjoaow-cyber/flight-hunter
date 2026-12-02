@@ -8,7 +8,8 @@ import { Logo } from "./logo";
 import { btn } from "./ui";
 
 // Only sections that exist today. Hotels, cars and alerts join the nav when they are real.
-const NAV: { href: string; label: string; icon: IconName }[] = [
+type NavItem = { href: string; label: string; icon: IconName };
+const NAV: NavItem[] = [
   { href: "/", label: "Flights", icon: "plane" },
   { href: "/public-deals", label: "Deals", icon: "tag" },
   { href: "/groups", label: "Group Trips", icon: "users" },
@@ -17,6 +18,15 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
 
 export async function SiteHeader() {
   const session = await getSession();
+  // Never let the badge break every page (e.g. before the price-tracking migration is applied).
+  const unread = session ? (await session.store.listNotifications().catch(() => [])).filter((n) => !n.readAt).length : 0;
+  const count = (n: NavItem, cls: string) =>
+    n.href === "/saved" && unread > 0 ? (
+      <span className={`rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-[#021022] ${cls}`}>
+        {unread}
+        <span className="sr-only"> unread price {unread === 1 ? "alert" : "alerts"}</span>
+      </span>
+    ) : null;
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-line/60 bg-canvas/80 backdrop-blur-md">
@@ -35,7 +45,7 @@ export async function SiteHeader() {
           <ul className="flex items-center gap-1 max-md:hidden">
             {NAV.map((n) => (
               <li key={n.href}>
-                <Link href={n.href} className={btn.ghost}>{n.label}</Link>
+                <Link href={n.href} className={btn.ghost}>{n.label}{count(n, "")}</Link>
               </li>
             ))}
           </ul>
@@ -57,9 +67,10 @@ export async function SiteHeader() {
         <ul className="grid grid-cols-4">
           {NAV.map((n) => (
             <li key={n.href}>
-              <Link href={n.href} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted hover:text-accent-strong">
+              <Link href={n.href} className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted hover:text-accent-strong">
                 <Icon name={n.icon} className="size-5" />
                 {n.label}
+                {count(n, "absolute left-1/2 top-1.5 ml-2")}
               </Link>
             </li>
           ))}

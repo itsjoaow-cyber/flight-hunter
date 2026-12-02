@@ -2,7 +2,7 @@
 -- NOT YET EXECUTED: written without a local Postgres available. See HANDOFF.md.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(25);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-4000-8000-00000000000a', 'a@test.local', '{"display_name":"A"}'),
@@ -52,6 +52,44 @@ select throws_ok($$ select count(*) from public.provider_usage $$, '42501', NULL
 select throws_ok(
   $$ insert into public.provider_usage (provider, kind, outcome) values ('serpapi', 'x', 'ok') $$,
   '42501', NULL, 'clients cannot write provider usage');
+
+-- Price tracking (20261201000001_price_tracking.sql): owner-only, own alert / private search only.
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+insert into public.saved_searches (group_id, name, params) select gid, 'crew', '{}' from t_ids;
+create temp table t_track as select
+  (select id from public.price_alerts) as aid,
+  (select id from public.saved_searches where group_id is not null) as gsid;
+grant select on t_track to authenticated;
+select lives_ok(
+  $$ insert into public.price_observations (alert_id, price_total, currency, data_kind, provider, adults, depart_date)
+     select aid, 9, 'EUR', 'sample', 'demo', 1, '2027-01-10' from t_track $$,
+  'owner records an observation on own alert');
+select lives_ok(
+  $$ insert into public.price_notifications (alert_id, price_total, currency, data_kind) select aid, 9, 'EUR', 'sample' from t_track $$,
+  'owner creates a notification for own alert');
+select throws_ok(
+  $$ insert into public.price_observations (search_id, price_total, currency, data_kind, provider, adults, depart_date)
+     select gsid, 9, 'EUR', 'sample', 'demo', 1, '2027-01-10' from t_track $$,
+  '42501', NULL, 'no personal price history on group searches');
+
+select pg_temp.login('00000000-0000-4000-8000-00000000000b');
+select is((select count(*) from public.price_observations)::int, 0, 'observations are owner-only');
+select is((select count(*) from public.price_notifications)::int, 0, 'notifications are owner-only');
+select throws_ok(
+  $$ insert into public.price_observations (alert_id, price_total, currency, data_kind, provider, adults, depart_date)
+     select aid, 1, 'EUR', 'live', 'x', 1, '2027-01-10' from t_track $$,
+  '42501', NULL, 'cannot record history on another user''s alert');
+select throws_ok(
+  $$ insert into public.price_notifications (alert_id, price_total, currency, data_kind) select aid, 1, 'EUR', 'live' from t_track $$,
+  '42501', NULL, 'cannot create a notification on another user''s alert');
+update public.price_notifications set read_at = now();
+
+select pg_temp.login('00000000-0000-4000-8000-00000000000a');
+select is((select count(*) from public.price_notifications where read_at is null)::int, 1, 'other users cannot mark notifications read');
+select throws_ok($$ update public.price_notifications set price_total = 1 $$, '42501', NULL, 'only read_at is updatable on notifications');
+update public.price_notifications set read_at = now();
+select is((select count(*) from public.price_notifications where read_at is not null)::int, 1, 'owner marks a notification read');
+select throws_ok($$ update public.price_observations set price_total = 1 $$, '42501', NULL, 'observations are append-only');
 
 select * from finish();
 rollback;

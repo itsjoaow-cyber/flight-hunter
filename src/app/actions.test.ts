@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signToken } from "@/lib/auth/sign";
 import { ProviderError } from "@/lib/providers/types";
-import type { Deal } from "@/lib/types";
+import type { Deal, SearchInput } from "@/lib/types";
 
 const mocks = vi.hoisted(() => ({
   refreshDuffelTotal: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock("@/lib/providers/serpapi", () => ({
 vi.mock("@/lib/providers", () => ({ runSearch: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: vi.fn() }));
-vi.mock("@/lib/airports/server", () => ({ airports: {} }));
+vi.mock("@/lib/airports/server", () => ({ airports: { area: (c: string) => [c] } }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/headers", () => ({
@@ -28,7 +28,10 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
 }));
 
-import { checkAirlineBooking, checkTwinBooking, refreshOffer } from "./actions";
+import { getSession } from "@/lib/auth/session";
+import { runSearch } from "@/lib/providers";
+import { MemoryStore, emptyDb } from "@/lib/store/memory";
+import { checkAirlineBooking, checkAllAlerts, checkTwinBooking, refreshOffer } from "./actions";
 
 let seq = 0;
 const uniq = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -228,5 +231,26 @@ describe("checkTwinBooking", () => {
     expect((await checkTwinBooking({}, twinForm(serp("us"), serp("br"), "AA 9,AA 616,AA 1293"))).error).toMatch(/not the same trip/);
     expect((await checkTwinBooking({}, twinForm(serp("us"), serp("br"), flights))).error).toMatch(/Brazil market doesn't sell your picked return/);
     expect(mocks.checkSerpBooking).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkAllAlerts", () => {
+  it("checks at most 3 alerts per click and skips ones checked in the last 6 hours", async () => {
+    const user = "00000000-0000-4000-8000-0000000000d1";
+    const store = new MemoryStore(emptyDb(), user);
+    vi.mocked(getSession).mockResolvedValue({ user: { id: user, displayName: "D", demo: true }, store });
+    vi.mocked(runSearch).mockResolvedValue({ deals: [makeDeal({ priceTotal: 90, currency: "EUR", dataKind: "sample" })], notices: [] } as never);
+    const depart = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const params = { origin: "LIS", destinations: ["BCN"], dateMode: "exact", departDate: depart, oneWay: true, adults: 1, cabin: "economy", currency: "EUR", directOnly: false } satisfies SearchInput;
+    for (let i = 0; i < 5; i++) await store.createAlert(`a${i}`, params, 100);
+    await store.recordAlertCheck((await store.listAlerts())[0].id, 95); // just checked
+
+    const first = await checkAllAlerts();
+    expect(runSearch).toHaveBeenCalledTimes(3);
+    expect(first.ok).toMatch(/Checked 3 alerts, 3 new target hits\. Skipped 1 alert checked in the last 6 hours\. 1 more waiting/);
+    const second = await checkAllAlerts();
+    expect(runSearch).toHaveBeenCalledTimes(4);
+    expect(second.ok).toMatch(/Checked 1 alert, 1 new target hit\. Skipped 4 alerts/);
+    expect((await store.listNotifications()).every((n) => n.dataKind === "sample")).toBe(true);
   });
 });

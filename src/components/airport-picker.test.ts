@@ -11,5 +11,6 @@ describe("Highlight", () => {
     expect(html("John F. Kennedy International Airport", "kenn")).toBe("John F. [Kenn]edy International Airport");
     expect(html("Newark Liberty", "ark")).toBe("Newark Liberty"); // not a word start
     expect(html("Paris", "")).toBe("Paris");
+    expect(html("John F. Kennedy Airport", "john f kennedy")).toBe("[John F. Kennedy] Airport"); // ". " folds to one space
   });
 });

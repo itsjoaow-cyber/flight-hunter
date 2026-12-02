@@ -66,6 +66,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   [...text].forEach((ch, i) => {
     const f = normalize(ch) || " ";
     for (const c of f) {
+      if (c === " " && folded.endsWith(" ")) continue; // normalize() collapses runs of separators
       folded += c;
       map.push(i);
     }
@@ -242,14 +243,20 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
         }}
         // Options keep focus on mousedown, so a blur means the user left: close the list instead of leaving it over the next fields.
         onBlur={cancel}
-        onFocus={() => setRecent(readRecent())}
+        // Recents only for an empty field, with nothing pre-selected: Enter must never silently replace a chosen place.
+        onFocus={() => {
+          if (!place && !query) {
+            setRecent(readRecent());
+            setActive(-1);
+          }
+        }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && results.length) {
             e.preventDefault();
-            setActive((a) => (a + 1) % results.length);
+            setActive((a) => (a + 1 + results.length) % results.length);
           } else if (e.key === "ArrowUp" && results.length) {
             e.preventDefault();
-            setActive((a) => (a - 1 + results.length) % results.length);
+            setActive((a) => (a <= 0 ? results.length - 1 : a - 1));
           } else if (e.key === "Enter") {
             if (!query.trim()) {
               if (open && results[active]) {
@@ -266,8 +273,10 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
             else if (/^[A-Za-z]{3}$/.test(query.trim()) && (failed || !results.length)) choose(unknownPlace(query.trim()));
           } else if (e.key === "Escape") {
             e.preventDefault();
-            if (query) setQuery("");
-            else cancel();
+            if (query) {
+              setQuery("");
+              setRecent(null); // close, rather than flipping to the recents list
+            } else cancel();
           }
         }}
         className={`${inputCls} min-h-14`}

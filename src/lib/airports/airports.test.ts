@@ -71,6 +71,7 @@ describe("aliases and typos", () => {
     expect(codes("Vegas")[0]).toBe("LAS");
     expect(codes("Bombay")[0]).toBe("BOM");
     expect(codes("DC")[0]).toBe("WAS");
+    expect(codes("the hague")[0]).toBe("RTM"); // a name match beats any nickname we might add
     for (const code of Object.values(ALIASES)) expect(idx.get(code), code).toBeDefined();
   });
 

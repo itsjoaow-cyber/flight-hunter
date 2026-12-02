@@ -38,9 +38,9 @@ export const normalize = (s: string) =>
 export const ALIASES: Record<string, string> = {
   ny: "NYC", "new york city": "NYC", "big apple": "NYC",
   la: "LAX", sf: "SFO", "san fran": "SFO", vegas: "LAS", dc: "WAS", "washington dc": "WAS", philly: "PHL", nola: "MSY",
-  bombay: "BOM", madras: "MAA", calcutta: "CCU", bangalore: "BLR", peking: "BJS", saigon: "SGN", "ho chi minh": "SGN", canton: "CAN", rangoon: "RGN",
-  constantinople: "IST", sampa: "SAO", bh: "CNF", poa: "POA", floripa: "FLN",
-  mexico: "MEX", cdmx: "MEX", cancun: "CUN", "the hague": "AMS", holland: "AMS",
+  bombay: "BOM", madras: "MAA", calcutta: "CCU", bangalore: "BLR", peking: "BJS", saigon: "SGN", rangoon: "RGN",
+  constantinople: "IST", sampa: "SAO", bh: "CNF", floripa: "FLN",
+  cdmx: "MEX", holland: "AMS",
 };
 
 /** Edit distance with transpositions, stopping early once it exceeds max. */

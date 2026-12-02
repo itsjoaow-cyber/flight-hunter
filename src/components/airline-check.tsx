@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { checkAirlineBooking, checkTwinBooking, type BookingCheckState, type TwinCheckState } from "@/app/actions";
 import type { BookingCheck, BookingOption } from "@/lib/providers/serpapi";
 import { groupBookingOptions } from "@/lib/deals/booking-options";
+import { handoffFor, tripSummary } from "@/lib/booking/airlines";
 import { compareBookingChecks } from "@/lib/deals/market-compare";
 import { MARKET_LABELS, type Market } from "@/lib/types";
 import { formatDuration, formatMoney, perTravellerAverage, timeAgo } from "@/lib/format";
@@ -69,7 +70,50 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, lowestComparable = false }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void; lowestComparable?: boolean }) {
+// In-app (Facebook, Instagram, Line, Android WebView) and automated browsers, which some airline sites block.
+const EMBEDDED_UA = /\bwv\b|FBAN|FBAV|Instagram|Line\/|Electron|GSA\//i;
+const noSubscribe = () => () => {};
+const useEmbeddedBrowser = () => useSyncExternalStore(noSubscribe, () => navigator.webdriver || EMBEDDED_UA.test(navigator.userAgent), () => false);
+
+/** What the airline link will do (from live click-throughs only), plus a fallback when checkout fails. */
+function HandoffInfo({ o, check }: { o: BookingOption; check?: BookingCheck }) {
+  const h = handoffFor(o.seller);
+  const embedded = useEmbeddedBrowser();
+  const [copied, setCopied] = useState("");
+  const copy = (what: string, text: string) =>
+    navigator.clipboard?.writeText(text).then(() => setCopied(`${what} copied`), () => setCopied("Couldn't copy: select the text and copy it"));
+  const flights = check?.segments.map((x) => x.flight).join(" · ");
+  const seller = o.seller.replace(/\s*\(.*\)$/, "");
+  return (
+    <div className="mt-2 grid gap-1.5 text-left text-xs sm:max-w-xs">
+      <p className="text-muted">
+        {h.kind === "cart" && <><span className="font-semibold text-emerald-300">Ready checkout.</span> Opens {seller}&apos;s checkout with these flights and this fare (tested {h.verifiedOn}).</>}
+        {h.kind === "search" && <><span className="font-semibold text-amber-300">Prefilled search.</span> Opens {seller}&apos;s search for this route, dates and passengers{flights ? <>; pick <strong className="text-ink">{flights}</strong> there</> : ""}. Its price can differ.</>}
+        {h.kind === "unverified" && <><span className="font-semibold text-ink">Not yet tested.</span> Opens {seller}&apos;s site via Google; it may show {seller}&apos;s search instead of a ready checkout.</>}
+      </p>
+      {(embedded || h.blocksEmbedded) && (
+        <p className="text-amber-300">
+          {h.blocksEmbedded ? `${seller}'s site blocked in-app and automated browsers in our tests.` : "This looks like an in-app browser, which some airline sites block."} If checkout won&apos;t load, open this page in Chrome, Safari or Edge.{" "}
+          <button type="button" onClick={() => copy("Page link", location.href)} className="font-semibold underline">Copy page link</button>
+        </p>
+      )}
+      <details>
+        <summary className="inline-flex min-h-9 cursor-pointer items-center font-semibold text-accent-strong">Checkout not working?</summary>
+        <div className="grid gap-1.5 pt-1 text-muted">
+          <p>If the quote expired, use Refresh airline prices first. Otherwise copy the trip and search for it on {seller}&apos;s site:</p>
+          {check && <pre className="whitespace-pre-wrap rounded-lg bg-canvas p-2 font-mono text-[11px] text-ink">{tripSummary(check, o)}</pre>}
+          <div className="flex flex-wrap gap-2">
+            {check && <button type="button" onClick={() => copy("Trip details", tripSummary(check, o))} className={btn.secondary}>Copy trip details</button>}
+            {h.site && <a href={h.site} target="_blank" rel="noopener noreferrer" className={btn.ghost}>{seller}&apos;s website ↗<span className="sr-only"> (opens in a new tab; you will need to search again)</span></a>}
+          </div>
+        </div>
+      </details>
+      <p aria-live="polite" className="text-emerald-300">{copied}</p>
+    </div>
+  );
+}
+
+function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, lowestComparable = false, check }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void; lowestComparable?: boolean; check?: BookingCheck }) {
   const avg = perTravellerAverage(o.price, adults);
   return (
     <div className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-surface p-3 sm:p-4 ${lowestComparable ? "border-accent/50" : "border-line"}`}>
@@ -108,6 +152,9 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
               <span aria-hidden>→</span>
             </button>
           </form>
+        ) : null}
+        {o.handoffToken && handoffActive ? (
+          <HandoffInfo o={o} check={check} />
         ) : (
           <p className="text-xs text-muted">
             {o.handoffToken ? "Quote expired — refresh before opening airline checkout" : o.phone ? `Phone booking: ${o.phone}` : "Online checkout link unavailable"}
@@ -189,7 +236,7 @@ function MarketCompare({ token, twin, primary, primaryMarket }: { token: string;
             Party totals for {primary.adults} adult{primary.adults > 1 ? "s" : ""} incl. taxes, before bags. A market is named cheaper only for the same airline fare with identical reported baggage and fare terms. Agencies, phone-only quotes and bag fees are not included.
           </p>
           {groupBookingOptions(t.options).online.slice(0, 3).map((o, i) => (
-            <FareOption key={i} o={{ ...o, seller: `${o.seller} (${lb} market)` }} currency={t.currency} adults={t.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} />
+            <FareOption key={i} o={{ ...o, seller: `${o.seller} (${lb} market)` }} currency={t.currency} adults={t.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} check={t} />
           ))}
         </>
       )}
@@ -294,7 +341,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
           <div className="grid gap-2">
             <p className="font-semibold">Book directly with the airline</p>
             {airline.slice(0, 3).map((o, i) => (
-              <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />
+              <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} check={c} />
             ))}
             {airline.length > 3 && (
               <details>
@@ -303,7 +350,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
                 </summary>
                 <div className="mt-2 grid gap-2">
                   {airline.slice(3).map((o, i) => (
-                    <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />
+                    <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} check={c} />
                   ))}
                 </div>
               </details>
@@ -320,7 +367,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
             <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
               Airline quotes without online checkout ({offline.length})
             </summary>
-            {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} />)}
+            {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} check={c} />)}
           </details>
         )}
         {others.length > 0 && (

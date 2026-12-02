@@ -2,7 +2,7 @@
 -- NOT YET EXECUTED: written without a local Postgres available. See HANDOFF.md.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-4000-8000-00000000000a', 'a@test.local', '{"display_name":"A"}'),
@@ -48,6 +48,10 @@ select is((select count(*) from public.groups)::int, 0, 'outsider sees no groups
 select throws_ok(
   $$ insert into public.saved_deals (group_id, deal) select gid, '{}' from t_ids $$,
   '42501', NULL, 'outsider cannot share into group');
+select throws_ok($$ select count(*) from public.provider_usage $$, '42501', NULL, 'clients cannot read provider usage');
+select throws_ok(
+  $$ insert into public.provider_usage (provider, kind, outcome) values ('serpapi', 'x', 'ok') $$,
+  '42501', NULL, 'clients cannot write provider usage');
 
 select * from finish();
 rollback;

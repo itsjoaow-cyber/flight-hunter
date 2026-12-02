@@ -89,9 +89,9 @@ function HandoffInfo({ o, check }: { o: BookingOption; check?: BookingCheck }) {
   return (
     <div className="mt-2 grid gap-1.5 text-left text-xs sm:max-w-xs">
       <p className="text-muted">
-        {h.kind === "cart" && <><span className="font-semibold text-emerald-300">Usually a ready checkout.</span> In our test on {h.verifiedOn} this opened {seller}&apos;s checkout with the flights and fare selected; yours may differ.</>}
-        {h.kind === "search" && <><span className="font-semibold text-amber-300">Prefilled search.</span> Opens {seller}&apos;s search for this route, dates and passengers{flights ? <>; pick <strong className="text-ink">{flights}</strong> there</> : ""}. Its price can differ.</>}
-        {h.kind === "unverified" && <><span className="font-semibold text-ink">Not yet tested.</span> Opens {seller}&apos;s site via Google; it may show {seller}&apos;s search instead of a ready checkout.</>}
+        {h.kind === "cart" && <><span className="font-semibold text-ink">Current checkout unverified.</span> A previous {seller} link opened a ready checkout on {h.verifiedOn}. Confirm these flights, fare and total on {seller}&apos;s site.</>}
+        {h.kind === "search" && <><span className="font-semibold text-amber-300">Current checkout unverified.</span> A previous link opened a prefilled {seller} search. Confirm {flights ? <><strong className="text-ink">{flights}</strong>, </> : ""}the fare and total there.</>}
+        {h.kind === "unverified" && <><span className="font-semibold text-ink">Current checkout unverified.</span> The provider identifies {seller} as the airline seller. The link may open a search instead of a ready checkout.</>}
       </p>
       {(embedded || h.blocksEmbedded) && (
         <p className="text-amber-300">

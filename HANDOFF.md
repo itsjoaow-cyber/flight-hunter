@@ -350,3 +350,7 @@ All merged to main after an independent Claude review subagent per PR (not GPT/C
 
 ## Issue 25 — exact segment selection
 Search and return selections retain each segment’s airports, flight number and complete local departure and arrival timestamps. The market recheck validates the signed primary return selection. Legacy selections require a new search. Provider fixture and action checks run in PR CI. Live checkout still requires a separate credentialed verification.
+
+## Per-itinerary checkout verification · PR #37
+
+Historical American and Copa click-through observations are troubleshooting evidence only. The current checkout UI always tells the traveler to confirm the exact flights, fare and total on the seller site. A provider-independent confirmation contract now requires a fresh receipt matching the current ordered segments, party, cabin, currency, fare name, price, baggage and rules before future providers can mark checkout confirmed. The first CI run at b66c9afe passed 182 tests and the production build. Freshness and completeness checks were added afterward and require a new CI result before merge.

@@ -16,9 +16,10 @@ describe("Surprise Me", () => {
     expect(parseSurprise({}, known, now)).toEqual({ ok: false });
     expect(parseSurprise({ origin: "ZZZ" }, known, now)).toMatchObject({ ok: false, error: expect.any(String) });
     const p = plan({ origin: "nyc" });
-    expect(p).toMatchObject({ origin: "NYC", window: "30", length: "2-7", depth: "quick", adults: 1, cabin: "economy", oneWay: false, currency: "USD" });
-    // Next 30 days from tomorrow, split by calendar month.
-    expect(p.months).toEqual([{ start: "2026-12-03", end: "2026-12-31" }, { start: "2027-01-01", end: "2027-01-01" }]);
+    expect(p).toMatchObject({ origin: "NYC", window: "30", length: "week", depth: "quick", adults: 1, cabin: "economy", oneWay: false, currency: "USD" });
+    // Next 30 days from tomorrow; the 1-day January tail is not worth a paid request.
+    expect(p.months).toEqual([{ start: "2026-12-03", end: "2026-12-31" }]);
+    expect(plan({ origin: "NYC", window: "60" }).months).toEqual([{ start: "2026-12-03", end: "2026-12-31" }, { start: "2027-01-01", end: "2027-01-31" }]);
   });
 
   it("rejects junk values instead of passing them on", () => {
@@ -28,9 +29,10 @@ describe("Surprise Me", () => {
 
   it("spends one Explore request per month the depth allows, and offers the rest", () => {
     const p = plan({ origin: "NYC", window: "90" });
-    expect(p.months).toHaveLength(4);
-    expect(huntInputs(p)).toMatchObject({ remaining: 3, searched: [{ destinations: ["ANY"], windowStart: "2026-12-03", windowEnd: "2026-12-31", tripMin: 2, tripMax: 7 }] });
-    expect(huntInputs({ ...p, depth: "max" }).searched).toHaveLength(3);
+    expect(p.months).toHaveLength(3); // Dec, Jan, Feb; the 2-day March tail is dropped
+    expect(huntInputs(p)).toMatchObject({ remaining: 2, searched: [{ destinations: ["ANY"], windowStart: "2026-12-03", windowEnd: "2026-12-31", tripMin: 5, tripMax: 8 }] });
+    expect(huntInputs({ ...p, depth: "max" })).toMatchObject({ remaining: 0, searched: { length: 3 } });
+    expect(huntInputs({ ...p, oneWay: true, length: "weekend" }).searched[0]).toMatchObject({ tripMin: 5, tripMax: 8 }); // same request whatever the length
     expect(nextDepth(p)).toBe("deep");
     expect(nextDepth({ ...p, depth: "max" })).toBeNull();
     expect(nextDepth(plan({ origin: "NYC", window: "7" }))).toBeNull(); // one month already covers it

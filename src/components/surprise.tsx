@@ -30,6 +30,8 @@ export function SurpriseForm({ initial }: { initial: Record<string, string | und
       }}
     >
       <input type="hidden" name="origin" value={origin} />
+      {initial.currency && <input type="hidden" name="currency" value={initial.currency} />}
+      {initial.market && <input type="hidden" name="market" value={initial.market} />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_auto] lg:items-end">
         <div className="sm:col-span-2 lg:col-span-1">
           <label htmlFor="s-origin" className={label}>From</label>
@@ -57,7 +59,7 @@ export function SurpriseForm({ initial }: { initial: Record<string, string | und
         </div>
         <div>
           <label htmlFor="s-length" className={label}>Trip length</label>
-          <select id="s-length" name="length" defaultValue={initial.length ?? "2-7"} className={`${input} min-h-14`}>
+          <select id="s-length" name="length" defaultValue={initial.length ?? "week"} className={`${input} min-h-14`}>
             {Object.entries(LENGTHS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
@@ -131,8 +133,9 @@ export function SurpriseResults({ leads, homeCountry, adults, searchBase, sample
         </div>
       </div>
       {first ? (
-        <>
-          <div className="grid gap-2">
+        // One ordered list so assistive tech announces the true rank; the headings sit visually around item 1.
+        <ol aria-label={`${shown.length} destinations, cheapest first`} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <li className="grid gap-2 sm:col-span-2 lg:col-span-3">
             <h3 className="font-display text-2xl font-bold italic">Your cheapest escape</h3>
             <ul>
               <LeadCard l={first} href={href(first)} adults={adults} hero>
@@ -140,18 +143,12 @@ export function SurpriseResults({ leads, homeCountry, adults, searchBase, sample
                 {extra(first)}
               </LeadCard>
             </ul>
-          </div>
-          {rest.length > 0 && (
-            <div className="grid gap-2">
-              <h3 className="text-xl font-bold">More ways to get away</h3>
-              <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {rest.map((l) => (
-                  <LeadCard key={l.destination} l={l} href={href(l)} adults={adults}>{extra(l)}</LeadCard>
-                ))}
-              </ol>
-            </div>
-          )}
-        </>
+            {rest.length > 0 && <h3 className="mt-2 text-xl font-bold">More ways to get away</h3>}
+          </li>
+          {rest.map((l) => (
+            <LeadCard key={l.destination} l={l} href={href(l)} adults={adults}>{extra(l)}</LeadCard>
+          ))}
+        </ol>
       ) : (
         <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
           {leads.length ? `No ${view} destinations in these results.` : "No destinations matched. Try a longer window, another trip length or a higher budget."}

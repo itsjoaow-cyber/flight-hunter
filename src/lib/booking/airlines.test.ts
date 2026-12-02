@@ -9,6 +9,13 @@ describe("handoffFor", () => {
     expect(handoffFor("American (Brazil market)").kind).toBe("unverified"); // only the US market was tested
     expect(handoffFor("JetBlue")).toEqual({ kind: "unverified" });
   });
+
+  it("rejects stale, future or incomplete evidence", () => {
+    const now = Date.parse("2026-12-02T13:03:00.001Z");
+    expect(matchesSellerConfirmation(expected, receipt, now)).toBe(false);
+    expect(matchesSellerConfirmation(expected, { ...receipt, confirmedAt: "2026-12-02T13:04:00.001Z" }, now)).toBe(false);
+    expect(matchesSellerConfirmation({ ...expected, terms: [] }, receipt, Date.parse("2026-12-02T13:01:00.000Z"))).toBe(false);
+  });
 });
 
 describe("tripSummary", () => {
@@ -34,7 +41,7 @@ describe("matchesSellerConfirmation", () => {
   };
 
   it("accepts an exact current receipt while normalizing policy presentation", () => {
-    expect(matchesSellerConfirmation(expected, receipt)).toBe(true);
+    expect(matchesSellerConfirmation(expected, receipt, Date.parse("2026-12-02T13:01:00.000Z"))).toBe(true);
   });
 
   it.each([
@@ -42,6 +49,6 @@ describe("matchesSellerConfirmation", () => {
     { adults: 1 }, { cabin: "business" }, { currency: "BRL" }, { fareBrand: "Basic" },
     { price: 901 }, { baggage: ["1 carry-on"] }, { terms: ["Refundable"] }, { handoff: "" },
   ])("rejects mismatched current evidence %j", (change) => {
-    expect(matchesSellerConfirmation(expected, { ...receipt, ...change })).toBe(false);
+    expect(matchesSellerConfirmation(expected, { ...receipt, ...change }, Date.parse("2026-12-02T13:01:00.000Z"))).toBe(false);
   });
 });

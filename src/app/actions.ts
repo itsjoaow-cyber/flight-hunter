@@ -360,6 +360,65 @@ async function cachedSerp<T>(key: string, fn: () => Promise<T>): Promise<T | "li
   return value;
 }
 
+type ReturnSelection = Parameters<typeof checkSerpBooking>[2];
+type Fare = BookingCheck["options"][number];
+interface CheckoutSelection {
+  deal: Deal;
+  ret?: ReturnSelection;
+  expiresAt: string;
+  fare: Pick<Fare, "seller" | "fareBrand" | "price" | "terms" | "baggage">;
+}
+
+// The browser receives a signed selection, never the supplier token from the initial check.
+function bindCheckout(check: BookingCheck, deal: Deal, ret?: ReturnSelection): BookingCheck {
+  if (!check.options?.length) return check;
+  return { ...check, options: check.options.map(option => {
+    if (!option.handoffToken || !option.airline) return { ...option, handoffToken: undefined };
+    const { seller, fareBrand, price, baggage, terms } = option;
+    const selection: CheckoutSelection = { deal, ret, expiresAt: check.expiresAt, fare: { seller, fareBrand, price, baggage, terms } };
+    return { ...option, handoffToken: signToken("checkout-selection", JSON.stringify(selection)) };
+  }) };
+}
+
+function policyKey(lines: string[]) {
+  const normalized = lines.map(line => line.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean).sort();
+  return normalized.length ? JSON.stringify(normalized) : undefined;
+}
+
+export type CheckoutResult = { error: string } | { changed: number; selection: string } | { handoff: string };
+
+export async function refreshCheckout(token: string): Promise<CheckoutResult> {
+  const payload = verifyToken("checkout-selection", token);
+  const expired = { error: "This selection expired. Check the fare again." };
+  if (!payload) return expired;
+  const selection: CheckoutSelection = JSON.parse(payload);
+  const { deal, fare, ret } = selection;
+  const deadline = Date.parse(selection.expiresAt);
+  if (!Number.isFinite(deadline) || Date.now() >= deadline) return expired;
+  const baggage = policyKey(fare.baggage);
+  const terms = policyKey(fare.terms);
+  if (!fare.fareBrand?.trim() || !baggage || !terms) return { error: "The fare name, baggage or fare rules could not be confirmed." };
+  if (!rateLimit(`booking-check:${await clientKey()}`, 20, 60 * 60_000).ok)
+    return { error: "The hourly booking check limit was reached. Try again later." };
+  try {
+    const fresh = await checkSerpBooking(deal, AbortSignal.timeout(25_000), ret);
+    if (Date.now() >= deadline) return expired;
+    const matches = fresh.options.filter(option => option.airline && option.handoffToken &&
+      option.seller === fare.seller && option.fareBrand === fare.fareBrand &&
+      policyKey(option.baggage) === baggage && policyKey(option.terms) === terms);
+    if (matches.length !== 1 || !Number.isFinite(matches[0].price) || matches[0].price <= 0)
+      return { error: "The airline could not confirm one matching fare with those policies. Check the options again." };
+    const current = matches[0];
+    if (current.price !== fare.price) {
+      const updated = { ...selection, expiresAt: fresh.expiresAt, fare: { ...fare, price: current.price } };
+      return { changed: current.price, selection: signToken("checkout-selection", JSON.stringify(updated)) };
+    }
+    return { handoff: current.handoffToken! };
+  } catch (error) {
+    return { error: bookingError(error) };
+  }
+}
+
 export async function checkAirlineBooking(prev: BookingCheckState, formData: FormData): Promise<BookingCheckState> {
   const payload = verifyToken("deal", String(formData.get("token") ?? ""));
   if (!payload) return { error: "Run the search again to check this trip." };
@@ -375,7 +434,7 @@ export async function checkAirlineBooking(prev: BookingCheckState, formData: For
       const ret = r && (JSON.parse(r) as { quoteKey: string; bookingToken: string; price: number; flights: string[]; segmentKeys?: string[] });
       if (!ret || ret.quoteKey !== quoteKey || !ret.segmentKeys?.length || !ret.segmentKeys.every(k => typeof k === "string" && k.length > 0)) return { returns: prev.returns, error: "Check the trip again to pick a return flight." };
       const check = await cachedSerp(JSON.stringify([quoteKey, ret.bookingToken, ret.segmentKeys]), () => checkSerpBooking(deal, signal, ret));
-      return check === "limited" ? limited : { returns: prev.returns, picked, check };
+      return check === "limited" ? limited : { returns: prev.returns, picked, check: bindCheckout(check, deal, ret) };
     }
     if (deal.returnDate) {
       const choices = await cachedSerp(`${quoteKey}|returns`, () => listSerpReturns(deal, signal));
@@ -387,7 +446,7 @@ export async function checkAirlineBooking(prev: BookingCheckState, formData: For
       return { returns };
     }
     const check = await cachedSerp(`${quoteKey}|oneway`, () => checkSerpBooking(deal, signal));
-    return check === "limited" ? limited : { check };
+    return check === "limited" ? limited : { check: bindCheckout(check, deal) };
   } catch (error) {
     return { returns: prev.returns, error: bookingError(error) };
   }
@@ -435,7 +494,7 @@ export async function checkTwinBooking(_prev: TwinCheckState, formData: FormData
       ret = { bookingToken: match.bookingToken, price: match.price, flights, segmentKeys: selected.segmentKeys };
     }
     const check = await cachedSerp(ret ? JSON.stringify([quoteKey, ret.bookingToken, ret.segmentKeys]) : `${quoteKey}|oneway`, () => checkSerpBooking(twin, signal, ret));
-    return check === "limited" ? limited : { check };
+    return check === "limited" ? limited : { check: bindCheckout(check, twin, ret) };
   } catch (error) {
     return { error: bookingError(error) };
   }

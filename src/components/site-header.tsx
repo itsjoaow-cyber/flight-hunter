@@ -11,6 +11,7 @@ import { btn } from "./ui";
 type NavItem = { href: string; label: string; icon: IconName };
 const NAV: NavItem[] = [
   { href: "/", label: "Flights", icon: "plane" },
+  { href: "/surprise", label: "Surprise", icon: "globe" },
   { href: "/public-deals", label: "Deals", icon: "tag" },
   { href: "/groups", label: "Group Trips", icon: "users" },
   { href: "/saved", label: "Saved", icon: "bookmark" },
@@ -64,7 +65,7 @@ export async function SiteHeader() {
       </header>
       {/* App-style tab bar on phones. */}
       <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {NAV.map((n) => (
             <li key={n.href}>
               <Link href={n.href} className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted hover:text-accent-strong">

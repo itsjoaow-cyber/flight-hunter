@@ -70,6 +70,18 @@ export default async function Home() {
         </div>
       </section>
 
+      <Link href="/surprise" className="group glass relative grid gap-3 overflow-hidden rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_50%,rgb(0_191_255/.22),transparent_55%)]" />
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong">Don&apos;t know where to go?</p>
+          <h2 className="mt-1 font-display text-3xl font-bold italic tracking-tight">Surprise me.</h2>
+          <p className="text-muted">Anywhere in the world. Let the price decide.</p>
+        </div>
+        <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 font-semibold text-[#021022] shadow-md shadow-accent/25 group-hover:brightness-110">
+          <Icon name="globe" className="size-5" /> Hunt the world
+        </span>
+      </Link>
+
       <section aria-label="What NIP Hunter does" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
         {FEATURES.filter((x) => direct || !x.live).map((x) => (
           <div key={x.title} className="grid justify-items-center gap-1 px-4 text-center">

@@ -101,47 +101,9 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
 
       {shown.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((l) => {
-            const photo = photoFor(l.destination);
-            return (
-              <li key={l.destination} className="grid overflow-hidden rounded-3xl border border-line bg-surface shadow-lg shadow-black/20">
-                <div className="relative aspect-[16/9] bg-soft">
-                  {photo ? (
-                    <Image src={photo.src} alt="" fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
-                  ) : (
-                    <div aria-hidden className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_30%_20%,rgb(0_191_255/.25),transparent_60%)]">
-                      <Icon name="plane" className="size-10 text-accent/60" />
-                    </div>
-                  )}
-                  <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-display text-xl font-bold italic text-white">{l.name}</p>
-                      <p className="truncate text-xs text-white/80">{[l.country, l.destination].filter(Boolean).join(" · ")}</p>
-                    </div>
-                    <p className="shrink-0 rounded-full bg-canvas/80 px-3 py-1 font-display text-lg font-bold text-ink">{formatMoney(l.price, l.currency)}</p>
-                  </div>
-                  {photo && (
-                    <a href={photo.page} target="_blank" rel="noopener noreferrer" aria-label={`Photo by ${photo.photographer} on Unsplash (opens in a new tab)`} className="absolute right-2 top-2 inline-flex min-h-6 items-center rounded bg-black/55 px-2 text-[11px] text-white/90 hover:underline">
-                      {photo.photographer} / Unsplash
-                    </a>
-                  )}
-                </div>
-                <div className="grid gap-1 p-4">
-                  <p className="text-sm">
-                    {formatDate(l.departDate)}{l.returnDate ? ` – ${formatDate(l.returnDate)}` : " · one way"}
-                    <span className="text-muted"> · {adults > 1 ? `${adults} travellers` : "1 traveller"}</span>
-                  </p>
-                  <p className="text-xs text-muted">
-                    {[l.stops === 0 ? "Nonstop" : l.stops ? `${l.stops} stop${l.stops > 1 ? "s" : ""}` : null, formatDuration(l.durationMinutes), l.airline].filter(Boolean).join(" · ")}
-                  </p>
-                  <Link href={check(l)} rel="nofollow" aria-label={`Check live fares to ${l.name}`} className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
-                    <Icon name="search" className="size-4" /> Check live fares
-                  </Link>
-                </div>
-              </li>
-            );
-          })}
+          {shown.map((l) => (
+            <LeadCard key={l.destination} l={l} href={check(l)} adults={adults} />
+          ))}
         </ul>
       ) : (
         <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{leads.length ? "No destinations match these filters." : `Google Explore returned no destinations${region ? ` in ${REGIONS[region].label}` : ""} for these dates. Try another region or trip length.`}</p>
@@ -150,5 +112,49 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
         Explore prices are Google&apos;s recent party totals for those dates, in your currency. They are leads, not checked fares: open one to search live fares and continue to the airline. Ground transport, bags and fare rules aren&apos;t included. Destination photos: Unsplash License.
       </p>
     </section>
+  );
+}
+
+/** One Explore destination: photo, party price, dates and a link to a normal live search for those dates. */
+export function LeadCard({ l, href, adults, hero, children }: { l: ExploreLead; href: string; adults: number; hero?: boolean; children?: React.ReactNode }) {
+  const photo = photoFor(l.destination);
+  return (
+    <li className={`grid overflow-hidden rounded-3xl border bg-surface shadow-lg shadow-black/20 ${hero ? "border-accent/50 sm:grid-cols-[1.4fr_1fr]" : "border-line"}`}>
+      <div className={`relative bg-soft ${hero ? "aspect-[16/9] sm:aspect-auto sm:min-h-72" : "aspect-[16/9]"}`}>
+        {photo ? (
+          <Image src={photo.src} alt="" fill sizes={hero ? "(min-width: 640px) 60vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"} priority={hero} className="object-cover" />
+        ) : (
+          <div aria-hidden className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_30%_20%,rgb(0_191_255/.25),transparent_60%)]">
+            <Icon name="plane" className="size-10 text-accent/60" />
+          </div>
+        )}
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
+          <div className="min-w-0">
+            <p className={`truncate font-display font-bold italic text-white ${hero ? "text-3xl" : "text-xl"}`}>{l.name}</p>
+            <p className="truncate text-xs text-white/80">{[l.country, l.destination].filter(Boolean).join(" · ")}</p>
+          </div>
+          <p className={`shrink-0 rounded-full bg-canvas/80 px-3 py-1 font-display font-bold text-ink ${hero ? "text-2xl" : "text-lg"}`}>{formatMoney(l.price, l.currency)}</p>
+        </div>
+        {photo && (
+          <a href={photo.page} target="_blank" rel="noopener noreferrer" aria-label={`Photo by ${photo.photographer} on Unsplash (opens in a new tab)`} className="absolute right-2 top-2 inline-flex min-h-6 items-center rounded bg-black/55 px-2 text-[11px] text-white/90 hover:underline">
+            {photo.photographer} / Unsplash
+          </a>
+        )}
+      </div>
+      <div className={`grid content-start gap-1 ${hero ? "p-5" : "p-4"}`}>
+        {children}
+        <p className="text-sm">
+          {formatDate(l.departDate)}{l.returnDate ? ` – ${formatDate(l.returnDate)}` : " · one way"}
+          <span className="text-muted"> · {adults > 1 ? `${adults} travellers` : "1 traveller"}</span>
+        </p>
+        <p className="text-xs text-muted">
+          {[l.stops === 0 ? "Nonstop" : l.stops ? `${l.stops} stop${l.stops > 1 ? "s" : ""}` : null, formatDuration(l.durationMinutes), l.airline].filter(Boolean).join(" · ")}
+        </p>
+        <Link href={href} rel="nofollow" aria-label={`Check live fares to ${l.name}`} className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
+          <Icon name="search" className="size-4" /> Check live fares
+        </Link>
+      </div>
+    </li>
   );
 }

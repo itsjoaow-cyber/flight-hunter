@@ -321,6 +321,8 @@ export interface ExploreLead {
   stops?: number;
   durationMinutes?: number;
   airline?: string;
+  /** When we fetched it from Google (cache time), so the age can be shown. */
+  seenAt?: string;
 }
 interface SerpExploreDestination {
   name?: string;
@@ -399,5 +401,6 @@ export function exploreSerp(input: SearchInput, signal: AbortSignal): Promise<Ex
     exploreCache.set(key, hit);
     hit.body.catch(() => exploreCache.delete(key));
   }
-  return hit.body.then((body) => mapExploreDestinations(body.destinations ?? [], input));
+  const seenAt = new Date(hit.at).toISOString();
+  return hit.body.then((body) => mapExploreDestinations(body.destinations ?? [], input).map((l) => ({ ...l, seenAt })));
 }

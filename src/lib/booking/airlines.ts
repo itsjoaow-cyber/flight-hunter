@@ -1,6 +1,8 @@
 import type { BookingCheck, BookingOption } from "@/lib/providers/serpapi";
 
 /**
+ * Historical click-through behavior for troubleshooting. It never verifies the current itinerary.
+ *
  * What an airline's Google booking link actually does, recorded only from live click-throughs.
  * - cart: lands on the airline's checkout with the quoted flights and fare already selected.
  * - search: lands on the airline's own search for the same route, dates and passengers; the traveller picks the flights again.
@@ -38,4 +40,42 @@ export function tripSummary(c: Pick<BookingCheck, "segments" | "adults" | "curre
     ...c.segments.map((s) => `${s.flight}  ${s.from} ${s.depart} → ${s.to} ${s.arrive}`),
     `${c.adults} adult${c.adults > 1 ? "s" : ""} · quoted total ${o.price} ${c.currency} incl. taxes, before bags`,
   ].join("\n");
+}
+
+
+export interface HandoffExpectation {
+  seller: string;
+  segments: string[];
+  adults: number;
+  cabin: string;
+  currency: string;
+  fareBrand: string;
+  price: number;
+  baggage: string[];
+  terms: string[];
+}
+
+export interface SellerConfirmation extends HandoffExpectation {
+  confirmedAt: string;
+  handoff: string;
+}
+
+const evidenceLines = (lines: string[]) =>
+  lines.map(line => line.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean).sort();
+
+/** A provider-independent gate for future authorized seller confirmations. */
+export function matchesSellerConfirmation(expected: HandoffExpectation, receipt: SellerConfirmation): boolean {
+  const sameLines = (a: string[], b: string[]) =>
+    JSON.stringify(evidenceLines(a)) === JSON.stringify(evidenceLines(b));
+  const recent = Date.parse(receipt.confirmedAt);
+  return Boolean(receipt.handoff) && Number.isFinite(recent) &&
+    receipt.seller === expected.seller &&
+    JSON.stringify(receipt.segments) === JSON.stringify(expected.segments) &&
+    receipt.adults === expected.adults &&
+    receipt.cabin === expected.cabin &&
+    receipt.currency === expected.currency &&
+    receipt.fareBrand === expected.fareBrand &&
+    receipt.price === expected.price &&
+    sameLines(receipt.baggage, expected.baggage) &&
+    sameLines(receipt.terms, expected.terms);
 }

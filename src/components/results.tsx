@@ -8,6 +8,7 @@ import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/
 import { ActionForm, Submit } from "./action-form";
 import { AirlineCheck } from "./airline-check";
 import { DealCard } from "./deal-card";
+import { SplitCheck } from "./split-check";
 import { AirportCompare, PriceCalendar } from "./trip-insights";
 import { EmptyState, input } from "./ui";
 
@@ -234,6 +235,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
                           )}
                           {onlyIn && <p className="text-xs font-semibold text-muted">Found only in the {MARKET_LABELS[onlyIn]} market</p>}
                           <AirlineCheck key={token} token={token} currency={deal.currency} searchedPrice={deal.priceTotal} twin={twin} />
+                          {deal.returnDate && <SplitCheck key={`split-${token}`} token={token} />}
                         </div>
                       ) : (
                         deal.provider === "duffel" && deal.dataKind === "live" && (

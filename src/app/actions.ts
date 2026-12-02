@@ -10,7 +10,8 @@ import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
 import { isDemoAuth } from "@/lib/env";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
-import { BOOKING_HANDOFF_TTL_MS, checkSerpBooking, listSerpReturns, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
+import { BOOKING_HANDOFF_TTL_MS, checkSerpBooking, listSerpReturns, serpapiProvider, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
+import { compareSplit, oneWayInputs, type SplitResult } from "@/lib/deals/split-tickets";
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
@@ -442,4 +443,32 @@ function bookingError(error: unknown): string {
   }
   console.error("[booking-check]", error);
   return "This trip could not be checked. Search again for current options.";
+}
+
+export interface SplitCheckState {
+  error?: string;
+  result?: SplitResult;
+  /** Exact one-way searches for each leg, where the airline booking check is available. */
+  links?: [string, string];
+}
+
+/**
+ * Prices a round trip as two one-way tickets on the same airports and dates (2 SerpApi searches,
+ * shared with the 5-minute search cache). The result is a comparison of search totals, not a checked fare.
+ */
+export async function checkSplitTickets(_prev: SplitCheckState, formData: FormData): Promise<SplitCheckState> {
+  const payload = verifyToken("deal", String(formData.get("token") ?? ""));
+  if (!payload) return { error: "Run the search again to compare one-way tickets." };
+  const deal: Deal = JSON.parse(payload);
+  const inputs = deal.provider === "serpapi" && deal.dataKind === "live" ? oneWayInputs(deal) : null;
+  if (!inputs) return { error: "One-way comparison needs a live round-trip fare." };
+  if (!rateLimit(`split-check:${await clientKey()}`, 6, 60 * 60_000).ok) return { error: "You have used this hour's one-way comparisons. Please wait before trying again." };
+  try {
+    const [outs, backs] = await Promise.all(inputs.map((i) => runSearch(i, [serpapiProvider])));
+    const failed = [outs, backs].flatMap((o) => o.coverage).find((c) => c.status === "failed");
+    if (failed && (!outs.deals.length || !backs.deals.length)) return { error: failed.reason ?? "Google Flights could not price the one-way legs right now." };
+    return { result: compareSplit(deal, outs.deals, backs.deals), links: [`/search?${searchToParams(inputs[0])}`, `/search?${searchToParams(inputs[1])}`] };
+  } catch (error) {
+    return { error: bookingError(error) };
+  }
 }

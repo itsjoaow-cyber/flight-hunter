@@ -1,3 +1,4 @@
+import { MAX_DAYS_AHEAD } from "@/lib/search/schema";
 import type { DataKind } from "@/lib/types";
 
 /** Days the departure / return may move: earlier and later, independently (asymmetric flexibility). */
@@ -55,9 +56,10 @@ export function parseFlex(v: string | undefined): Flex | undefined {
   return f && Object.values(f).some(Boolean) ? f : undefined;
 }
 
-/** Rows of departure dates and columns of return dates around the original trip. Drops past departures and returns not after departure. */
+/** Rows of departure dates and columns of return dates around the original trip. Drops past departures, dates beyond the booking horizon and returns not after departure. */
 export function matrixAxes(depart: string, ret: string | undefined, flex: Flex, today: string) {
-  const range = (base: string, before: number, after: number) => Array.from({ length: before + after + 1 }, (_, i) => ({ date: shift(base, i - before), off: i - before }));
+  const horizon = shift(today, MAX_DAYS_AHEAD);
+  const range = (base: string, before: number, after: number) => Array.from({ length: before + after + 1 }, (_, i) => ({ date: shift(base, i - before), off: i - before })).filter((x) => x.date <= horizon);
   const rows = range(depart, flex.depEarlier, flex.depLater).filter((r) => r.date >= today);
   const cols = ret ? range(ret, flex.retEarlier, flex.retLater) : [];
   return { rows, cols };

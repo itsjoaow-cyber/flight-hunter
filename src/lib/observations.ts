@@ -18,8 +18,8 @@ export function obsKey(input: Pick<SearchInput, "origin" | "destinations" | "adu
   return [input.origin, input.destinations.join(","), input.adults, input.cabin, input.currency, input.market ?? "us", input.directOnly ? 1 : 0, depart, ret ?? ""].join("|");
 }
 
-/** Called for every exact-date, single-destination search after airport/nonstop filtering (before the budget filter). */
-export function recordObservation(input: SearchInput, deals: Deal[], failed: boolean, demo: boolean, now = new Date()): void {
+/** Called for complete exact-date, single-destination searches after airport/nonstop filtering (before the budget filter). */
+export function recordObservation(input: SearchInput, deals: Deal[], demo: boolean, now = new Date()): void {
   if (input.dateMode !== "exact" || input.destinations.length !== 1 || input.destinations[0] === "ANY") return;
   const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined) && !d.priceIsEstimate);
   let obs: Observation | null = null;
@@ -27,11 +27,12 @@ export function recordObservation(input: SearchInput, deals: Deal[], failed: boo
     const same = matching.filter((d) => d.dataKind === kind && d.currency === input.currency);
     if (!same.length) continue;
     const best = same.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
-    obs = { price: best.priceTotal, currency: best.currency, dataKind: kind, observedAt: best.fetchedAt };
+    // Cached sources report when they saw the price; that, not our fetch time, is its age.
+    obs = { price: best.priceTotal, currency: best.currency, dataKind: kind, observedAt: best.observedAt ?? best.fetchedAt };
     break;
   }
-  // "No flights" only when every source answered; a failure says nothing about availability.
-  if (!obs && !failed && !deals.length) obs = { price: 0, currency: input.currency, dataKind: demo ? "sample" : "live", observedAt: now.toISOString(), none: true };
+  // "No flights" only for a complete search (the caller skips partial ones) that returned nothing at all.
+  if (!obs && !deals.length) obs = { price: 0, currency: input.currency, dataKind: demo ? "sample" : "live", observedAt: now.toISOString(), none: true };
   if (!obs) return;
   const key = obsKey(input, input.departDate!, input.returnDate);
   store.delete(key); // re-insert so the oldest entries are evicted first

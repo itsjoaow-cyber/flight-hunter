@@ -37,7 +37,8 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
   const original: Cell = { depart, ret, dOff: 0, rOff: 0 };
   const cells = matrixCells(depart, ret, flex, today);
   const { rows, cols } = matrixAxes(depart, ret, flex, today);
-  const queue = prioritize(cells).filter((c) => !obs[cellKey(c)]);
+  // Failed or rejected cells leave the queue, so "Check more" always moves on instead of paying for the same dates again.
+  const queue = prioritize(cells).filter((c) => !obs[cellKey(c)] && !failed.has(cellKey(c)));
   const checked = cells.filter((c) => obs[cellKey(c)]).length;
   const base = obs[cellKey(original)];
   const best = bestSaving(cells, obs, original);
@@ -61,10 +62,15 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
       }
     });
   };
-  // ?flex= on the search URL means the traveller asked for flexibility up front: spend one batch, but not again on reload
-  // once nearby dates are already known (further batches are always an explicit click).
+  // ?flex= on the search URL means the traveller asked for flexibility up front: spend one batch, then drop ?flex from the
+  // address so a reload or back navigation never spends again (further batches are always an explicit click).
   const auto = useRef(autoCheck && checked <= 1);
   useEffect(() => {
+    if (autoCheck) {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("flex");
+      window.history.replaceState(window.history.state, "", u);
+    }
     if (auto.current) {
       auto.current = false;
       check();
@@ -79,8 +85,9 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
     return `/search?${p}`;
   };
 
-  function CellView({ c }: { c: Cell | undefined }) {
-    if (!c) return <td className="p-0.5"><span className="grid min-h-12 place-items-center rounded-lg text-xs text-muted/40" aria-label="Not a valid trip">·</span></td>;
+  // A plain render function, not a nested component: cells keep their DOM (and keyboard focus) across updates.
+  function renderCell(c: Cell | undefined, key: string) {
+    if (!c) return <td key={key} className="p-0.5"><span className="grid min-h-12 place-items-center rounded-lg text-xs text-muted/40" aria-label="Not a valid trip">·</span></td>;
     const k = cellKey(c);
     const o = obs[k];
     const isOrig = !c.dOff && !c.rOff;
@@ -92,8 +99,8 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
       body = <span className="animate-pulse text-xs">…</span>;
       aria = `${label}: checking`;
     } else if (!o) {
-      body = <span className="text-[11px]">{failed.has(k) ? "retry" : "—"}</span>;
-      aria = `${label}: ${failed.has(k) ? "check failed, not known" : "not checked"}`;
+      body = <span className="text-[11px]">{failed.has(k) ? "n/a" : "—"}</span>;
+      aria = `${label}: ${failed.has(k) ? "could not be checked" : "not checked"}`;
     } else if (o.none) {
       body = <span className="text-[11px]">none</span>;
       cls = "border-line bg-soft text-muted";
@@ -103,17 +110,19 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
       const cheapest = comparable(o, base) && o.price === lowest;
       cls = diff == null ? "border-line bg-soft text-ink" : diff < 0 ? "border-success/40 bg-success/15 text-emerald-300" : diff > 0 ? "border-amber-500/30 bg-amber-500/10 text-amber-300" : "border-line bg-soft text-ink";
       if (cheapest) cls += " ring-2 ring-success";
+      const otherKind = base && !base.none && o.dataKind !== base.dataKind;
       body = (
         <>
+          {otherKind && <span className="text-[9px] uppercase opacity-80">{o.dataKind}</span>}
           <span className="text-xs font-bold">{short(o.price, o.currency)}</span>
           {diff != null && diff !== 0 && <span className="text-[10px] opacity-90">{diff < 0 ? "−" : "+"}{short(Math.abs(diff), o.currency)}</span>}
         </>
       );
-      aria = `${label}: ${formatMoney(o.price, o.currency)}${diff ? `, ${short(Math.abs(diff), o.currency)} ${diff < 0 ? "cheaper" : "more"} than your dates` : ""}${cheapest ? ", cheapest checked" : ""}, seen ${timeAgo(o.observedAt)}`;
+      aria = `${label}: ${formatMoney(o.price, o.currency)}${otherKind ? ` (${o.dataKind} price, not compared)` : ""}${diff ? `, ${short(Math.abs(diff), o.currency)} ${diff < 0 ? "cheaper" : "more"} than your dates` : ""}${cheapest ? ", cheapest checked" : ""}, seen ${timeAgo(o.observedAt)}`;
     }
     const inner = <span className={`grid min-h-12 min-w-16 place-items-center rounded-lg border px-1 leading-tight ${cls} ${isOrig ? "outline outline-2 outline-offset-1 outline-accent" : ""}`}>{body}</span>;
     return (
-      <td className="p-0.5">
+      <td key={key} className="p-0.5">
         {o && !o.none ? <Link href={href(c)} rel="nofollow" aria-label={`${aria}. Show these flights`} className="block hover:brightness-125">{inner}</Link> : <span role="img" aria-label={aria}>{inner}</span>}
       </td>
     );
@@ -129,14 +138,21 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
           <h2 id="dm-h" className="font-semibold">Find cheaper dates</h2>
           <p className="text-xs text-muted">{ret ? "Departure × return grid around your dates" : "Nearby departure dates"} · only prices a search returned</p>
         </div>
-        {!open && (
-          <button type="button" className={btn.secondary} onClick={() => { setOpen(true); if (queue.length && !checked) check(); }} aria-expanded={false}>
-            Find cheaper dates
-          </button>
-        )}
+        <button
+          type="button"
+          className={btn.secondary}
+          aria-expanded={open}
+          aria-controls="dm-body"
+          onClick={() => {
+            if (!open && queue.length && checked <= 1) check();
+            setOpen(!open);
+          }}
+        >
+          {open ? "Hide" : "Find cheaper dates"}
+        </button>
       </div>
       {open && (
-        <div className="grid gap-3 border-t border-line p-4">
+        <div id="dm-body" className="grid gap-3 border-t border-line p-4">
           <div className="flex flex-wrap items-center gap-2">
             {ret && (
               <label className="flex items-center gap-2">
@@ -206,13 +222,13 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
                       <th scope="row" className={`sticky left-0 bg-surface p-1 pr-2 text-left text-[11px] font-semibold ${r.off ? "text-muted" : "text-accent-strong"}`}>
                         {dayLabel(r.date)} <span className="font-normal">{off(r.off)}</span>
                       </th>
-                      {cols.map((c) => <CellView key={c.date} c={byKey.get(`${r.date}/${c.date}`)} />)}
+                      {cols.map((c) => renderCell(byKey.get(`${r.date}/${c.date}`), c.date))}
                     </tr>
                   ))
                 ) : (
                   <>
                     <tr>{rows.map((r) => <th key={r.date} scope="col" className={`p-1 text-[11px] font-semibold ${r.off ? "text-muted" : "text-accent-strong"}`}>{dayLabel(r.date)}<br /><span className="font-normal">{off(r.off)}</span></th>)}</tr>
-                    <tr>{rows.map((r) => <CellView key={r.date} c={byKey.get(`${r.date}/`)} />)}</tr>
+                    <tr>{rows.map((r) => renderCell(byKey.get(`${r.date}/`), r.date))}</tr>
                   </>
                 )}
               </tbody>
@@ -232,7 +248,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
           {error && <p role="alert" className="text-amber-700 dark:text-amber-400">{error}</p>}
           <p className="text-xs text-muted">
             {kind ? `${DATA_KIND_HEADING[kind]}` : "Prices"}, total for your party incl. taxes, before bags. Outlined: your dates. Green is cheaper and amber pricier than your dates; ringed is the cheapest checked.
-            &ldquo;—&rdquo; not checked yet, &ldquo;none&rdquo; no flights found, &ldquo;·&rdquo; return before departure. Prices are kept for up to 12 hours and labelled with their age; nothing is estimated.
+            &ldquo;—&rdquo; not checked yet, &ldquo;n/a&rdquo; could not be checked, &ldquo;none&rdquo; no flights found, &ldquo;·&rdquo; return before departure. Prices are kept for up to 12 hours and labelled with their age; nothing is estimated.
           </p>
         </div>
       )}

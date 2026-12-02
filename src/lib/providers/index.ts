@@ -157,7 +157,8 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     });
 
   if (input.directOnly) deals = deals.filter((d) => d.stops === 0);
-  recordObservation(input, deals, failed.size > 0, demo);
+  // Only complete searches with every configured source, so two observations always cover the same sources.
+  if (all === REAL_PROVIDERS && !failed.size && !skipped.size) recordObservation(input, deals, demo);
   if (input.maxPrice != null) {
     const other = deals.filter((d) => d.currency !== input.currency).length;
     deals = deals.filter((d) => d.currency !== input.currency || d.priceTotal <= input.maxPrice!);

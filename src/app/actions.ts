@@ -504,10 +504,14 @@ export async function checkDateCells(query: string, cells: { depart: string; ret
     return !o;
   });
   if (!todo.length) return out;
-  if (!rateLimit(`date-check:${await clientKey()}`, 6, 60 * 60_000).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
+  // Per visitor (signed-in user id when available), plus a site-wide ceiling so no single caller can drain the shared provider budget.
+  const who = (await getSession())?.user.id ?? (await clientKey());
+  if (!rateLimit(`date-check:${who}`, 6, 60 * 60_000).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
+  if (!rateLimit("date-check:all", 30, 60 * 60_000).ok) return { ...out, error: "Date checks are busy right now. Please try again later." };
   // Validate each pair with the normal search rules (past dates, return after departure, booking horizon).
   const inputs = todo.flatMap((c) => {
     const p = parseSearch({ ...raw, depart: c.depart, return: c.ret ?? "" }, new Date(), airports);
+    if (!p.ok) out.failed.push(cellKey(c)); // e.g. beyond the booking horizon: reported, never retried silently
     return p.ok ? [{ c, input: p.value }] : [];
   });
   // Two at a time: fast enough, and a quota error stops the rest instead of failing four at once.

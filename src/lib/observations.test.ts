@@ -9,18 +9,16 @@ const key = obsKey(input, "2027-02-10", "2027-02-17");
 
 describe("fare observations", () => {
   it("keeps the cheapest real fare of the best data kind for the exact dates", () => {
-    recordObservation(input, [deal({ priceTotal: 600 }), deal({ priceTotal: 450 }), deal({ priceTotal: 100, dataKind: "cached" }), deal({ priceTotal: 50, priceIsEstimate: true })], false, false);
+    recordObservation(input, [deal({ priceTotal: 600 }), deal({ priceTotal: 450 }), deal({ priceTotal: 100, dataKind: "cached" }), deal({ priceTotal: 50, priceIsEstimate: true })], false);
     expect(getObservation(key)).toMatchObject({ price: 450, dataKind: "live" });
   });
 
-  it("records 'no flights' only when no source failed, and ignores flexible searches", () => {
+  it("records 'no flights' for an empty result, and ignores flexible searches", () => {
     const k2 = obsKey(input, "2027-03-01", "2027-03-08");
     const i2 = { ...input, departDate: "2027-03-01", returnDate: "2027-03-08" };
-    recordObservation(i2, [], true, false);
-    expect(getObservation(k2)).toBeUndefined();
-    recordObservation(i2, [], false, false);
+    recordObservation(i2, [], false);
     expect(getObservation(k2)).toMatchObject({ none: true });
-    recordObservation({ ...input, dateMode: "flexible", departDate: "2027-04-01" }, [deal({})], false, false);
+    recordObservation({ ...input, dateMode: "flexible", departDate: "2027-04-01" }, [deal({})], false);
     expect(getObservation(obsKey(input, "2027-04-01", "2027-02-17"))).toBeUndefined();
   });
 

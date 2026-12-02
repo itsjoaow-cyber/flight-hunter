@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import data from "@/data/airports.json";
-import { createIndex, normalize, type AirportData } from "./index";
+import { ALIASES, createIndex, editDistance, normalize, type AirportData } from "./index";
 
 const idx = createIndex(data as unknown as AirportData);
 const codes = (q: string, n = 8) => idx.search(q, n).map((p) => p.code);
@@ -61,5 +61,30 @@ describe("airport search", () => {
       for (const m of members) expect(airportCodes.has(m)).toBe(true);
     }
     expect(data.airports.length).toBeGreaterThan(3000);
+  });
+});
+
+describe("aliases and typos", () => {
+  it("resolves nicknames and former names", () => {
+    expect(codes("NY")[0]).toBe("NYC");
+    expect(codes("LA")[0]).toBe("LAX");
+    expect(codes("Vegas")[0]).toBe("LAS");
+    expect(codes("Bombay")[0]).toBe("BOM");
+    expect(codes("DC")[0]).toBe("WAS");
+    expect(codes("the hague")[0]).toBe("RTM"); // a name match beats any nickname we might add
+    for (const code of Object.values(ALIASES)) expect(idx.get(code), code).toBeDefined();
+  });
+
+  it("tolerates a typo only when nothing matches exactly", () => {
+    expect(codes("Frankfrut")).toContain("FRA");
+    expect(codes("Lisbn")[0]).toBe("LIS");
+    expect(codes("Pariss")[0]).toBe("PAR");
+    expect(codes("Lisbon")[0]).toBe("LIS");
+    expect(codes("xqzw")).toEqual([]);
+  });
+
+  it("edit distance counts a transposition as one edit", () => {
+    expect(editDistance("frankfrut", "frankfurt")).toBe(1);
+    expect(editDistance("abc", "xyz", 1)).toBe(2);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { createIndex, placeLocation, unknownPlace, type AirportData, type AirportIndex, type Place } from "@/lib/airports";
+import { createIndex, normalize, placeLocation, unknownPlace, type AirportData, type AirportIndex, type Place } from "@/lib/airports";
 import { input as inputCls } from "./ui";
 
 // The dataset (~80 KB gzipped) is fetched once per page load and searched locally: no per-keystroke requests.
@@ -39,6 +39,55 @@ export function useAirportIndex() {
 export function resolvePlace(idx: AirportIndex | null, code: string): Place {
   if (!idx) return { ...unknownPlace(code), unknown: false, name: code };
   return idx.get(code) ?? unknownPlace(code);
+}
+
+const RECENT_KEY = "nip:recent-places";
+function readRecent(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((c): c is string => typeof c === "string" && /^[A-Z]{3}$/.test(c)).slice(0, 5) : [];
+  } catch {
+    return []; // storage blocked (private mode) or corrupt
+  }
+}
+function saveRecent(code: string) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([code, ...readRecent().filter((c) => c !== code)].slice(0, 5)));
+  } catch {}
+}
+
+/** Bold the part of `text` that the query matched, ignoring case and accents ("sao" marks "São"). */
+export function Highlight({ text, query }: { text: string; query: string }) {
+  const q = normalize(query);
+  if (!q) return <>{text}</>;
+  // Fold char by char so positions in the folded string map back to the original.
+  const map: number[] = [];
+  let folded = "";
+  [...text].forEach((ch, i) => {
+    const f = normalize(ch) || " ";
+    for (const c of f) {
+      if (c === " " && folded.endsWith(" ")) continue; // normalize() collapses runs of separators
+      folded += c;
+      map.push(i);
+    }
+  });
+  const chars = [...text];
+  let at = -1;
+  for (let i = folded.indexOf(q); i >= 0; i = folded.indexOf(q, i + 1))
+    if (i === 0 || folded[i - 1] === " ") {
+      at = i;
+      break;
+    }
+  if (at < 0) return <>{text}</>;
+  const start = map[at];
+  const end = map[at + q.length - 1] + 1;
+  return (
+    <>
+      {chars.slice(0, start).join("")}
+      <mark className="bg-transparent font-bold text-accent-strong">{chars.slice(start, end).join("")}</mark>
+      {chars.slice(end).join("")}
+    </>
+  );
 }
 
 function Sub({ p }: { p: Place }) {
@@ -85,13 +134,19 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
   const [editing, setEditing] = useState(!place || !!startEditing);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [recent, setRecent] = useState<string[] | null>(null); // read on focus, so the server render matches
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<"input" | "button" | null>(startEditing ? "input" : null);
   const listId = useId();
 
-  const results = useMemo(() => (idx && query.trim() ? idx.search(query, 8).filter((p) => !exclude.includes(p.code)) : []), [idx, query, exclude]);
-  const open = editing && query.trim().length > 0;
+  const typed = query.trim().length > 0;
+  const results = useMemo(
+    () =>
+      !idx ? [] : typed ? idx.search(query, 8).filter((p) => !exclude.includes(p.code)) : (recent ?? []).map((c) => idx.get(c)).filter((p): p is Place => !!p && !exclude.includes(p.code)),
+    [idx, query, typed, exclude, recent],
+  );
+  const open = editing && (typed || (recent !== null && results.length > 0));
   const metroShown = new Set(results.filter((r) => r.kind === "metro").map((r) => r.code));
 
   useEffect(() => {
@@ -101,6 +156,8 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
   });
 
   const choose = (p: Place) => {
+    if (!p.unknown) saveRecent(p.code);
+    setRecent(null);
     onChange(p);
     setQuery("");
     setActive(0);
@@ -114,6 +171,7 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
 
   const cancel = () => {
     setQuery("");
+    setRecent(null);
     if (place) {
       setEditing(false);
       focusAfter.current = "button";
@@ -185,16 +243,26 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
         }}
         // Options keep focus on mousedown, so a blur means the user left: close the list instead of leaving it over the next fields.
         onBlur={cancel}
+        // Recents only for an empty field, with nothing pre-selected: Enter must never silently replace a chosen place.
+        onFocus={() => {
+          if (!place && !query) {
+            setRecent(readRecent());
+            setActive(-1);
+          }
+        }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && results.length) {
             e.preventDefault();
-            setActive((a) => (a + 1) % results.length);
+            setActive((a) => (a + 1 + results.length) % results.length);
           } else if (e.key === "ArrowUp" && results.length) {
             e.preventDefault();
-            setActive((a) => (a - 1 + results.length) % results.length);
+            setActive((a) => (a <= 0 ? results.length - 1 : a - 1));
           } else if (e.key === "Enter") {
             if (!query.trim()) {
-              if (place) {
+              if (open && results[active]) {
+                e.preventDefault();
+                choose(results[active]);
+              } else if (place) {
                 e.preventDefault();
                 cancel();
               }
@@ -205,21 +273,23 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
             else if (/^[A-Za-z]{3}$/.test(query.trim()) && (failed || !results.length)) choose(unknownPlace(query.trim()));
           } else if (e.key === "Escape") {
             e.preventDefault();
-            if (query) setQuery("");
-            else cancel();
+            if (query) {
+              setQuery("");
+              setRecent(null); // close, rather than flipping to the recents list
+            } else cancel();
           }
         }}
         className={`${inputCls} min-h-14`}
       />
       {failed && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Airport suggestions are unavailable. Type a 3-letter code and press Enter.</p>}
       <p className="sr-only" aria-live="polite">
-        {open ? `${results.length} suggestion${results.length === 1 ? "" : "s"}` : ""}
+        {open ? `${results.length} ${typed ? "suggestion" : "recent place"}${results.length === 1 ? "" : "s"}` : ""}
       </p>
       {open && (
         <ul
           id={listId}
           role="listbox"
-          aria-label={`${label} suggestions`}
+          aria-label={typed ? `${label} suggestions` : `Recent places for ${label}`}
           className="absolute left-0 right-0 z-30 mt-1 max-h-[60vh] overflow-auto rounded-xl border border-line bg-surface p-1 shadow-xl"
         >
           {results.length === 0 ? (
@@ -242,11 +312,14 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
               >
                 <CodeBox code={p.code} metro={p.kind === "metro"} />
                 <span className="min-w-0">
-                  <span className="block font-medium leading-snug">{p.name}</span>
+                  <span className="block font-medium leading-snug">
+                    <Highlight text={p.name} query={query} />
+                  </span>
                   <span className="block truncate text-xs text-muted">
                     <Sub p={p} />
                   </span>
                 </span>
+                {!typed && i === 0 && <span className="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-muted">Recent</span>}
               </li>
             ))
           )}

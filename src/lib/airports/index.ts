@@ -34,6 +34,35 @@ export const normalize = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+/** Nicknames and former names travellers type that no airport or city name contains. Values must be codes in the dataset (tested). */
+export const ALIASES: Record<string, string> = {
+  ny: "NYC", "new york city": "NYC", "big apple": "NYC",
+  la: "LAX", sf: "SFO", "san fran": "SFO", vegas: "LAS", dc: "WAS", "washington dc": "WAS", philly: "PHL", nola: "MSY",
+  bombay: "BOM", madras: "MAA", calcutta: "CCU", bangalore: "BLR", peking: "BJS", saigon: "SGN", rangoon: "RGN",
+  constantinople: "IST", sampa: "SAO", bh: "CNF", floripa: "FLN",
+  cdmx: "MEX", holland: "AMS",
+};
+
+/** Edit distance with transpositions, stopping early once it exceeds max. */
+export function editDistance(a: string, b: string, max = 2): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+      rowMin = Math.min(rowMin, cur[j]);
+    }
+    if (rowMin > max) return max + 1;
+    prev2 = prev;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 interface Entry {
   place: Place;
   name: string;
@@ -72,6 +101,7 @@ export function createIndex(data: AirportData): AirportIndex {
   function score(e: Entry, q: string, qCode: string): number {
     const p = e.place;
     if (p.code === qCode) return 1000; // exact IATA code always wins
+    if (ALIASES[q] === p.code) return 990;
     if (p.kind === "metro") {
       if (byCode.get(qCode)?.metro === p.code) return 980;
       if (e.metroName === q) return 960;
@@ -116,13 +146,23 @@ export function createIndex(data: AirportData): AirportIndex {
       const qCode = q.replace(/ /g, "").toUpperCase();
       const ranked = entries
         .map((e) => ({ e, s: score(e, q, qCode) }))
-        .filter((x) => x.s > 0)
+        .filter((x) => x.s > 0);
+      // Nothing matched: allow one typo (two for longer words) against city and airport-name words, e.g. "Frankfrut", "Lisbn".
+      if (!ranked.length && q.length >= 5) { // 4 letters with a typo match too many small airports
+        const max = q.length >= 7 ? 2 : 1;
+        for (const e of entries) {
+          if (e.place.kind === "metro" && !e.metroName) continue;
+          const d = Math.min(editDistance(q, e.city, max), ...(e.place.kind === "airport" ? e.words.filter((w) => w.length >= 4).map((w) => editDistance(q, w, max)) : []), e.place.kind === "metro" ? editDistance(q, e.metroName, max) : max + 1);
+          if (d <= max) ranked.push({ e, s: (e.place.kind === "metro" ? 120 : 100) - d * 10 });
+        }
+      }
+      const sorted = ranked
         .sort((a, b) => b.s - a.s || b.e.place.size - a.e.place.size || a.e.place.name.localeCompare(b.e.place.name))
         .map((x) => x.e.place);
       // "All airports" first, immediately followed by its member airports.
       const out: Place[] = [];
       const seen = new Set<string>();
-      for (const p of ranked) {
+      for (const p of sorted) {
         if (seen.has(p.code)) continue;
         out.push(p);
         seen.add(p.code);

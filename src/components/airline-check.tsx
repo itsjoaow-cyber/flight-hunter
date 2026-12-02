@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { checkAirlineBooking, checkTwinBooking, type BookingCheckState, type TwinCheckState } from "@/app/actions";
+import { refreshCheckout, checkAirlineBooking, checkTwinBooking, type BookingCheckState, type TwinCheckState } from "@/app/actions";
 import type { BookingCheck, BookingOption } from "@/lib/providers/serpapi";
 import { groupBookingOptions } from "@/lib/deals/booking-options";
 import { handoffFor, tripSummary } from "@/lib/booking/airlines";
@@ -115,6 +115,42 @@ function HandoffInfo({ o, check }: { o: BookingOption; check?: BookingCheck }) {
   );
 }
 
+function CheckoutButton({ selection, seller, currency }: { selection: string; seller: string; currency: string }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [changed, setChanged] = useState<{ selection: string; price: number }>();
+  return <div className="mt-2">
+    <button type="button" disabled={pending} className={btn.primary} onClick={async event => {
+      const button = event.currentTarget;
+      setPending(true);
+      setError("");
+      try {
+        const result = await refreshCheckout(changed?.selection ?? selection);
+        if (!button.isConnected) return;
+        if ("error" in result) { setError(result.error); return; }
+        if ("changed" in result) { setChanged({ selection: result.selection, price: result.changed }); return; }
+        const form = document.createElement("form");
+        form.method = "post";
+        form.action = GOOGLE_BOOKING_URL;
+        const field = document.createElement("input");
+        field.type = "hidden";
+        field.name = "u";
+        field.value = result.handoff;
+        form.append(field);
+        document.body.append(form);
+        form.submit();
+        form.remove();
+      } catch {
+        setError("The fare could not be refreshed. Try again.");
+      } finally { setPending(false); }
+    }}>
+      {pending ? "Rechecking fare…" : changed ? `Accept ${formatMoney(changed.price, currency)} and continue` : `Continue to ${seller}`}
+    </button>
+    {changed && <p role="status">The party price changed to {formatMoney(changed.price, currency)} before optional fees.</p>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
 function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, lowestComparable = false, check }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void; lowestComparable?: boolean; check?: BookingCheck }) {
   const avg = perTravellerAverage(o.price, adults);
   return (
@@ -137,23 +173,7 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
         {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest with the same reported baggage policy</p>}
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
         {o.handoffToken && handoffActive ? (
-          <form
-            method="post"
-            action={GOOGLE_BOOKING_URL}
-            // Same tab on purpose: in-app browsers and some popup handlers reopen a new tab as a GET, dropping the POST body (Google 404).
-            className="mt-2"
-            onSubmit={(event) => {
-              if (!expiresAt || Date.now() < Date.parse(expiresAt)) return;
-              event.preventDefault();
-              onExpired();
-            }}
-          >
-            <input type="hidden" name="u" value={o.handoffToken} />
-            <button type="submit" className={`${btn.primary} w-full sm:w-auto`}>
-              Continue to {o.seller}
-              <span aria-hidden>→</span>
-            </button>
-          </form>
+          <CheckoutButton key={o.handoffToken} selection={o.handoffToken} seller={o.seller} currency={currency} />
         ) : null}
         {o.handoffToken && handoffActive ? (
           <HandoffInfo o={o} check={check} />

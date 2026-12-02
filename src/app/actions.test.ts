@@ -32,7 +32,7 @@ vi.mock("next/headers", () => ({
 import { getSession } from "@/lib/auth/session";
 import { runSearch } from "@/lib/providers";
 import { MemoryStore, emptyDb } from "@/lib/store/memory";
-import { checkAirlineBooking, checkAllAlerts, checkTwinBooking, refreshOffer } from "./actions";
+import { checkAirlineBooking, checkAllAlerts, checkTwinBooking, refreshCheckout, refreshOffer } from "./actions";
 
 let seq = 0;
 const uniq = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -270,5 +270,57 @@ describe("checkAllAlerts", () => {
     expect(runSearch).toHaveBeenCalledTimes(4);
     expect(second.ok).toMatch(/Checked 1 alert, 1 new target hit\. Skipped 4 alerts/);
     expect((await store.listNotifications()).every((n) => n.dataKind === "sample")).toBe(true);
+  });
+});
+
+describe("final airline handoff", () => {
+  const fare = { airline: true, seller: "Fixture Airline", fareBrand: "Standard", baggage: ["Carry-on"], terms: ["No refunds"], price: 500, handoffToken: "initial" };
+  const quote = (options: typeof fare[]) => ({ options, expiresAt: new Date(Date.now() + 120_000).toISOString() });
+  async function select() {
+    const deal = makeDeal({ provider: "serpapi", dataKind: "live", returnDate: undefined });
+    mocks.checkSerpBooking.mockResolvedValueOnce(quote([fare]));
+    const state = await checkAirlineBooking({}, form(signed(deal)));
+    const token = state.check!.options[0].handoffToken!;
+    expect(token).not.toBe("initial");
+    return token;
+  }
+
+  it("refetches after an accepted price change and releases only the newest token", async () => {
+    const token = await select();
+    mocks.checkSerpBooking.mockResolvedValueOnce(quote([{ ...fare, price: 540, handoffToken: "stale" }]));
+    const change = await refreshCheckout(token);
+    if (!("changed" in change)) throw new Error("Expected a new price");
+    expect(change.changed).toBe(540);
+    expect(change).not.toHaveProperty("handoff");
+    mocks.checkSerpBooking.mockResolvedValueOnce(quote([{ ...fare, price: 540, handoffToken: "fresh" }]));
+    expect(await refreshCheckout(change.selection)).toEqual({ handoff: "fresh" });
+    expect(mocks.checkSerpBooking).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([[], [fare, fare], [{ ...fare, terms: ["Refundable"] }], [{ ...fare, airline: false }]].map(options => ({ options })))(
+    "blocks a withdrawn, ambiguous or changed fare %#", async ({ options }) => {
+      const token = await select();
+      mocks.checkSerpBooking.mockResolvedValueOnce(quote(options));
+      expect(await refreshCheckout(token)).toHaveProperty("error");
+    }
+  );
+
+  it("rejects invalid and expired selections before a provider call", async () => {
+    const token = await select();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(Date.now() + 180_000);
+      expect(await refreshCheckout(token)).toHaveProperty("error");
+      expect(await refreshCheckout("invalid")).toHaveProperty("error");
+      expect(mocks.checkSerpBooking).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("shares the hourly cap with initial booking checks", async () => {
+    const token = await select();
+    mocks.checkSerpBooking.mockResolvedValue(quote([fare]));
+    for (let i = 0; i < 19; i++) expect(await refreshCheckout(token)).toHaveProperty("handoff");
+    expect(await refreshCheckout(token)).toHaveProperty("error");
+    expect(mocks.checkSerpBooking).toHaveBeenCalledTimes(20);
   });
 });

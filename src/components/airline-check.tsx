@@ -151,7 +151,7 @@ function CheckoutButton({ selection, seller, currency }: { selection: string; se
   </div>;
 }
 
-function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, lowestComparable = false, check }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; expiresAt?: string; onExpired: () => void; lowestComparable?: boolean; check?: BookingCheck }) {
+function FareOption({ o, currency, adults, handoffActive, lowestComparable = false, check }: { o: BookingOption; currency: string; adults: number; handoffActive: boolean; lowestComparable?: boolean; check?: BookingCheck }) {
   const avg = perTravellerAverage(o.price, adults);
   return (
     <div className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-surface p-3 sm:p-4 ${lowestComparable ? "border-accent/50" : "border-line"}`}>
@@ -209,13 +209,13 @@ function useQuoteExpiry(c: BookingCheck | undefined, receivedAt: number | undefi
       window.removeEventListener("focus", expire);
     };
   }, [expiresAt]);
-  return { expiresAt, expired: Boolean(expiresAt && expiredAt === expiresAt), expire: () => expiresAt && setExpiredAt(expiresAt) };
+  return { expired: Boolean(expiresAt && expiredAt === expiresAt) };
 }
 
 function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked?: string; token: string; twin: { token: string; market: Market }; primary: BookingCheck; primaryMarket: Market }) {
   const [state, action] = useActionState(stamped(checkTwinBooking), {} as TwinCheckState & { receivedAt?: number });
   const t = state.check;
-  const { expiresAt, expired, expire } = useQuoteExpiry(t, state.receivedAt);
+  const { expired } = useQuoteExpiry(t, state.receivedAt);
   const [la, lb] = [MARKET_LABELS[primaryMarket], MARKET_LABELS[twin.market]];
   const cmp = t && compareBookingChecks(primary, t);
   return (
@@ -259,7 +259,7 @@ function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked
             Party totals for {primary.adults} adult{primary.adults > 1 ? "s" : ""} incl. taxes, before bags. A market is named cheaper only for the same airline fare with identical reported baggage and fare terms. Agencies, phone-only quotes and bag fees are not included.
           </p>
           {groupBookingOptions(t.options).online.slice(0, 3).map((o, i) => (
-            <FareOption key={i} o={{ ...o, seller: `${o.seller} (${lb} market)` }} currency={t.currency} adults={t.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} check={t} />
+            <FareOption key={i} o={{ ...o, seller: `${o.seller} (${lb} market)` }} currency={t.currency} adults={t.adults} handoffActive={!expired} check={t} />
           ))}
         </>
       )}
@@ -270,7 +270,7 @@ function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked
 function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: string; currency: string; searchedPrice: number; twin?: { token: string; market: Market }; onReset: () => void }) {
   const [state, action] = useActionState(stamped(checkAirlineBooking), {} as BookingCheckState & { receivedAt?: number });
   const c = state.check;
-  const { expiresAt, expired, expire } = useQuoteExpiry(c, state.receivedAt);
+  const { expired } = useQuoteExpiry(c, state.receivedAt);
   const started = Boolean(state.returns || c);
   return (
     <div className="grid gap-2">
@@ -292,7 +292,7 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
       {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
       {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} searchedPrice={searchedPrice} />}
       {c && (
-        <BookingCheckView c={c} expired={expired} expiresAt={expiresAt} onExpired={expire}
+        <BookingCheckView c={c} expired={expired}
           extra={twin && <MarketCompare picked={state.picked} key={c.checkedAt} token={token} twin={twin} primary={c} primaryMarket={c.market} />} />
       )}
     </div>
@@ -300,8 +300,7 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
 }
 
 /** A fresh airline booking check: verification checklist, exact flights, and airline-direct fares. Presentational. */
-export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { c: BookingCheck; expired: boolean; expiresAt?: string; onExpired: () => void; extra?: ReactNode }) {
-  const expire = onExpired;
+export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expired: boolean; extra?: ReactNode }) {
   const { online: airline, offline, agencies: others, lowestComparable, coverage } = groupBookingOptions(c.options);
   const lowestFare = airline[0];
   return (
@@ -364,7 +363,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
           <div className="grid gap-2">
             <p className="font-semibold">Book directly with the airline</p>
             {airline.slice(0, 3).map((o, i) => (
-              <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} check={c} />
+              <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} lowestComparable={o === lowestComparable} check={c} />
             ))}
             {airline.length > 3 && (
               <details>
@@ -373,7 +372,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
                 </summary>
                 <div className="mt-2 grid gap-2">
                   {airline.slice(3).map((o, i) => (
-                    <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} check={c} />
+                    <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} lowestComparable={o === lowestComparable} check={c} />
                   ))}
                 </div>
               </details>
@@ -390,7 +389,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
             <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
               Airline quotes without online checkout ({offline.length})
             </summary>
-            {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} expiresAt={expiresAt} onExpired={expire} lowestComparable={o === lowestComparable} check={c} />)}
+            {offline.map((o, i) => <FareOption key={i} o={o} currency={c.currency} adults={c.adults} handoffActive={!expired} lowestComparable={o === lowestComparable} check={c} />)}
           </details>
         )}
         {others.length > 0 && (

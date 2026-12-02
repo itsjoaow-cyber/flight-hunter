@@ -72,7 +72,9 @@ function cachedFetch(input: SearchInput, providers: FlightProvider[]): Promise<F
   const key = fetchKey(input, providers);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
-  const entry = { at: Date.now(), value: fetchDeals(input, providers) };
+  const now = Date.now();
+  for (const [k, v] of cache) if (now - v.at >= CACHE_TTL_MS) cache.delete(k); // keeps the map from growing forever
+  const entry = { at: now, value: fetchDeals(input, providers) };
   cache.set(key, entry);
   const drop = () => void (cache.get(key) === entry && cache.delete(key));
   // Don't cache total failures, so a retry actually retries.

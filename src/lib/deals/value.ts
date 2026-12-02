@@ -7,6 +7,8 @@ import { groupComparable } from "./compare";
  */
 export const VALUE_PER_EXTRA_HOUR = 25;
 export const VALUE_PER_STOP = 40;
+/** The weights are dollar-sized; in currencies like JPY they would mean nothing, so the sort is offered only here. */
+export const VALUE_CURRENCIES = new Set(["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF"]);
 
 /**
  * Score per deal id (lower is better): price + 25 per hour slower than the fastest fare in the same
@@ -21,7 +23,7 @@ export function valueScores(deals: Deal[]): Map<string, number> {
     for (const { deal: d } of group.items)
       scores.set(
         d.id,
-        d.durationMinutes == null ? d.priceTotal : d.priceTotal + (VALUE_PER_EXTRA_HOUR * (d.durationMinutes - fastest)) / 60 + VALUE_PER_STOP * d.stops,
+        d.priceTotal + VALUE_PER_STOP * d.stops + (d.durationMinutes == null ? 0 : (VALUE_PER_EXTRA_HOUR * (d.durationMinutes - fastest)) / 60),
       );
   }
   return scores;

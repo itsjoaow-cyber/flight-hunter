@@ -23,9 +23,9 @@ describe("valueScores", () => {
     expect(s.get("cached")).toBe(100);
   });
 
-  it("falls back to price only when a fare has no duration", () => {
+  it("skips the time term but still counts stops when a fare has no duration", () => {
     const s = valueScores([mk("none", 180, { stops: 2 }), mk("timed", 200, { durationMinutes: 300, stops: 1 })]);
-    expect(s.get("none")).toBe(180);
+    expect(s.get("none")).toBe(260); // 180 + 2 stops × 40
     expect(s.get("timed")).toBe(240);
   });
 });

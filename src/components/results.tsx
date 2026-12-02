@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
 import { DATA_KIND_HEADING, groupComparable } from "@/lib/deals/compare";
-import { VALUE_PER_EXTRA_HOUR, VALUE_PER_STOP, valueScores } from "@/lib/deals/value";
+import { VALUE_CURRENCIES, VALUE_PER_EXTRA_HOUR, VALUE_PER_STOP, valueScores } from "@/lib/deals/value";
 import { formatDuration, formatMoney } from "@/lib/format";
 import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
@@ -153,7 +153,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           <span className="text-muted">Sort</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={compact}>
             <option value="price">Lowest price</option>
-            <option value="value">Best value</option>
+            {VALUE_CURRENCIES.has(items[0]?.deal.currency ?? "") && <option value="value">Best value</option>}
             <option value="duration">Shortest</option>
             <option value="depart">Earliest departure</option>
             <option value="notable">Most below similar</option>
@@ -207,7 +207,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
 
       {sort === "value" && (
         <p className="text-sm text-muted">
-          Ranks by price plus ${VALUE_PER_EXTRA_HOUR} per extra hour and ${VALUE_PER_STOP} per stop, for your party — adjust nothing, it&apos;s a rule of thumb.
+          Ranks by price plus {formatMoney(VALUE_PER_EXTRA_HOUR, items[0]?.deal.currency ?? "USD")} per extra hour and {formatMoney(VALUE_PER_STOP, items[0]?.deal.currency ?? "USD")} per stop, for your party. A rule of thumb, not a saving.
         </p>
       )}
 

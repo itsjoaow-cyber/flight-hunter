@@ -51,4 +51,33 @@ describe("compareBookingChecks", () => {
     const r = compareBookingChecks(check([opt(2)]), check([opt(1, { terms: [] })]));
     expect(r.ok && r.rows[0]).toMatchObject({ comparable: false, why: "Baggage or fare terms not reported in both markets" });
   });
+
+  it.each([
+    { fareBrand: undefined },
+    { fareBrand: "   " },
+    { baggage: ["  "] },
+    { terms: ["\t"] },
+  ])("keeps prices visible without claiming savings for incomplete evidence %j", (missing) => {
+    const result = compareBookingChecks(check([opt(100, missing)]), check([opt(90, missing)]));
+    if (!result.ok) throw new Error(result.why);
+    expect(result.rows[0]).toMatchObject({ comparable: false, a: { price: 100 }, b: { price: 90 } });
+    expect(result.rows[0].cheaper).toBeUndefined();
+    expect(result.rows[0].why).toBeTruthy();
+  });
+
+  it("compares equivalent policy lines regardless of order, case or whitespace", () => {
+    const result = compareBookingChecks(check([opt(100)]), check([opt(90, {
+      baggage: [" 1ST CHECKED BAG: 100 ", "", "1 FREE   CARRY-ON"], terms: ["NO REFUNDS"],
+    })]));
+    expect(result.ok && result.rows[0]).toMatchObject({ comparable: true, cheaper: "b" });
+  });
+
+  it("preserves policy line boundaries and seller and fare brand boundaries", () => {
+    const left = check([opt(100, { baggage: ["a|b"] }), opt(80, { seller: "X|Y", fareBrand: "Z" })]);
+    const right = check([opt(90, { baggage: ["a", "b"] }), opt(70, { seller: "X", fareBrand: "Y|Z" })]);
+    const result = compareBookingChecks(left, right);
+    if (!result.ok) throw new Error(result.why);
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows.every(row => !row.comparable && !row.cheaper)).toBe(true);
+  });
 });

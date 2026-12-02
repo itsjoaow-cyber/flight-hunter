@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { airports } from "@/lib/airports/server";
 import { MAX_DAYS_AHEAD, datePairs } from "@/lib/search/schema";
-import type { Cabin, Deal, Market, SearchInput } from "@/lib/types";
+import { REGIONS, type Cabin, type Deal, type Market, type SearchInput } from "@/lib/types";
 import { ProviderError, providerFetch, type FlightProvider } from "./types";
 
 /**
@@ -368,6 +368,7 @@ export function exploreSerp(input: SearchInput, signal: AbortSignal): Promise<Ex
   const params: Record<string, string> = {
     engine: "google_travel_explore",
     departure_id: airports.area(input.origin).join(","),
+    ...(input.region ? { arrival_area_id: REGIONS[input.region].areaId } : {}),
     type: input.oneWay ? "2" : "1",
     ...(input.dateMode === "exact"
       ? { outbound_date: input.departDate!, ...(input.returnDate ? { return_date: input.returnDate } : {}) }

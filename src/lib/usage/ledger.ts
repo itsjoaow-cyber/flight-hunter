@@ -98,7 +98,7 @@ export class UsageLedger {
     this.loadedAt = Date.now();
     const since = new Date(Date.now() - RETAIN_DAYS * 86_400_000).toISOString();
     this.loaded = (async () => {
-      let rows: UsageEvent[] = [];
+      const rows: UsageEvent[] = [];
       if (db) {
         // Budgets only need this UTC month. PostgREST caps each response (1,000 rows by default), so page through it.
         const now = new Date();

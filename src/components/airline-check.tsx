@@ -209,13 +209,13 @@ function useQuoteExpiry(c: BookingCheck | undefined, receivedAt: number | undefi
       window.removeEventListener("focus", expire);
     };
   }, [expiresAt]);
-  return { expiresAt, expired: Boolean(expiresAt && expiredAt === expiresAt), expire: () => expiresAt && setExpiredAt(expiresAt) };
+  return { expired: Boolean(expiresAt && expiredAt === expiresAt) };
 }
 
 function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked?: string; token: string; twin: { token: string; market: Market }; primary: BookingCheck; primaryMarket: Market }) {
   const [state, action] = useActionState(stamped(checkTwinBooking), {} as TwinCheckState & { receivedAt?: number });
   const t = state.check;
-  const { expiresAt, expired, expire } = useQuoteExpiry(t, state.receivedAt);
+  const { expired } = useQuoteExpiry(t, state.receivedAt);
   const [la, lb] = [MARKET_LABELS[primaryMarket], MARKET_LABELS[twin.market]];
   const cmp = t && compareBookingChecks(primary, t);
   return (
@@ -270,7 +270,7 @@ function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked
 function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: string; currency: string; searchedPrice: number; twin?: { token: string; market: Market }; onReset: () => void }) {
   const [state, action] = useActionState(stamped(checkAirlineBooking), {} as BookingCheckState & { receivedAt?: number });
   const c = state.check;
-  const { expiresAt, expired, expire } = useQuoteExpiry(c, state.receivedAt);
+  const { expired } = useQuoteExpiry(c, state.receivedAt);
   const started = Boolean(state.returns || c);
   return (
     <div className="grid gap-2">
@@ -292,7 +292,7 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
       {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
       {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} searchedPrice={searchedPrice} />}
       {c && (
-        <BookingCheckView c={c} expired={expired} expiresAt={expiresAt} onExpired={expire}
+        <BookingCheckView c={c} expired={expired}
           extra={twin && <MarketCompare picked={state.picked} key={c.checkedAt} token={token} twin={twin} primary={c} primaryMarket={c.market} />} />
       )}
     </div>
@@ -300,8 +300,7 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
 }
 
 /** A fresh airline booking check: verification checklist, exact flights, and airline-direct fares. Presentational. */
-export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { c: BookingCheck; expired: boolean; expiresAt?: string; onExpired: () => void; extra?: ReactNode }) {
-  const expire = onExpired;
+export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expired: boolean; extra?: ReactNode }) {
   const { online: airline, offline, agencies: others, lowestComparable, coverage } = groupBookingOptions(c.options);
   const lowestFare = airline[0];
   return (

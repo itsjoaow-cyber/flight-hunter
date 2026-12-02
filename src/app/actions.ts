@@ -371,8 +371,8 @@ export async function checkAirlineBooking(prev: BookingCheckState, formData: For
     if (picked) {
       const r = verifyToken("serp-return", picked);
       const ret = r && (JSON.parse(r) as { quoteKey: string; bookingToken: string; price: number; flights: string[]; segmentKeys?: string[] });
-      if (!ret || ret.quoteKey !== quoteKey) return { returns: prev.returns, error: "Check the trip again to pick a return flight." };
-      const check = await cachedSerp(`${quoteKey}|${ret.bookingToken}`, () => checkSerpBooking(deal, signal, ret));
+      if (!ret || ret.quoteKey !== quoteKey || !ret.segmentKeys?.length || !ret.segmentKeys.every(k => typeof k === "string" && k.length > 0)) return { returns: prev.returns, error: "Check the trip again to pick a return flight." };
+      const check = await cachedSerp(JSON.stringify([quoteKey, ret.bookingToken, ret.segmentKeys]), () => checkSerpBooking(deal, signal, ret));
       return check === "limited" ? limited : { returns: prev.returns, picked, check };
     }
     if (deal.returnDate) {
@@ -432,7 +432,7 @@ export async function checkTwinBooking(_prev: TwinCheckState, formData: FormData
       if (!flights.length || !match) return { error: `The ${MARKET_LABELS[twin.market ?? "us"]} market doesn't sell your picked return with this outbound right now.` };
       ret = { bookingToken: match.bookingToken, price: match.price, flights, segmentKeys: selected.segmentKeys };
     }
-    const check = await cachedSerp(`${quoteKey}|${ret?.bookingToken ?? "oneway"}`, () => checkSerpBooking(twin, signal, ret));
+    const check = await cachedSerp(ret ? JSON.stringify([quoteKey, ret.bookingToken, ret.segmentKeys]) : `${quoteKey}|oneway`, () => checkSerpBooking(twin, signal, ret));
     return check === "limited" ? limited : { check };
   } catch (error) {
     return { error: bookingError(error) };

@@ -78,9 +78,15 @@ export class UsageLedger {
   }
 
   private client?: ReturnType<typeof createClient>;
+  private warned = false;
   private db() {
     const { url, serviceKey } = this.opts;
     if (url && serviceKey) this.client ??= createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    else if (process.env.NODE_ENV === "production" && !this.warned) {
+      this.warned = true;
+      // On serverless hosts the .data file is read-only or per instance, so budgets would reset on every cold start.
+      console.warn("provider usage: SUPABASE_SERVICE_ROLE_KEY is not set; API budgets are only enforced per server instance");
+    }
     return this.client;
   }
 
@@ -94,9 +100,16 @@ export class UsageLedger {
     this.loaded = (async () => {
       let rows: UsageEvent[] = [];
       if (db) {
-        const { data, error } = await db.from(TABLE).select("at,provider,kind,outcome,deduped,url").gte("at", since).order("at").limit(20_000);
-        if (error) throw new Error(`provider_usage read failed: ${error.message}`);
-        rows = (data ?? []) as UsageEvent[];
+        // Budgets only need this UTC month. PostgREST caps each response (1,000 rows by default), so page through it.
+        const now = new Date();
+        const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+        const PAGE = 1000;
+        for (let from = 0; from < 50 * PAGE; from += PAGE) {
+          const { data, error } = await db.from(TABLE).select("at,provider,kind,outcome,deduped,url").gte("at", monthStart).order("at").range(from, from + PAGE - 1);
+          if (error) throw new Error(`provider_usage read failed: ${error.message}`);
+          rows.push(...((data ?? []) as UsageEvent[]));
+          if (!data || data.length < PAGE) break;
+        }
       } else if (this.file) {
         const text = await readFile(this.file, "utf8").catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? "" : Promise.reject(e)));
         for (const line of text.split("\n")) {

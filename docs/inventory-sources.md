@@ -49,7 +49,8 @@ Researched 2026-12-01 by an independent Claude research agent (web only, no sign
 ## Recommended next sources (owner actions)
 1. **Travelpayouts token:** free, about 15 min. Sign up, join Aviasales (optionally Kiwi.com), copy the token from Profile → API token, set `TRAVELPAYOUTS_TOKEN`.
 2. **Finish Duffel activation:** verify the account, choose a payment method, create a live token. About 1,500 free searches a month, then $0.005 per search.
-3. **Skyscanner after growth:** revisit when NIP Hunter is a developed commercial product approaching 100,000 monthly active users. Their stated review time is up to two weeks, but acceptance is case by case and pricing is unpublished.\n4. **Ignav, if its sourcing is confirmed in writing:** 1,000 free requests, then $2 per 1,000. Apply to KAYAK Price Insights at the same time (free, needs approval).
+3. **Skyscanner after growth:** revisit when NIP Hunter is a developed commercial product approaching 100,000 monthly active users. Their stated review time is up to two weeks, but acceptance is case by case and pricing is unpublished.
+4. **Ignav, if its sourcing is confirmed in writing:** 1,000 free requests, then $2 per 1,000. Apply to KAYAK Price Insights at the same time (free, needs approval).
 
 
 ## Skyscanner adapter acceptance boundary

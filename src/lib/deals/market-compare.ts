@@ -21,8 +21,13 @@ export function pairMarkets(primary: Deal[], other: Deal[]) {
   return { twins, onlyOther: other.filter((d) => !paired.has(d)), onlyPrimary: primary.filter((d) => !twins.has(d)) };
 }
 
-const norm = (lines: string[]) => lines.map((l) => l.trim().toLowerCase().replace(/\s+/g, " ")).sort().join("|");
-const termsKey = (o: BookingOption) => `${norm(o.baggage)}#${norm(o.terms)}`;
+const policyLines = (lines: string[]) => lines.map(line => line.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean).sort();
+
+function policyEvidence(option: BookingOption): string | undefined {
+  const baggage = policyLines(option.baggage);
+  const terms = policyLines(option.terms);
+  if (baggage.length && terms.length) return JSON.stringify([baggage, terms]);
+}
 
 export interface MarketRow {
   seller: string;
@@ -47,7 +52,7 @@ export function compareBookingChecks(a: BookingCheck, b: BookingCheck): { ok: fa
   if (a.currency !== b.currency) return { ok: false, why: "The two checks used different currencies" };
   const online = (c: BookingCheck) => c.options.filter((o) => o.airline && o.handoffToken);
   const rows = new Map<string, MarketRow>();
-  const key = (o: BookingOption) => `${o.seller}|${o.fareBrand ?? ""}`;
+  const key = (o: BookingOption) => JSON.stringify([o.seller, o.fareBrand ?? ""]);
   for (const [side, opts] of [["a", online(a)], ["b", online(b)]] as const)
     for (const o of opts) {
       const row = rows.get(key(o)) ?? { seller: o.seller, fareBrand: o.fareBrand, comparable: false };
@@ -56,9 +61,12 @@ export function compareBookingChecks(a: BookingCheck, b: BookingCheck): { ok: fa
       rows.set(key(o), row);
     }
   for (const row of rows.values()) {
+    const leftPolicy = row.a && policyEvidence(row.a);
+    const rightPolicy = row.b && policyEvidence(row.b);
     if (!row.a || !row.b) row.why = `Only offered online in one market`;
-    else if (!row.a.baggage.length || !row.b.baggage.length || !row.a.terms.length || !row.b.terms.length) row.why = "Baggage or fare terms not reported in both markets";
-    else if (termsKey(row.a) !== termsKey(row.b)) row.why = "Baggage or fare terms differ between markets";
+    else if (!row.fareBrand?.trim()) row.why = "Fare brand missing from the comparison";
+    else if (!leftPolicy || !rightPolicy) row.why = "Baggage or fare terms not reported in both markets";
+    else if (leftPolicy !== rightPolicy) row.why = "Baggage or fare terms differ between markets";
     else {
       row.comparable = true;
       if (row.a.price !== row.b.price) row.cheaper = row.a.price < row.b.price ? "a" : "b";

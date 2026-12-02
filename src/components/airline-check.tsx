@@ -81,13 +81,15 @@ function HandoffInfo({ o, check }: { o: BookingOption; check?: BookingCheck }) {
   const embedded = useEmbeddedBrowser();
   const [copied, setCopied] = useState("");
   const copy = (what: string, text: string) =>
-    navigator.clipboard?.writeText(text).then(() => setCopied(`${what} copied`), () => setCopied("Couldn't copy: select the text and copy it"));
+    navigator.clipboard
+      ? navigator.clipboard.writeText(text).then(() => setCopied(`${what} copied`), () => setCopied("Couldn't copy: select the text and copy it"))
+      : setCopied("Couldn't copy: select the text and copy it");
   const flights = check?.segments.map((x) => x.flight).join(" · ");
   const seller = o.seller.replace(/\s*\(.*\)$/, "");
   return (
     <div className="mt-2 grid gap-1.5 text-left text-xs sm:max-w-xs">
       <p className="text-muted">
-        {h.kind === "cart" && <><span className="font-semibold text-emerald-300">Ready checkout.</span> Opens {seller}&apos;s checkout with these flights and this fare (tested {h.verifiedOn}).</>}
+        {h.kind === "cart" && <><span className="font-semibold text-emerald-300">Usually a ready checkout.</span> In our test on {h.verifiedOn} this opened {seller}&apos;s checkout with the flights and fare selected; yours may differ.</>}
         {h.kind === "search" && <><span className="font-semibold text-amber-300">Prefilled search.</span> Opens {seller}&apos;s search for this route, dates and passengers{flights ? <>; pick <strong className="text-ink">{flights}</strong> there</> : ""}. Its price can differ.</>}
         {h.kind === "unverified" && <><span className="font-semibold text-ink">Not yet tested.</span> Opens {seller}&apos;s site via Google; it may show {seller}&apos;s search instead of a ready checkout.</>}
       </p>
@@ -108,7 +110,7 @@ function HandoffInfo({ o, check }: { o: BookingOption; check?: BookingCheck }) {
           </div>
         </div>
       </details>
-      <p aria-live="polite" className="text-emerald-300">{copied}</p>
+      <p aria-live="polite" className={copied.startsWith("Couldn't") ? "text-amber-300" : "text-emerald-300"}>{copied}</p>
     </div>
   );
 }

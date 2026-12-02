@@ -6,7 +6,7 @@ describe("handoffFor", () => {
     expect(handoffFor("American").kind).toBe("cart");
     expect(handoffFor("COPA")).toMatchObject({ kind: "search", blocksEmbedded: true });
     expect(handoffFor("Copa Airlines").kind).toBe("search");
-    expect(handoffFor("American (Brazil market)").kind).toBe("cart");
+    expect(handoffFor("American (Brazil market)").kind).toBe("unverified"); // only the US market was tested
     expect(handoffFor("JetBlue")).toEqual({ kind: "unverified" });
   });
 });

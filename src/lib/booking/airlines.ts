@@ -24,9 +24,10 @@ const KNOWN: Record<string, AirlineHandoff> = {
   copa: { kind: "search", verifiedOn: "2026-12-01", blocksEmbedded: true, site: "https://www.copaair.com" },
 };
 
-/** "American", "COPA", "Copa Airlines", "American (Brazil market)" → known entry; anything else is unverified. */
+/** "American", "COPA", "Copa Airlines" → known entry. Anything else, including other markets ("American (Brazil market)"), was not tested. */
 export function handoffFor(seller: string): AirlineHandoff {
-  const name = seller.toLowerCase().replace(/\(.*\)/, "").replace(/\b(airlines?|airways|air lines)\b/g, "").trim();
+  if (seller.includes("(")) return { kind: "unverified" };
+  const name = seller.toLowerCase().replace(/\b(airlines?|airways|air lines)\b/g, "").trim();
   return KNOWN[name] ?? { kind: "unverified" };
 }
 

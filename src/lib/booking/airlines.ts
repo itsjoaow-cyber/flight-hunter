@@ -64,11 +64,14 @@ const evidenceLines = (lines: string[]) =>
   lines.map(line => line.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean).sort();
 
 /** A provider-independent gate for future authorized seller confirmations. */
-export function matchesSellerConfirmation(expected: HandoffExpectation, receipt: SellerConfirmation): boolean {
+export function matchesSellerConfirmation(expected: HandoffExpectation, receipt: SellerConfirmation, now = Date.now()): boolean {
   const sameLines = (a: string[], b: string[]) =>
     JSON.stringify(evidenceLines(a)) === JSON.stringify(evidenceLines(b));
-  const recent = Date.parse(receipt.confirmedAt);
-  return Boolean(receipt.handoff) && Number.isFinite(recent) &&
+  const confirmedAt = Date.parse(receipt.confirmedAt);
+  const complete = expected.segments.length > 0 && Boolean(expected.fareBrand.trim()) && expected.price > 0 &&
+    evidenceLines(expected.baggage).length > 0 && evidenceLines(expected.terms).length > 0;
+  const fresh = Number.isFinite(confirmedAt) && confirmedAt <= now + 30_000 && now - confirmedAt <= 120_000;
+  return complete && fresh && Boolean(receipt.handoff) &&
     receipt.seller === expected.seller &&
     JSON.stringify(receipt.segments) === JSON.stringify(expected.segments) &&
     receipt.adults === expected.adults &&

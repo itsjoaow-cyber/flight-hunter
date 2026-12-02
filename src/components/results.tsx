@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
 import { DATA_KIND_HEADING, groupComparable } from "@/lib/deals/compare";
+import { VALUE_PER_EXTRA_HOUR, VALUE_PER_STOP, valueScores } from "@/lib/deals/value";
 import { formatDuration, formatMoney } from "@/lib/format";
 import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
@@ -12,7 +13,7 @@ import { SplitCheck } from "./split-check";
 import { AirportCompare, PriceCalendar } from "./trip-insights";
 import { EmptyState, input } from "./ui";
 
-type Sort = "price" | "duration" | "depart" | "notable";
+type Sort = "price" | "value" | "duration" | "depart" | "notable";
 
 export interface SignedDeal {
   deal: Deal;
@@ -103,8 +104,10 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
         (day === "all" || d.departDate === day) &&
         (route === "all" || `${d.origin}-${d.destination}` === route),
     );
+    const value = sort === "value" ? valueScores(list.map((i) => i.deal)) : undefined;
     const key: Record<Sort, (d: Deal) => number> = {
       price: (d) => d.priceTotal,
+      value: (d) => value?.get(d.id) ?? d.priceTotal,
       duration: (d) => d.durationMinutes ?? Infinity,
       depart: (d) => Date.parse(`${d.departDate}T${d.departTime ?? "00:00"}`),
       notable: (d) => -(d.notable?.percentBelow ?? -1),
@@ -150,6 +153,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           <span className="text-muted">Sort</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={compact}>
             <option value="price">Lowest price</option>
+            <option value="value">Best value</option>
             <option value="duration">Shortest</option>
             <option value="depart">Earliest departure</option>
             <option value="notable">Most below similar</option>
@@ -200,6 +204,12 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           {shownCount} of {items.length} fares
         </p>
       </div>
+
+      {sort === "value" && (
+        <p className="text-sm text-muted">
+          Ranks by price plus ${VALUE_PER_EXTRA_HOUR} per extra hour and ${VALUE_PER_STOP} per stop, for your party — adjust nothing, it&apos;s a rule of thumb.
+        </p>
+      )}
 
       {!signedIn && (
         <p className="text-sm text-muted">

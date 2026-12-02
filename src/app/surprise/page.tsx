@@ -9,7 +9,7 @@ import { getSession } from "@/lib/auth/session";
 import { formatDate, formatMoney } from "@/lib/format";
 import { exploreSerp, serpapiProvider, type ExploreLead } from "@/lib/providers/serpapi";
 import { rateLimit } from "@/lib/rate-limit";
-import { DEPTHS, LENGTHS, WINDOWS, huntInputs, nextDepth, parseSurprise, rankByPrice } from "@/lib/surprise";
+import { DEPTHS, LENGTHS, huntInputs, nextDepth, parseSurprise, rankByPrice } from "@/lib/surprise";
 import type { SearchInput } from "@/lib/types";
 import { budgetFor, usageLedger } from "@/lib/usage/ledger";
 
@@ -50,9 +50,10 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
     const live = serpapiProvider.configured();
     const session = await getSession();
     const who = session?.user.id ?? (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-    const limit = rateLimit(`search:${who}`, 20, 60_000);
+    // Each searched month may be a paid request: count months, per visitor and site-wide, on top of the provider's daily budget.
+    const limit = [rateLimit(`search:${who}`, 20, 60_000), ...searched.flatMap(() => [rateLimit(`surprise:${who}`, 8, 60 * 60_000), rateLimit("surprise:all", 30, 60 * 60_000)])].find((l) => !l.ok) ?? { ok: true, retryAfterS: 0 };
     const { lists, errors, fresh, reused } = !limit.ok
-      ? { lists: [], errors: [], fresh: 0, reused: 0 }
+      ? { lists: [] as ExploreLead[][], errors: [] as string[], fresh: 0, reused: 0 }
       : live ? await hunt(searched) : { lists: [SAMPLE(p.months[0].start, p.adults, p.currency)], errors: [], fresh: 0, reused: 0 };
     const leads = rankByPrice(lists);
     const usage = live ? (await usageLedger().load().then(() => usageLedger().summary().find((s) => s.provider === "serpapi")).catch(() => undefined)) : undefined;
@@ -65,7 +66,7 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
 
     body = (
       <div className="grid gap-4">
-        {!limit.ok && <Notice tone="warning">You&apos;re searching very quickly. Please wait {limit.retryAfterS}s and try again.</Notice>}
+        {!limit.ok && <Notice tone="warning">Hunt limit reached for now (each month searched uses the shared flight-data budget). Please try again in {Math.ceil(limit.retryAfterS / 60)} min.</Notice>}
         {!live && (
           <Notice tone="warning">
             <strong>Sample data.</strong> No live flight source is configured, so these destinations and prices are made up for demonstration and cannot be booked.
@@ -76,12 +77,12 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
           <div className="grid gap-1 rounded-2xl border border-line bg-surface px-4 py-3 text-sm" data-testid="hunt-coverage">
             <p>
               <strong>{leads.length ? `Cheapest among ${leads.length} destinations` : "No destinations found"}</strong> from {origin?.kind === "metro" ? `${origin.city} (all airports)` : (origin?.name ?? p.origin)},
-              {" "}{covered.length ? `departing ${formatDate(covered[0].start)} – ${formatDate(covered.at(-1)!.end)}` : ""}, {LENGTHS[p.length].label.toLowerCase()}{p.oneWay ? ", one way" : ", round trip"}
+              {" "}{covered.length ? `departing ${formatDate(covered[0].start)} – ${formatDate(covered.at(-1)!.end)}` : ""}{p.oneWay ? ", one way" : `, ${LENGTHS[p.length].label.toLowerCase()}, round trip`}
               {p.maxPrice ? `, up to ${formatMoney(p.maxPrice, p.currency)}` : ""}.
             </p>
             <p className="text-xs text-muted">
               {live
-                ? `Source: Google Flights Explore, which lists the destinations Google shows on its map from your airport, not every airport in the world. ${DEPTHS[p.depth].label}: ${searched.length} month${searched.length > 1 ? "s" : ""} searched (${fresh} new search${fresh === 1 ? "" : "es"}, ${reused} reused from the last 30 minutes)${remaining ? `; ${remaining} more month${remaining > 1 ? "s" : ""} of your window not searched yet` : ""}.${usage && daily ? ` ${Math.max(0, daily - usage.today)} of ${daily} searches left today.` : ""}`
+                ? `Source: Google Flights Explore, which lists the destinations Google shows on its map from your airport, not every airport in the world. ${DEPTHS[p.depth].label}: ${lists.length} of ${searched.length} month${searched.length > 1 ? "s" : ""} searched (${fresh} new search${fresh === 1 ? "" : "es"}, ${reused} reused from the last 30 minutes${errors.length ? `, ${errors.length} failed` : ""})${remaining ? `; ${remaining} more month${remaining > 1 ? "s" : ""} of your window not searched yet` : ""}.${usage && daily ? ` Site-wide flight-data budget: ${Math.max(0, daily - usage.today)} of ${daily} searches left today.` : ""}`
                 : "Sample hunt: no searches were made."}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -107,7 +108,12 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
         <h1 className="mt-1 font-display text-4xl font-bold italic tracking-tight sm:text-5xl">Surprise me.</h1>
         <p className="mt-1 text-lg text-muted">Anywhere in the world. Let the price decide.</p>
         <div className="mt-5">
-          <SurpriseForm initial={{ ...raw, originError: !parsed.ok ? parsed.error : undefined, window: (raw.window as string) in WINDOWS ? raw.window : undefined }} />
+          {/* Validated values, so resubmitting never silently changes the search. */}
+          <SurpriseForm
+            initial={parsed.ok
+              ? { origin: parsed.plan.origin, window: parsed.plan.window, length: parsed.plan.length, depth: parsed.plan.depth, adults: String(parsed.plan.adults), cabin: parsed.plan.cabin, currency: parsed.plan.currency, market: parsed.plan.market, maxPrice: parsed.plan.maxPrice ? String(parsed.plan.maxPrice) : undefined, oneWay: parsed.plan.oneWay ? "1" : undefined, direct: parsed.plan.directOnly ? "1" : undefined }
+              : { origin: typeof raw.origin === "string" ? raw.origin : undefined, originError: parsed.error }}
+          />
         </div>
       </section>
       {body}

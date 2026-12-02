@@ -19,10 +19,10 @@ import { rateLimit } from "@/lib/rate-limit";
 import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
 import { formatDate, formatMoney } from "@/lib/format";
-import { MARKET_LABELS, REGIONS } from "@/lib/types";
+import { MARKET_LABELS } from "@/lib/types";
 import { recordMatchingChecks } from "@/lib/tracking";
 
-export const metadata: Metadata = { title: "Search deals" };
+export const metadata: Metadata = { title: "Search deals", robots: { index: false, follow: false } };
 
 function PublishedSource({ source }: { source: string }) {
   return (
@@ -122,7 +122,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     if (!p || !p.country || p.country === homeCountry || p.country === p.city) return city(c);
     return `${p.city}, ${p.country}`;
   };
-  const toTitle = input_.destinations[0] === "ANY" ? (input_.region ? REGIONS[input_.region].label : "Anywhere") : input_.destinations.map(destTitle).join(" · ");
+  // Regular fare results are not region-filtered, so the title stays "Anywhere"; the region shows in the discovery heading.
+  const toTitle = input_.destinations[0] === "ANY" ? "Anywhere" : input_.destinations.map(destTitle).join(" · ");
   const tripChips = [
     input_.dateMode === "exact"
       ? `${formatDate(input_.departDate!)}${input_.returnDate ? ` – ${formatDate(input_.returnDate)}` : ""}`
@@ -229,7 +230,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               searchBase={Object.fromEntries([...new URLSearchParams(query)].filter(([k]) => !["to", "dateMode", "depart", "return", "from", "until", "tripMin", "tripMax", "oneWay", "compare"].includes(k)))}
             />
           ) : null}
-          {outcome!.notices.filter((n) => !(leads && n.provider === serpapiProvider.name)).map((n, i) => (
+          {outcome!.notices.filter((n) => !(leads && (leads.length || input_.region) && n.provider === serpapiProvider.name)).map((n, i) => (
             <Notice key={i} tone={n.level}>
               {n.message}
             </Notice>

@@ -43,7 +43,7 @@ const PHOTOS: Record<string, { photographer: string; page: string }> = {
 };
 
 // Other airports serving the same city share its photo.
-const ALIASES: Record<string, string> = { HND: "NRT", ORY: "CDG", BVA: "CDG", LGW: "LHR", STN: "LHR", LCY: "LHR", LTN: "LHR", MDW: "ORD", FLL: "MIA", CIA: "FCO", SAW: "IST", DMK: "BKK", AEP: "EZE", VCP: "GRU", CGH: "GRU", DWC: "DXB" };
+const ALIASES: Record<string, string> = { HND: "NRT", ORY: "CDG", LGW: "LHR", STN: "LHR", LCY: "LHR", LTN: "LHR", MDW: "ORD", FLL: "MIA", CIA: "FCO", SAW: "IST", DMK: "BKK", AEP: "EZE", CGH: "GRU", DWC: "DXB" };
 
 export interface DestinationPhoto { src: string; photographer: string; page: string }
 

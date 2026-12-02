@@ -13,12 +13,8 @@ import { input } from "./ui";
 const compact = `${input} w-auto min-h-11 py-2`;
 const chip = (on: boolean) =>
   `inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium transition-colors ${on ? "border-accent bg-accent-soft text-accent-strong" : "border-line text-muted hover:border-accent hover:text-ink"}`;
-// Thursday–Saturday departures with up to 3 nights read as a weekend away.
-const isWeekend = (l: ExploreLead) => {
-  const day = new Date(`${l.departDate}T00:00:00Z`).getUTCDay();
-  const nights = l.returnDate ? (Date.parse(l.returnDate) - Date.parse(l.departDate)) / 86_400_000 : 0;
-  return day >= 4 && day <= 6 && nights >= 1 && nights <= 3;
-};
+// Leaving Thursday to Saturday, so a trip can start with a weekend.
+const isWeekend = (l: ExploreLead) => [4, 5, 6].includes(new Date(`${l.departDate}T00:00:00Z`).getUTCDay());
 const LENGTHS = [
   { label: "Weekend", min: 2, max: 3 },
   { label: "1 week", min: 5, max: 8 },
@@ -61,13 +57,13 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
     <section aria-labelledby="disc-h" className="grid gap-4" data-testid="discovery">
       <div>
         <h2 id="disc-h" className="text-2xl font-bold">Where you could go{region ? ` in ${REGIONS[region].label}` : ""}</h2>
-        <p className="text-sm text-muted">{leads.length} destinations from Google Flights Explore{monthNote ? ` · ${monthNote}` : ""}</p>
+        <p className="text-sm text-muted">{shown.length === leads.length ? leads.length : `${shown.length} of ${leads.length}`} destinations from Google Flights Explore{monthNote ? ` · ${monthNote}` : ""}</p>
       </div>
 
       <nav aria-label="Regions" className="chip-row -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Link href={withParams({ region: undefined })} aria-current={!region ? "page" : undefined} className={chip(!region)}>Anywhere</Link>
+        <Link href={withParams({ region: undefined })} rel="nofollow" aria-current={!region ? "page" : undefined} className={chip(!region)}>Anywhere</Link>
         {REGION_CODES.map((r) => (
-          <Link key={r} href={withParams({ region: r })} aria-current={region === r ? "page" : undefined} className={chip(region === r)}>{REGIONS[r].label}</Link>
+          <Link key={r} href={withParams({ region: r })} rel="nofollow" aria-current={region === r ? "page" : undefined} className={chip(region === r)}>{REGIONS[r].label}</Link>
         ))}
       </nav>
 
@@ -76,7 +72,7 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
           <div role="group" aria-label="Trip length" className="flex flex-wrap gap-2">
             {LENGTHS.map((t) => {
               const on = params.get("tripMin") === String(t.min) && params.get("tripMax") === String(t.max);
-              return <Link key={t.label} href={withParams({ tripMin: String(t.min), tripMax: String(t.max) })} aria-current={on ? "true" : undefined} className={chip(on)}>{t.label}</Link>;
+              return <Link key={t.label} rel="nofollow" href={withParams({ tripMin: String(t.min), tripMax: String(t.max) })} aria-current={on ? "true" : undefined} className={chip(on)}>{t.label}</Link>;
             })}
           </div>
         )}
@@ -126,7 +122,7 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
                     <p className="shrink-0 rounded-full bg-canvas/80 px-3 py-1 font-display text-lg font-bold text-ink">{formatMoney(l.price, l.currency)}</p>
                   </div>
                   {photo && (
-                    <a href={photo.page} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-white/85 hover:underline">
+                    <a href={photo.page} target="_blank" rel="noopener noreferrer" aria-label={`Photo by ${photo.photographer} on Unsplash (opens in a new tab)`} className="absolute right-2 top-2 inline-flex min-h-6 items-center rounded bg-black/55 px-2 text-[11px] text-white/90 hover:underline">
                       {photo.photographer} / Unsplash
                     </a>
                   )}
@@ -139,7 +135,7 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
                   <p className="text-xs text-muted">
                     {[l.stops === 0 ? "Nonstop" : l.stops ? `${l.stops} stop${l.stops > 1 ? "s" : ""}` : null, formatDuration(l.durationMinutes), l.airline].filter(Boolean).join(" · ")}
                   </p>
-                  <Link href={check(l)} aria-label={`Check live fares to ${l.name}`} className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
+                  <Link href={check(l)} rel="nofollow" aria-label={`Check live fares to ${l.name}`} className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
                     <Icon name="search" className="size-4" /> Check live fares
                   </Link>
                 </div>

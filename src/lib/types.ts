@@ -221,7 +221,7 @@ export const REGIONS = {
   europe: { label: "Europe", areaId: "/m/02j9z" },
   caribbean: { label: "Caribbean", areaId: "/m/0261m" },
   latam: { label: "South America", areaId: "/m/06n3y" },
-  central: { label: "Central America & Mexico", areaId: "/m/01tzh" },
+  central: { label: "Central America", areaId: "/m/01tzh" },
   northam: { label: "North America", areaId: "/m/059g4" },
   asia: { label: "Asia", areaId: "/m/0j0k" },
   mideast: { label: "Middle East", areaId: "/m/04wsz" },

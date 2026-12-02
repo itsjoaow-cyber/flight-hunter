@@ -93,6 +93,8 @@ export interface Deal {
   carrier?: string;
   /** Marketing flight numbers of the outbound (e.g. "B6 1057"), when the provider reports them. */
   flightNumbers?: string[];
+  /** Ordered identities from the selected supplier itinerary. */
+  segmentKeys?: string[];
   /** Local outbound departure / final arrival times ("HH:MM"), when the provider reports them. */
   departTime?: string;
   arriveTime?: string;

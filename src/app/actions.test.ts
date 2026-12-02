@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signToken } from "@/lib/auth/sign";
 import { ProviderError } from "@/lib/providers/types";
@@ -155,6 +156,22 @@ describe("refreshOffer", () => {
 
 
 describe("checkAirlineBooking cache", () => {
+  it("carries the selected return segments through the signed booking action", async () => {
+    const offer = makeDeal({ provider: "serpapi", dataKind: "live" });
+    const segment = { flight: "AA 1", segmentKey: "return-segment" };
+    mocks.listSerpReturns.mockResolvedValue([{ segments: [segment], bookingToken: "return_token_123", price: 600 }]);
+    const fd = form(signed(offer));
+    const choices = await checkAirlineBooking({}, fd);
+    fd.set("ret", choices.returns![0].token);
+    mocks.checkSerpBooking.mockRejectedValue(new ProviderError("unavailable", "The return flights changed"));
+    const result = await checkAirlineBooking(choices, fd);
+    expect(mocks.checkSerpBooking).toHaveBeenCalledWith(offer, expect.anything(), expect.objectContaining({
+      bookingToken: "return_token_123", flights: ["AA 1"], segmentKeys: ["return-segment"],
+    }));
+    expect(result.error).toMatch(/return flights changed/);
+    expect(result.check).toBeUndefined();
+  });
+
   it("expires before the checkout handoff so a refresh cannot reuse an expired quote", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-01T16:00:00.000Z"));
@@ -201,14 +218,15 @@ describe("checkAirlineBooking cache", () => {
 
 describe("checkTwinBooking", () => {
   const serp = (market: "us" | "br", extra: Partial<Deal> = {}) =>
-    makeDeal({ provider: "serpapi", dataKind: "live", market, origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08", flightNumbers: ["AA 1444", "AA 616"], providerRef: `d:${uniq()}tokenxx`, ...extra });
+    makeDeal({ provider: "serpapi", dataKind: "live", market, origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08", flightNumbers: ["AA 1444", "AA 616"], segmentKeys: ["out1", "out2"], providerRef: `d:${uniq()}tokenxx`, ...extra });
   const twinForm = (a: Deal, b: Deal, flights: string) => {
     const fd = form(signed(a));
     fd.set("twin", signed(b));
     fd.set("flights", flights);
+    fd.set("ret", signToken("serp-return", JSON.stringify({ quoteKey: createHash("sha256").update(JSON.stringify(a)).digest("hex"), segmentKeys: ["AA 1293", "AA 1357"] })));
     return fd;
   };
-  const seg = (flight: string) => ({ flight, airline: "American", from: "X", to: "Y", depart: "2027-03-08 15:45", arrive: "18:00" });
+  const seg = (flight: string) => ({ flight, segmentKey: flight, airline: "American", from: "X", to: "Y", depart: "2027-03-08 15:45", arrive: "18:00" });
 
   it("checks the same picked return in the other market with at most two supplier calls", async () => {
     mocks.listSerpReturns.mockResolvedValue([
@@ -219,7 +237,7 @@ describe("checkTwinBooking", () => {
     const twin = serp("br");
     const r = await checkTwinBooking({}, twinForm(serp("us"), twin, "AA 1444,AA 616,AA 1293,AA 1357"));
     expect(r).toEqual({ check: { market: "br" } });
-    expect(mocks.checkSerpBooking).toHaveBeenCalledWith(twin, expect.anything(), { bookingToken: "picked", price: 610, flights: ["AA 1293", "AA 1357"] });
+    expect(mocks.checkSerpBooking).toHaveBeenCalledWith(twin, expect.anything(), { bookingToken: "picked", price: 610, flights: ["AA 1293", "AA 1357"], segmentKeys: ["AA 1293", "AA 1357"] });
     expect(mocks.listSerpReturns).toHaveBeenCalledTimes(1);
   });
 

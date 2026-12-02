@@ -94,8 +94,7 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
           <form
             method="post"
             action={GOOGLE_BOOKING_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+            // Same tab on purpose: in-app browsers and some popup handlers reopen a new tab as a GET, dropping the POST body (Google 404).
             className="mt-2"
             onSubmit={(event) => {
               if (!expiresAt || Date.now() < Date.parse(expiresAt)) return;
@@ -106,8 +105,7 @@ function FareOption({ o, currency, adults, handoffActive, expiresAt, onExpired, 
             <input type="hidden" name="u" value={o.handoffToken} />
             <button type="submit" className={`${btn.primary} w-full sm:w-auto`}>
               Continue to {o.seller}
-              <span aria-hidden>↗</span>
-              <span className="sr-only"> (opens in a new tab)</span>
+              <span aria-hidden>→</span>
             </button>
           </form>
         ) : (
@@ -311,7 +309,7 @@ export function BookingCheckView({ c, expired, expiresAt, onExpired, extra }: { 
               </details>
             )}
             <p className="text-xs text-muted">
-              Opens the airline&apos;s cart in a new tab with these flights through Google&apos;s booking link. Google shows whole-unit prices, so the airline&apos;s total can differ by cents. Check the total there before paying.
+              Takes you to the airline&apos;s cart with these flights through Google&apos;s booking link. Google shows whole-unit prices, so the airline&apos;s total can differ by cents. Check the total there before paying.
             </p>
           </div>
         ) : (

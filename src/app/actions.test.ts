@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signToken } from "@/lib/auth/sign";
 import { ProviderError } from "@/lib/providers/types";
@@ -201,14 +202,15 @@ describe("checkAirlineBooking cache", () => {
 
 describe("checkTwinBooking", () => {
   const serp = (market: "us" | "br", extra: Partial<Deal> = {}) =>
-    makeDeal({ provider: "serpapi", dataKind: "live", market, origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08", flightNumbers: ["AA 1444", "AA 616"], providerRef: `d:${uniq()}tokenxx`, ...extra });
+    makeDeal({ provider: "serpapi", dataKind: "live", market, origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08", flightNumbers: ["AA 1444", "AA 616"], segmentKeys: ["out1", "out2"], providerRef: `d:${uniq()}tokenxx`, ...extra });
   const twinForm = (a: Deal, b: Deal, flights: string) => {
     const fd = form(signed(a));
     fd.set("twin", signed(b));
     fd.set("flights", flights);
+    fd.set("ret", signToken("serp-return", JSON.stringify({ quoteKey: createHash("sha256").update(JSON.stringify(a)).digest("hex"), segmentKeys: ["AA 1293", "AA 1357"] })));
     return fd;
   };
-  const seg = (flight: string) => ({ flight, airline: "American", from: "X", to: "Y", depart: "2027-03-08 15:45", arrive: "18:00" });
+  const seg = (flight: string) => ({ flight, segmentKey: flight, airline: "American", from: "X", to: "Y", depart: "2027-03-08 15:45", arrive: "18:00" });
 
   it("checks the same picked return in the other market with at most two supplier calls", async () => {
     mocks.listSerpReturns.mockResolvedValue([
@@ -219,7 +221,7 @@ describe("checkTwinBooking", () => {
     const twin = serp("br");
     const r = await checkTwinBooking({}, twinForm(serp("us"), twin, "AA 1444,AA 616,AA 1293,AA 1357"));
     expect(r).toEqual({ check: { market: "br" } });
-    expect(mocks.checkSerpBooking).toHaveBeenCalledWith(twin, expect.anything(), { bookingToken: "picked", price: 610, flights: ["AA 1293", "AA 1357"] });
+    expect(mocks.checkSerpBooking).toHaveBeenCalledWith(twin, expect.anything(), { bookingToken: "picked", price: 610, flights: ["AA 1293", "AA 1357"], segmentKeys: ["AA 1293", "AA 1357"] });
     expect(mocks.listSerpReturns).toHaveBeenCalledTimes(1);
   });
 

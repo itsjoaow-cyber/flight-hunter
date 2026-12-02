@@ -29,7 +29,7 @@ const option = (over: Record<string, unknown> = {}) => ({
 const booking = (options: unknown[], params: { adults: number; currency: string } = { adults: 2, currency: "USD" }) => ({
   search_parameters: params, selected_flights: [{ flights: [out] }, { flights: [back] }], booking_options: options,
 });
-const pick = { bookingToken: "book_tok_1011", price: 1011, flights: ["B6 1058"] };
+const pick = { bookingToken: "book_tok_1011", price: 1011, flights: ["B6 1058"], segmentKeys: [JSON.stringify(["B6 1058", "AUA", back.departure_airport.time, "JFK", back.arrival_airport.time])] };
 const returns = { best_flights: [{ flights: [back], price: 1200, booking_token: "pricier_tok_1200" }, { flights: [back], price: 1011, booking_token: "book_tok_1011" }] };
 
 function stubSerp(...bodies: unknown[]) {
@@ -137,6 +137,34 @@ describe("SerpApi Google Flights", () => {
       stubSerp({ ...booking([option()]), selected_flights: legs });
       await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
     }
+  });
+
+  it("rejects a substituted connection airport and a retimed picked return", async () => {
+    const first = seg("B6 1", "JFK", "CLT", "2027-03-05 07:00", "2027-03-05 09:00");
+    const second = seg("B6 2", "CLT", "AUA", "2027-03-05 10:00", "2027-03-05 15:18");
+    const chosen = mapSerpItinerary({ flights: [first, second], price: 1011, departure_token: "dep_token_abc123" },
+      { input, depart: input.departDate!, ret: input.returnDate, fetchedAt: "x" })!;
+    stubSerp({ ...booking([option()]), selected_flights: [{ flights: [
+      { ...first, arrival_airport: { ...first.arrival_airport, id: "MIA" } },
+      { ...second, departure_airport: { ...second.departure_airport, id: "MIA" } },
+    ] }, { flights: [back] }] });
+    await expect(checkSerpBooking(chosen, AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
+    stubSerp({ ...booking([option()]), selected_flights: [{ flights: [out] }, { flights: [
+      { ...back, departure_airport: { ...back.departure_airport, time: "2027-03-08 17:45" } },
+    ] }] });
+    await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/return flights changed/);
+  });
+
+  it("rejects changed departure times, arrival dates and legacy selections", async () => {
+    for (const changed of [
+      { ...out, departure_airport: { ...out.departure_airport, time: "2027-03-05 11:30" } },
+      { ...out, arrival_airport: { ...out.arrival_airport, time: "2027-03-06 15:18" } },
+    ]) {
+      stubSerp({ ...booking([option()]), selected_flights: [{ flights: [changed] }, { flights: [back] }] });
+      await expect(checkSerpBooking(deal(), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
+    }
+    stubSerp(booking([option()]));
+    await expect(checkSerpBooking(deal({ segmentKeys: undefined }), AbortSignal.timeout(1000), pick)).rejects.toThrow(/flights changed/);
   });
 
   it("requires matching cabin evidence on every leg before offering checkout", async () => {

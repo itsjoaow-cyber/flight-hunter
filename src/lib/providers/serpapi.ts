@@ -92,6 +92,7 @@ export function mapSerpItinerary(it: SerpItinerary, ctx: { input: SearchInput; d
     durationMinutes: it.total_duration,
     carrier: [...new Set(segs.map((s) => s.airline))].join(" + "),
     flightNumbers,
+    segmentKeys: segs.map(segmentKey),
     departTime: minutes(segs[0].departure_airport.time),
     arriveTime: minutes(segs.at(-1)!.arrival_airport.time),
     arriveDayOffset: Math.round((Date.parse(segs.at(-1)!.arrival_airport.time.slice(0, 10)) - Date.parse(segs[0].departure_airport.time.slice(0, 10))) / 86_400_000) || undefined,
@@ -145,7 +146,7 @@ export const serpapiProvider: FlightProvider = {
   },
 };
 
-export interface BookingSegment { flight: string; airline: string; from: string; to: string; depart: string; arrive: string }
+export interface BookingSegment { segmentKey?: string; flight: string; airline: string; from: string; to: string; depart: string; arrive: string }
 export interface BookingOption {
   seller: string;
   /** SerpApi's flag that the seller is the airline itself. */
@@ -171,7 +172,15 @@ export interface BookingCheck {
   notes: string[];
 }
 
+function segmentKey(segment: SerpSegment): string {
+  const { flight_number: flight, departure_airport: from, arrival_airport: to } = segment;
+  const timestamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+  if (!flight || !from.id || !to.id || !timestamp.test(from.time) || !timestamp.test(to.time)) return "";
+  return JSON.stringify([flight, from.id, from.time, to.id, to.time]);
+}
+
 const toSegment = (s: SerpSegment): BookingSegment => ({
+  segmentKey: segmentKey(s),
   flight: s.flight_number,
   airline: s.airline,
   from: s.departure_airport.id,
@@ -236,7 +245,7 @@ export async function listSerpReturns(deal: Deal, signal: AbortSignal): Promise<
  * Fresh booking options for the itinerary, checked against the search. Round trips need the return
  * the traveller picked (`ret`, from listSerpReturns, verified by the caller).
  */
-export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { bookingToken: string; price: number; flights: string[] }): Promise<BookingCheck> {
+export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { bookingToken: string; price: number; flights: string[]; segmentKeys?: string[] }): Promise<BookingCheck> {
   const ref = serpRef(deal);
   if (ref.kind === "d" && (!ret || !TOKEN_RE.test(ret.bookingToken))) throw new ProviderError("bad_request", "Choose a return flight first");
   const notes: string[] = [];
@@ -245,14 +254,14 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
   if (!legs.length) throw new ProviderError("unavailable", "This itinerary is no longer offered");
   if (legs.length !== (deal.returnDate ? 2 : 1))
     throw new ProviderError("unavailable", "The flights changed since the search");
-  function matchesLeg(segments: BookingSegment[], flights: string[] | undefined, from: string, to: string, day: string) {
+  function matchesLeg(segments: BookingSegment[], flights: string[] | undefined, keys: string[] | undefined, from: string, to: string, day: string) {
     return flights?.length === segments.length && segments.length > 0 &&
-      segments.every((segment, i) => segment.flight === flights[i]) &&
+      keys?.length === segments.length && segments.every((segment, i) => segment.flight === flights[i] && !!segment.segmentKey && segment.segmentKey === keys[i]) &&
       segments[0].from === from && segments.at(-1)?.to === to && segments[0].depart.slice(0, 10) === day;
   }
-  if (!matchesLeg(legs[0], deal.flightNumbers, deal.origin, deal.destination, deal.departDate))
+  if (!matchesLeg(legs[0], deal.flightNumbers, deal.segmentKeys, deal.origin, deal.destination, deal.departDate))
     throw new ProviderError("unavailable", "The flights changed since the search");
-  if (deal.returnDate && !matchesLeg(legs[1], ret?.flights, deal.returnOrigin ?? deal.destination,
+  if (deal.returnDate && !matchesLeg(legs[1], ret?.flights, ret?.segmentKeys, deal.returnOrigin ?? deal.destination,
     deal.returnDestination ?? deal.origin, deal.returnDate))
     throw new ProviderError("unavailable", "The return flights changed since you picked them");
   if (body.selected_flights?.some(leg => !matchesCabin(leg.flights, deal.cabin)))

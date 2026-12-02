@@ -192,7 +192,7 @@ function useQuoteExpiry(c: BookingCheck | undefined, receivedAt: number | undefi
   return { expiresAt, expired: Boolean(expiresAt && expiredAt === expiresAt), expire: () => expiresAt && setExpiredAt(expiresAt) };
 }
 
-function MarketCompare({ token, twin, primary, primaryMarket }: { token: string; twin: { token: string; market: Market }; primary: BookingCheck; primaryMarket: Market }) {
+function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked?: string; token: string; twin: { token: string; market: Market }; primary: BookingCheck; primaryMarket: Market }) {
   const [state, action] = useActionState(stamped(checkTwinBooking), {} as TwinCheckState & { receivedAt?: number });
   const t = state.check;
   const { expiresAt, expired, expire } = useQuoteExpiry(t, state.receivedAt);
@@ -204,6 +204,7 @@ function MarketCompare({ token, twin, primary, primaryMarket }: { token: string;
         <form action={action}>
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="twin" value={twin.token} />
+          {picked && <input type="hidden" name="ret" value={picked} />}
           <input type="hidden" name="flights" value={primary.segments.map((s) => s.flight).join()} />
           <Submit variant="secondary" pendingLabel={`Checking ${lb} market… (~10s)`}>{expired ? `Refresh ${lb} prices` : `Compare with ${lb} market`}</Submit>
           <p className="mt-1 text-xs text-muted">Checks these exact flights in the {lb} market, in {primary.currency}: up to 2 more searches.</p>
@@ -272,7 +273,7 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
       {state.returns && <ReturnPicker state={state} token={token} action={action} currency={currency} searchedPrice={searchedPrice} />}
       {c && (
         <BookingCheckView c={c} expired={expired} expiresAt={expiresAt} onExpired={expire}
-          extra={twin && <MarketCompare key={c.checkedAt} token={token} twin={twin} primary={c} primaryMarket={c.market} />} />
+          extra={twin && <MarketCompare picked={state.picked} key={c.checkedAt} token={token} twin={twin} primary={c} primaryMarket={c.market} />} />
       )}
     </div>
   );

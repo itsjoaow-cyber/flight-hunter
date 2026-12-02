@@ -10,8 +10,9 @@ import { serpAccount } from "@/lib/usage/serpapi-account";
 export const metadata: Metadata = { title: "Provider usage", robots: { index: false, follow: false } };
 
 async function isAdmin(): Promise<boolean> {
-  // Demo auth only means Supabase is not configured: allow it for a signed-in demo user in development, never in production.
-  if (isDemoAuth()) return process.env.NODE_ENV !== "production" && Boolean(await getSession());
+  // Demo auth only means Supabase is not configured: allow it for a signed-in demo user in development. A production build
+  // in demo mode (e.g. a local test server) needs an explicit opt-in, never a guess from the Host header.
+  if (isDemoAuth()) return (process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_ADMIN === "1") && Boolean(await getSession());
   const email = (await getSession())?.user.email?.toLowerCase();
   const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return Boolean(email && admins.includes(email));

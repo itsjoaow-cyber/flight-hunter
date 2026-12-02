@@ -40,10 +40,18 @@ export function TripCalendar({ initial, flexible, oneWay, errors }: {
   const days = date(moveMonth(month, 1)).getTime() - first.getTime();
   const rangeEnd = pickingEnd && hover ? hover : end;
   const grid = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
   // Single tab stop in the grid: the date being edited when it is in view, else the first enabled day.
   const wanted = pickingEnd ? end : start;
   const inMonth = (d: string) => d.slice(0, 7) === month.slice(0, 7);
   const focusDay = inMonth(wanted) && wanted >= earliest && wanted <= latest ? wanted : earliest > month ? earliest : month;
+
+  useEffect(() => {
+    if (active === null) return;
+    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setActive(null); };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [active]);
 
   // Move focus into the grid when the panel opens or switches to picking the return date.
   useEffect(() => {
@@ -79,7 +87,8 @@ export function TripCalendar({ initial, flexible, oneWay, errors }: {
     setHover("");
   }
 
-  return <section className="trip-calendar" aria-label="Travel dates" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setActive(null); }}>
+  // Close on a click or tab outside. Not on a bare blur: a month button that becomes disabled (reaching this month) drops focus too.
+  return <section ref={root} className="trip-calendar" aria-label="Travel dates" onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setActive(null); }}>
     <div className="trip-date-fields" ref={fields}>
       {names.slice(0, paired ? 2 : 1).map((name, i) => {
         const value = i ? end : start;

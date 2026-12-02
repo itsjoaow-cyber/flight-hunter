@@ -334,3 +334,10 @@ Branch `feat/nip-hunter-brand`, stacked on `fix/airport-country-search` (#8). Ow
 - `src/assets/paris-night.jpg`: Kiarash Mansouri, Unsplash License (https://unsplash.com/photos/o82VrILeiPo), downloaded at 2400×1600 (463 KB). Served through `next/image` (blur placeholder, responsive sizes). Credit shown at the hero's bottom-right.
 - **Risk accepted by the owner:** SETE claims rights over images of the illuminated Eiffel Tower used commercially. Revisit (ask SETE, or swap to a dusk/Haussmann shot) before commercial launch.
 - On desktop the photo is 155% wide, offset so the tower sits right of the search panel; phones show it centred behind the glass panel. Replaced the vector `paris-night.tsx` scene; kept a dashed flight path + plane overlay.
+
+## Session stop (usage limit, 2026-12-01)
+- `feat/mobile-results`: Inter + Exo 2 (OFL) fonts, redesigned fare cards and airline checkout (BookingCheckView, verification checklist, flight timeline), dev-only `/dev/checkout-preview`, `docs/inventory-sources.md`. Independent review fixes applied (honest header/baggage/before-bags wording, ribbon says "Lowest of these results" when filtered). `npm run check` exit 0 (106 tests). CI and merge still pending.
+- `feat/usage-ledger` (built by a Claude agent): ledger, budgets (SERPAPI_DAILY_BUDGET=20, SERPAPI_MONTHLY_BUDGET=230), in-flight dedup, `/admin/usage`. Agent reports check passed (114 tests). **Not yet independently reviewed or merged.**
+- `feat/price-tracking`: a Claude agent was still building it when the session stopped; check whether the branch was pushed.
+- `feat/discovery-v2` (local WIP commit, not pushed): 37 Unsplash destination photos in `public/destinations/` (credits in the scratch list; add a credits module), region support (`region` param → Explore `arrival_area_id`; kgmids unverified, needs one live call per region). UI not built yet.
+- Next: CI + merge feat/mobile-results; review + merge usage ledger; review price tracking; finish discovery v2; savings engine (one-way pairs vs round trip).

@@ -5,7 +5,17 @@ import { OfflineBanner } from "@/components/offline-banner";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
-const geistSans = localFont({ src: "../../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2", variable: "--font-geist-sans", weight: "100 900", display: "swap" });
+// Inter (body) and Exo 2 (display, logo) are SIL OFL 1.1 fonts; licences in src/fonts.
+const inter = localFont({ src: "../fonts/inter-latin-wght.woff2", variable: "--font-inter", weight: "100 900", display: "swap" });
+const exo2 = localFont({
+  src: [
+    { path: "../fonts/exo2-latin-wght.woff2", style: "normal" },
+    { path: "../fonts/exo2-latin-wght-italic.woff2", style: "italic" },
+  ],
+  variable: "--font-exo2",
+  weight: "100 900",
+  display: "swap",
+});
 const geistMono = localFont({ src: "../../node_modules/next/dist/next-devtools/server/font/geist-mono-latin.woff2", variable: "--font-geist-mono", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
@@ -22,7 +32,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${geistSans.variable} ${geistMono.variable} flex min-h-dvh flex-col font-sans`}>
+      <body className={`${inter.variable} ${exo2.variable} ${geistMono.variable} flex min-h-dvh flex-col font-sans`}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-surface focus:px-4 focus:py-2 focus:text-ink focus:shadow">
           Skip to content
         </a>

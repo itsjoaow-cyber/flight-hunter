@@ -98,10 +98,26 @@ function Itinerary({ deal }: { deal: Deal }) {
   );
 }
 
-export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: string; footer?: ReactNode; aside?: ReactNode }) {
+/** Airline monogram from the first flight number (no airline logos: those are trademarks). */
+function AirlineMark({ deal }: { deal: Deal }) {
+  const code = deal.flightNumbers?.[0]?.split(" ")[0] ?? deal.carrier?.slice(0, 2).toUpperCase();
+  if (!code) return null;
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-soft font-display text-sm font-bold italic text-accent-strong ring-1 ring-line">{code}</span>
+      <span className="truncate text-sm font-semibold">{deal.carrier ?? code}</span>
+    </div>
+  );
+}
+
+export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; href?: string; footer?: ReactNode; aside?: ReactNode; ribbon?: string }) {
   const perTraveller = perTravellerAverage(deal.priceTotal, deal.adults);
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
+    <article className={`rounded-3xl border bg-surface p-4 shadow-lg shadow-black/20 transition-colors hover:border-accent/40 sm:p-5 ${ribbon ? "border-accent/40" : "border-line"}`}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <AirlineMark deal={deal} />
+        {ribbon && <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-[#021022]">{ribbon}</span>}
+      </div>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <Itinerary deal={deal} />
         <div className="ml-auto flex items-baseline gap-2 text-right sm:block">
@@ -109,7 +125,7 @@ export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: str
             {priceLabel(deal)}
             {perTraveller != null && <span className="block">{formatMoney(perTraveller, deal.currency)} each</span>}
           </div>
-          <p className="text-2xl font-bold tracking-tight">
+          <p className="font-display text-3xl font-bold tracking-tight">
             {deal.priceIsEstimate && deal.provider !== "serpapi" && <span className="text-base font-medium text-muted">≈</span>}
             {formatMoney(deal.priceTotal, deal.currency)}
           </p>
@@ -131,7 +147,6 @@ export function DealCard({ deal, href, footer, aside }: { deal: Deal; href?: str
             {deal.notable.percentBelow}% below similar results
           </Badge>
         )}
-        {deal.carrier && <Badge>{deal.carrier}</Badge>}
         {deal.flightNumbers?.length ? <Badge>{deal.flightNumbers.join(" · ")}</Badge> : null}
         <Badge>{deal.cabin.replace("_", " ")}</Badge>
       </div>

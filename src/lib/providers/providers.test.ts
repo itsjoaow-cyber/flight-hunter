@@ -301,6 +301,62 @@ describe("runSearch orchestration", () => {
   });
 });
 
+describe("runSearch caching", () => {
+  const counted = (id: string, deals: () => Deal[] | Promise<Deal[]>) => {
+    const search = vi.fn(async () => deals());
+    return { p: fake({ id, name: id, search }), search };
+  };
+
+  it("reuses one provider fetch for searches that differ only by budget, compare market, region or key order", async () => {
+    const a = counted("ca", () => [mk("e1", 90), mk("e2", 300), mk("u1", 999, { currency: "USD" })]);
+    const b = counted("cb", () => [mk("e3", 150)]);
+    const base = { ...input, departDate: "2027-04-01", returnDate: "2027-04-05" };
+    const loose = await runSearch(base, [a.p, b.p]);
+    const tight = await runSearch({ maxPrice: 100, ...base, compareMarket: "gb", region: "europe" } as SearchInput, [a.p, b.p]);
+    const reordered = await runSearch(Object.fromEntries(Object.entries(base).reverse()) as unknown as SearchInput, [a.p, b.p]);
+    expect(a.search).toHaveBeenCalledTimes(1);
+    expect(b.search).toHaveBeenCalledTimes(1);
+    expect(loose.deals.map((d) => d.id).sort()).toEqual(["e1", "e2", "e3", "u1"]);
+    expect(tight.deals.map((d) => d.id).sort()).toEqual(["e1", "u1"]);
+    expect(reordered.deals).toHaveLength(4);
+    // The budget notice reflects each call's own maxPrice.
+    expect(loose.notices.some((n) => n.message.includes("budget"))).toBe(false);
+    expect(tight.notices.some((n) => n.message.includes("budget"))).toBe(true);
+    // A provider-visible change still fetches again.
+    await runSearch({ ...base, adults: 3 }, [a.p, b.p]);
+    expect(a.search).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares one in-flight fetch between concurrent identical searches", async () => {
+    let release!: (d: Deal[]) => void;
+    const a = counted("cc", () => new Promise<Deal[]>((r) => (release = r)));
+    const q = { ...input, departDate: "2027-04-02", returnDate: "2027-04-06" };
+    const both = Promise.all([runSearch(q, [a.p]), runSearch({ ...q }, [a.p])]);
+    await Promise.resolve();
+    release([mk("x", 100)]);
+    const [one, two] = await both;
+    expect(a.search).toHaveBeenCalledTimes(1);
+    expect(one.deals.map((d) => d.id)).toEqual(["x"]);
+    expect(two.deals.map((d) => d.id)).toEqual(["x"]);
+  });
+
+  it("doesn't cache a total failure, so a retry asks the provider again", async () => {
+    let fail = true;
+    const a = counted("cd", () => {
+      if (fail) throw new ProviderError("unavailable", "cd is temporarily unavailable");
+      return [mk("ok", 100)];
+    });
+    const q = { ...input, departDate: "2027-04-03", returnDate: "2027-04-07" };
+    const first = await runSearch(q, [a.p]);
+    expect(first.deals).toEqual([]);
+    expect(first.coverage[0].status).toBe("failed");
+    fail = false;
+    const second = await runSearch(q, [a.p]);
+    expect(a.search).toHaveBeenCalledTimes(2);
+    expect(second.deals.map((d) => d.id)).toEqual(["ok"]);
+  });
+});
+
 describe("perTravellerAverage", () => {
   it("averages a party total to cents without changing it, and skips single travellers", () => {
     expect(perTravellerAverage(1010.88, 2)).toBe(505.44);

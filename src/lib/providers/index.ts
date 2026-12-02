@@ -49,16 +49,42 @@ export function activeProviders(all: FlightProvider[] = REAL_PROVIDERS): { provi
   return real.length ? { providers: real, demo: false } : { providers: [demoProvider], demo: true };
 }
 
-// shortcut: per-process cache, so each server instance caches separately; move to a shared KV if traffic grows.
-const g = globalThis as unknown as { __fhCache?: Map<string, { at: number; value: SearchOutcome }> };
-const cache = (g.__fhCache ??= new Map());
+interface Fetched {
+  deals: Deal[];
+  notices: Notice[];
+  runnable: FlightProvider[];
+  skipped: Map<string, string>;
+  failed: Map<string, string>;
+}
 
-export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL_PROVIDERS): Promise<SearchOutcome> {
-  const { providers, demo } = activeProviders(all);
-  const key = JSON.stringify([input, providers.map((p) => p.id)]);
+// shortcut: per-process cache, so each server instance caches separately; move to a shared KV if traffic grows.
+// Holds the in-flight promise so concurrent identical searches share one set of provider calls.
+const g = globalThis as unknown as { __fhFetchCache?: Map<string, { at: number; value: Promise<Fetched> }> };
+const cache = (g.__fhFetchCache ??= new Map());
+
+/** Only fields providers actually receive; maxPrice/compareMarket/region are applied (or used) outside the fetch. Key order doesn't matter. */
+function fetchKey(input: SearchInput, providers: FlightProvider[]): string {
+  const sent = { ...input, maxPrice: undefined, compareMarket: undefined, region: undefined };
+  return JSON.stringify([sent, providers.map((p) => p.id)], Object.keys(sent).sort());
+}
+
+function cachedFetch(input: SearchInput, providers: FlightProvider[]): Promise<Fetched> {
+  const key = fetchKey(input, providers);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+  const now = Date.now();
+  for (const [k, v] of cache) if (now - v.at >= CACHE_TTL_MS) cache.delete(k); // keeps the map from growing forever
+  const entry = { at: now, value: fetchDeals(input, providers) };
+  cache.set(key, entry);
+  const drop = () => void (cache.get(key) === entry && cache.delete(key));
+  // Don't cache total failures, so a retry actually retries.
+  entry.value.then((f) => {
+    if (!f.deals.length && f.failed.size) drop();
+  }, drop);
+  return entry.value;
+}
 
+async function fetchDeals(input: SearchInput, providers: FlightProvider[]): Promise<Fetched> {
   const notices: Notice[] = [];
   const skipped = new Map<string, string>();
   const failed = new Map<string, string>();
@@ -79,7 +105,7 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     notices.push({ provider: "NIP Hunter", level: "warning", message: "No configured provider supports this combination. Try specific destinations or economy." });
 
   const settled = await Promise.allSettled(runnable.map((p) => p.search(input, AbortSignal.timeout(PROVIDER_TIMEOUT_MS))));
-  let deals: Deal[] = [];
+  const deals: Deal[] = [];
   settled.forEach((r, i) => {
     const p = runnable[i];
     if (r.status === "fulfilled") deals.push(...r.value);
@@ -90,11 +116,19 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
       notices.push({ provider: p.name, level: "error", message: msg });
     }
   });
-  if (settled.some((r) => r.status === "rejected") && deals.length)
+  if (failed.size && deals.length)
     notices.push({ provider: "NIP Hunter", level: "warning", message: "Showing partial results: at least one provider did not respond." });
 
   // Same offer can come back from overlapping requests.
-  deals = [...new Map(deals.map((d) => [d.id, d])).values()];
+  return { deals: [...new Map(deals.map((d) => [d.id, d])).values()], notices, runnable, skipped, failed };
+}
+
+export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL_PROVIDERS): Promise<SearchOutcome> {
+  const { providers, demo } = activeProviders(all);
+  const fetched = await cachedFetch(input, providers);
+  const { runnable, skipped, failed } = fetched;
+  const notices = [...fetched.notices];
+  let deals = fetched.deals;
 
   // Keep only fares that use the airports the user picked. Providers may widen a code
   // (Duffel treats LAX as a city incl. ONT/VNY); we never let one airport stand in for another.
@@ -144,10 +178,7 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     return { id, name, kind, status, reason: skipped.get(id) ?? failed.get(id), results, carriers };
   });
 
-  const value: SearchOutcome = { deals, notices, providers: runnable.map(({ id, name, kind }) => ({ id, name, kind })), coverage, demo };
-  // Don't cache total failures, so a retry actually retries.
-  if (deals.length || !settled.some((r) => r.status === "rejected")) cache.set(key, { at: Date.now(), value });
-  return value;
+  return { deals, notices, providers: runnable.map(({ id, name, kind }) => ({ id, name, kind })), coverage, demo };
 }
 
 export function providerStatus() {

@@ -34,6 +34,8 @@ export default async function CheckoutPreview() {
       { seller: "American", airline: true, fareBrand: "Basic Economy", price: 627, baggage: ["1 free carry-on", "1st checked bag: 40 USD"], terms: ["No changes", "No refunds"], handoffToken: "preview-not-a-real-token" },
       { seller: "American", airline: true, fareBrand: "Main Cabin", price: 827, baggage: ["1 free carry-on", "1st checked bag: 40 USD"], terms: ["Changes allowed", "No refunds"], handoffToken: "preview-not-a-real-token" },
       { seller: "American", airline: true, fareBrand: "Main Plus", price: 1147, baggage: ["1 free carry-on", "1 free checked bag"], terms: ["Changes allowed"], handoffToken: "preview-not-a-real-token" },
+      { seller: "COPA", airline: true, fareBrand: "Economy Basic", price: 1190, baggage: ["1 carry-on"], terms: ["Fixture: shows the prefilled-search label"], handoffToken: "preview-not-a-real-token" },
+      { seller: "JetBlue", airline: true, fareBrand: "Blue", price: 1240, baggage: ["1 carry-on"], terms: ["Fixture: shows the not-yet-tested label"], handoffToken: "preview-not-a-real-token" },
       { seller: "Example Travel Agency", airline: false, price: 610, baggage: [], terms: [] },
     ],
   };

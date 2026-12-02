@@ -24,7 +24,8 @@ export function DataKindBadge({ deal }: { deal: Deal }) {
 export function Freshness({ deal }: { deal: Deal }) {
   return (
     <span suppressHydrationWarning>
-      {deal.dataKind === "cached" ? "Retrieved" : "Updated"} {timeAgo(deal.fetchedAt)} via {deal.providerName}
+      {deal.provider === "serpapi" && deal.dataKind === "live" ? "Search price found" : deal.dataKind === "cached" ? "Retrieved" : "Updated"} {timeAgo(deal.fetchedAt)} via {deal.providerName}
+      {deal.provider === "serpapi" && deal.dataKind === "live" ? " · not yet re-checked with the airline" : ""}
     </span>
   );
 }

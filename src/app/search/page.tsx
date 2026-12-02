@@ -19,7 +19,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
 import { formatDate, formatMoney } from "@/lib/format";
-import { MARKET_LABELS } from "@/lib/types";
+import { MARKET_LABELS, REGIONS } from "@/lib/types";
 import { recordMatchingChecks } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Search deals" };
@@ -122,7 +122,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     if (!p || !p.country || p.country === homeCountry || p.country === p.city) return city(c);
     return `${p.city}, ${p.country}`;
   };
-  const toTitle = input_.destinations[0] === "ANY" ? "Anywhere" : input_.destinations.map(destTitle).join(" · ");
+  const toTitle = input_.destinations[0] === "ANY" ? (input_.region ? REGIONS[input_.region].label : "Anywhere") : input_.destinations.map(destTitle).join(" · ");
   const tripChips = [
     input_.dateMode === "exact"
       ? `${formatDate(input_.departDate!)}${input_.returnDate ? ` – ${formatDate(input_.returnDate)}` : ""}`
@@ -218,16 +218,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             </Notice>
           )}
           {exploreError && <Notice tone="warning">Destination ideas are unavailable right now: {exploreError}.</Notice>}
-          {leads?.length ? (
+          {leads && (leads.length || input_.region) ? (
             <Discovery
               leads={leads}
               homeCountry={homeCountry}
+              query={query}
+              region={input_.region}
               adults={input_.adults}
               monthNote={input_.dateMode === "flexible" ? `trips starting ${formatDate(input_.windowStart!)} – ${formatDate(input_.windowEnd!)} (Google Explore looks at the first month of your window)` : undefined}
               searchBase={Object.fromEntries([...new URLSearchParams(query)].filter(([k]) => !["to", "dateMode", "depart", "return", "from", "until", "tripMin", "tripMax", "oneWay", "compare"].includes(k)))}
             />
           ) : null}
-          {outcome!.notices.filter((n) => !(leads?.length && n.provider === serpapiProvider.name)).map((n, i) => (
+          {outcome!.notices.filter((n) => !(leads && n.provider === serpapiProvider.name)).map((n, i) => (
             <Notice key={i} tone={n.level}>
               {n.message}
             </Notice>
@@ -249,7 +251,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 It is not a historical price claim. Prices and availability can change at any time; confirm on the booking site.
               </p>
             </>
-          ) : leads?.length ? null : (
+          ) : leads && (leads.length || input_.region) ? null : (
             <>
               <EmptyState title="No fares found">
                 Try a wider date window, more destinations, “Anywhere”, or remove the budget and nonstop-only filters.

@@ -103,3 +103,17 @@ describe("datePairs", () => {
     }
   });
 });
+
+describe("discovery region", () => {
+  const now = new Date("2026-12-01T12:00:00Z");
+  const q = { origin: "JFK", depart: "2027-03-05", return: "2027-03-08", region: "europe" };
+  it("keeps a region only for anywhere searches and round-trips it through the URL", () => {
+    const any = parseSearch({ ...q, to: "ANY" }, now);
+    if (!any.ok) throw new Error(JSON.stringify(any.errors));
+    expect(any.value.region).toBe("europe");
+    expect(searchToParams(any.value).get("region")).toBe("europe");
+    const fixed = parseSearch({ ...q, to: "AUA" }, now);
+    expect(fixed.ok && fixed.value.region).toBeUndefined();
+    expect(parseSearch({ ...q, to: "ANY", region: "mars" }, now).ok).toBe(false);
+  });
+});

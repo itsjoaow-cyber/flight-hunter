@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CABINS, CURRENCIES, MARKET_CODES, type SearchInput } from "@/lib/types";
+import { CABINS, CURRENCIES, MARKET_CODES, REGION_CODES, type SearchInput } from "@/lib/types";
 
 const iata = z
   .string()
@@ -33,6 +33,7 @@ const raw = z.object({
   market: z.preprocess(blankToUndef, z.enum(MARKET_CODES).default("us")),
   compare: z.preprocess(blankToUndef, z.enum(MARKET_CODES).optional()),
   direct: flag,
+  region: z.preprocess(blankToUndef, z.enum(REGION_CODES).optional()),
 });
 
 export type SearchErrors = Partial<Record<string, string>>;
@@ -90,6 +91,7 @@ export function parseSearch(input: Record<string, unknown>, now = new Date(), pl
     currency: v.currency,
     market: v.market,
     compareMarket: v.compare,
+    region: destinations[0] === "ANY" ? v.region : undefined,
     directOnly: v.direct,
   };
   // Quota cap: comparison is one supplier search per market, so exact dates and a single destination only.
@@ -159,6 +161,7 @@ export function searchToParams(s: SearchInput): URLSearchParams {
   p.set("currency", s.currency);
   p.set("market", s.market ?? "us");
   set("compare", s.compareMarket);
+  set("region", s.region);
   return p;
 }
 

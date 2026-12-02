@@ -55,6 +55,8 @@ export interface SearchInput {
   market?: Market;
   /** Second market to price the same trip in (exact dates, one destination). */
   compareMarket?: Market;
+  /** Anywhere searches only: limit destination ideas to one region. */
+  region?: Region;
   directOnly: boolean;
 }
 
@@ -213,3 +215,18 @@ export interface PriceNotification {
   readAt: string | null;
 }
 export type NewNotification = Pick<PriceNotification, "alertId" | "priceTotal" | "currency" | "dataKind">;
+
+/** Destination regions for "anywhere" discovery (Google Travel Explore area ids). */
+export const REGIONS = {
+  europe: { label: "Europe", areaId: "/m/02j9z" },
+  caribbean: { label: "Caribbean", areaId: "/m/0261m" },
+  latam: { label: "South America", areaId: "/m/06n3y" },
+  central: { label: "Central America & Mexico", areaId: "/m/01tzh" },
+  northam: { label: "North America", areaId: "/m/059g4" },
+  asia: { label: "Asia", areaId: "/m/0j0k" },
+  mideast: { label: "Middle East", areaId: "/m/04wsz" },
+  africa: { label: "Africa", areaId: "/m/0dg3n1" },
+  oceania: { label: "Oceania", areaId: "/m/05nrg" },
+} as const;
+export type Region = keyof typeof REGIONS;
+export const REGION_CODES = Object.keys(REGIONS) as Region[];

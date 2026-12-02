@@ -14,7 +14,7 @@ function Leg({ title, leg, currency, href }: { title: string; leg: SplitLeg; cur
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>
         <p className="font-semibold">{leg.origin} → {leg.destination} · {formatDate(leg.departDate)}{leg.departTime ? ` ${leg.departTime}` : ""}</p>
-        <p className="truncate text-xs text-muted">{[leg.carrier, leg.flights.join(" · ")].filter(Boolean).join(" · ")}</p>
+        <p className="truncate text-xs text-muted">{[leg.stops === 0 ? "Nonstop" : `${leg.stops} stop${leg.stops > 1 ? "s" : ""}`, leg.carrier, leg.flights.join(" · ")].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="shrink-0 text-right">
         <p className="font-display text-lg font-bold">{formatMoney(leg.price, currency)}</p>
@@ -39,7 +39,7 @@ export function SplitCheck({ token }: { token: string }) {
       )}
       {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
       {r && (
-        <div className="grid gap-2 rounded-2xl border border-line bg-canvas/60 p-3">
+        <div role="status" tabIndex={-1} ref={(el) => el?.focus()} className="grid gap-2 rounded-2xl border border-line bg-canvas/60 p-3 outline-none">
           <p className="font-semibold">Two one-way tickets vs this round trip</p>
           {r.why ? (
             <p className="text-muted">{r.why}, so there is nothing to compare.</p>
@@ -52,7 +52,7 @@ export function SplitCheck({ token }: { token: string }) {
               <p>
                 Two one-ways: <strong>{formatMoney(r.total!, r.currency)}</strong> vs round trip from <strong>{formatMoney(r.roundTrip, r.currency)}</strong>{" "}
                 {r.difference! > 0 ? (
-                  <span className="font-semibold text-emerald-300">({formatMoney(r.difference!, r.currency)} less as separate tickets)</span>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">({formatMoney(r.difference!, r.currency)} less as separate tickets)</span>
                 ) : r.difference! < 0 ? (
                   <span className="text-muted">(round trip is {formatMoney(-r.difference!, r.currency)} cheaper)</span>
                 ) : (
@@ -64,7 +64,10 @@ export function SplitCheck({ token }: { token: string }) {
                   Separate tickets are two bookings{r.mixedAirlines ? " on different airlines" : ""}: if one flight is delayed or cancelled the other airline owes you nothing, changes and refunds are handled per ticket, and bag fees may apply twice. Check each ticket&apos;s price before booking.
                 </Notice>
               )}
-              <p className="text-xs text-muted">Party totals for the same airports, dates and cabin from Google Flights search results, before bags. Not yet re-checked with the airlines.</p>
+              <p className="text-xs text-muted">
+                {r.out!.flights.length && !r.sameOutbound ? "The outbound ticket is a different flight from this card's (its own flights weren't offered one-way). " : ""}
+                Party totals for the same airports, dates and cabin, no more stops than this trip, from Google Flights search results, before bags. Not yet re-checked with the airlines.
+              </p>
             </>
           )}
         </div>

@@ -3,7 +3,7 @@ import type { Deal } from "@/lib/types";
 import { compareSplit, oneWayInputs } from "./split-tickets";
 
 const deal = (price: number, extra: Partial<Deal> = {}) =>
-  ({ id: String(price), provider: "serpapi", dataKind: "live", origin: "JFK", destination: "AUA", departDate: "2027-03-05", priceTotal: price, currency: "USD", adults: 2, cabin: "economy", carrier: "JetBlue", flightNumbers: ["B6 1"], ...extra }) as Deal;
+  ({ id: String(price), provider: "serpapi", dataKind: "live", origin: "JFK", destination: "AUA", departDate: "2027-03-05", priceTotal: price, currency: "USD", adults: 2, cabin: "economy", carrier: "JetBlue", flightNumbers: ["B6 1"], stops: 1, ...extra }) as Deal;
 const rt = deal(700, { returnDate: "2027-03-08", returnOrigin: "AUA", returnDestination: "EWR" });
 
 describe("oneWayInputs", () => {
@@ -24,5 +24,10 @@ describe("compareSplit", () => {
   it("explains a missing leg instead of comparing", () => {
     expect(compareSplit(rt, [deal(300)], []).why).toBe("No one-way fare was found for the return");
     expect(compareSplit(rt, [deal(300, { adults: 1 })], [deal(300)]).why).toBe("No one-way fare was found for the outbound");
+  });
+
+  it("prefers the card's own outbound flights and never a leg with more stops", () => {
+    const r = compareSplit({ ...rt, stops: 0 }, [deal(200, { flightNumbers: ["NK 9"], stops: 0 }), deal(260, { stops: 0 }), deal(150, { stops: 1 })], [deal(300, { stops: 0 }), deal(100, { stops: 2 })]);
+    expect([r.out?.price, r.sameOutbound, r.back?.price]).toEqual([260, true, 300]);
   });
 });

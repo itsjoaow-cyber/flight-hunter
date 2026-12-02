@@ -317,27 +317,25 @@ Branch `feat/nip-hunter-brand`, stacked on `fix/airport-country-search` (#8). Ow
 
 **SerpApi usage this session:** about 5 requests (1 Explore probe, 1 Explore via UI, 1–2 for the Detroit check, plus the earlier probe). Check the account counter before broad experiments.
 
-## Task queue (keep this current)
-1. **Blocked on owner:** photoreal Paris hero. Candidates are Unsplash-licensed (see below), but SETE claims rights over the lit tower at night for commercial use. Needs owner approval to download and accept that risk (or pick a dusk/Haussmann shot).
-   - Jean-Baptiste D., blue hour over the Seine: https://unsplash.com/photos/D7yjlYa1bCI (~414 KB at 2400px). Moderate risk.
-   - Andy Thanh Hai, Opéra / Haussmann at night, tower tiny: https://unsplash.com/photos/DdmTCq8XvzE (~909 KB). Lowest risk.
-   - Kiarash Mansouri, tower over the Seine: https://unsplash.com/photos/o82VrILeiPo (~463 KB). Highest risk.
-2. Discovery v2: region chips (Europe/Caribbean/Asia via `arrival_area_id` kgmids; verify ids with one call each), budget slider, multiple months.
-3. Results card redesign to match the mobile reference (airline mark, bigger price, verified badge), plus a mobile booking-handoff screen.
-4. Flexible ±1/±3 day mode on exact searches (needs a quota plan: each extra date pair is a SerpApi request).
-5. Nearby airports by radius (e.g. PHL/ISP/HPN for NYC) via metros.json; show ground-transport caveat.
-6. Provider usage dashboard + persistent request accounting (today only per-search caps and in-memory caches).
-7. Logo: licensed display typeface (owner choice) instead of synthesized italic.
-8. Duffel production activation: still blocked on the owner (Stripe onboarding).
+## Task queue (keep this current, updated 2026-12-01)
+1. **Owner actions (no code can unblock these):** Travelpayouts token (free, ~15 min), Duffel activation (Stripe onboarding), optional Ignav (only after written confirmation its data is licensed), KAYAK Price Insights application. See docs/inventory-sources.md. Before commercial launch: SETE rights for the night Eiffel Tower hero photo.
+2. Production deploy prerequisites: SUPABASE_SERVICE_ROLE_KEY so usage budgets are shared across instances; run `supabase test db` (RLS tests for provider_usage and price tracking have never been executed: no Docker here); ADMIN_EMAILS with email confirmation on.
+3. Savings engine next strategies: flexible ±1/±3 days on exact searches (quota plan needed), nearby airports by radius (PHL/ISP/HPN for NYC via metros.json), open-jaw.
+4. Mobile onboarding screen and app-style home dashboard (reference image 3).
+5. Verify remaining discovery region ids live (only Europe verified); destination photos for more airports.
+6. Hotels / cars: need a licensed provider (none configured); do not show invented inventory.
+7. Group trip planning upgrades; AI travel assistant (after search + verification are solid).
 
 ## Homepage photo (owner chose photo 3, 2026-12-01)
 - `src/assets/paris-night.jpg`: Kiarash Mansouri, Unsplash License (https://unsplash.com/photos/o82VrILeiPo), downloaded at 2400×1600 (463 KB). Served through `next/image` (blur placeholder, responsive sizes). Credit shown at the hero's bottom-right.
 - **Risk accepted by the owner:** SETE claims rights over images of the illuminated Eiffel Tower used commercially. Revisit (ask SETE, or swap to a dusk/Haussmann shot) before commercial launch.
 - On desktop the photo is 155% wide, offset so the tower sits right of the search panel; phones show it centred behind the glass panel. Replaced the vector `paris-night.tsx` scene; kept a dashed flight path + plane overlay.
 
-## Session stop (usage limit, 2026-12-01)
-- `feat/mobile-results`: Inter + Exo 2 (OFL) fonts, redesigned fare cards and airline checkout (BookingCheckView, verification checklist, flight timeline), dev-only `/dev/checkout-preview`, `docs/inventory-sources.md`. Independent review fixes applied (honest header/baggage/before-bags wording, ribbon says "Lowest of these results" when filtered). `npm run check` exit 0 (106 tests). CI and merge still pending.
-- `feat/usage-ledger` (built by a Claude agent): ledger, budgets (SERPAPI_DAILY_BUDGET=20, SERPAPI_MONTHLY_BUDGET=230), in-flight dedup, `/admin/usage`. Agent reports check passed (114 tests). **Not yet independently reviewed or merged.**
-- `feat/price-tracking`: a Claude agent was still building it when the session stopped; check whether the branch was pushed.
-- `feat/discovery-v2` (local WIP commit, not pushed): 37 Unsplash destination photos in `public/destinations/` (credits in the scratch list; add a credits module), region support (`region` param → Explore `arrival_area_id`; kgmids unverified, needs one live call per region). UI not built yet.
-- Next: CI + merge feat/mobile-results; review + merge usage ledger; review price tracking; finish discovery v2; savings engine (one-way pairs vs round trip).
+## Session 2 milestones (2026-12-01)
+All merged to main after an independent Claude review subagent per PR (not GPT/Codex) and green CI.
+- **#16 Fonts + results/checkout redesign:** Inter + Exo 2 (SIL OFL, self-hosted, licences in src/fonts); fare cards with airline monogram and "Lowest price found" / "Lowest of these results" ribbon; BookingCheckView with a checklist of only what the check confirmed, flight timeline, fare cards; dev-only `/dev/checkout-preview`; docs/inventory-sources.md.
+- **#17 Usage ledger (agent-built):** every provider request recorded (Supabase `provider_usage` via service role, else `.data/provider-usage.jsonl`), SERPAPI_DAILY_BUDGET=20 / SERPAPI_MONTHLY_BUDGET=230, concurrent GET dedup, `/admin/usage` (demo: signed-in + non-production only; else ADMIN_EMAILS). Review fixes: Supabase reads page through the month (1,000-row cap), per-instance warning in production without the service key, admin lockdown.
+- **#18 Price tracking (agent-built):** observations on alert/saved-search checks and matching searches, Saved-page history with sparkline, deduplicated in-app notifications + header badge, Check all (3 per tap, 6 h). Review fixes: real fares preferred over sandbox/sample, sandbox never notifies, no duplicate history within 30 min, re-notify after the price went back above target, migration renamed `20261201000001`. Demo click-through verified.
+- **#19 Discovery v2:** region chips → Explore `arrival_area_id` (Europe verified live: NYC, April, 1-week → 38 European destinations), trip-length chips, Thu–Sat / nonstop / scope / budget filters, 37 Unsplash destination photos with credits. Review fixes: robots.ts + noindex on search pages + rel=nofollow so crawlers can't spend quota, no region title over unfiltered fares, wrong-city aliases removed.
+- **#20 Savings engine, two one-ways vs round trip:** see that PR. Live: NYC→AUA Mar 5–8, 2 adults, round trip from $618 vs one-ways $623 → "round trip is $5 cheaper".
+- SerpApi usage this session: about 7 requests (Europe Explore, round-trip search, 2 one-way legs, plus earlier checks). Check `/admin/usage` or the SerpApi dashboard.

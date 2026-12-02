@@ -156,6 +156,22 @@ describe("refreshOffer", () => {
 
 
 describe("checkAirlineBooking cache", () => {
+  it("carries the selected return segments through the signed booking action", async () => {
+    const offer = makeDeal({ provider: "serpapi", dataKind: "live" });
+    const segment = { flight: "AA 1", segmentKey: "return-segment" };
+    mocks.listSerpReturns.mockResolvedValue([{ segments: [segment], bookingToken: "return_token_123", price: 600 }]);
+    const fd = form(signed(offer));
+    const choices = await checkAirlineBooking({}, fd);
+    fd.set("ret", choices.returns![0].token);
+    mocks.checkSerpBooking.mockRejectedValue(new ProviderError("unavailable", "The return flights changed"));
+    const result = await checkAirlineBooking(choices, fd);
+    expect(mocks.checkSerpBooking).toHaveBeenCalledWith(offer, expect.anything(), expect.objectContaining({
+      bookingToken: "return_token_123", flights: ["AA 1"], segmentKeys: ["return-segment"],
+    }));
+    expect(result.error).toMatch(/return flights changed/);
+    expect(result.check).toBeUndefined();
+  });
+
   it("expires before the checkout handoff so a refresh cannot reuse an expired quote", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-01T16:00:00.000Z"));

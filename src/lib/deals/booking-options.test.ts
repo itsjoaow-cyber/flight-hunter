@@ -21,11 +21,11 @@ describe("online airline fare ranking", () => {
     expect(quotes[0].price).toBe(950);
   });
 
-  it("labels a lowest fare only when every online option reports the same baggage policy", () => {
+  it("labels a lowest fare only when all online quotes report equivalent baggage and fare rules", () => {
     const policy = ["1 free carry-on", "1st checked bag: 100"];
     const groups = groupBookingOptions([
-      quote(950, true, "higher", { seller: "JetBlue", baggage: [...policy], terms: ["No refunds"] }),
-      quote(900, true, "lower", { seller: "JetBlue", baggage: [...policy].reverse(), terms: ["Changes for a fee"] }),
+      quote(950, true, "higher", { seller: "JetBlue", baggage: [...policy], terms: ["No refunds", "Changes for a fee"] }),
+      quote(900, true, "lower", { seller: "JetBlue", baggage: [...policy].reverse(), terms: [" changes FOR a fee ", "NO refunds"] }),
     ]);
     expect(groups.lowestComparable?.price).toBe(900);
     expect(groups.coverage).toEqual({ onlineFares: 2, airlineSellers: 1, baggageConfirmed: 2, termsConfirmed: 2, baggageComparable: true });
@@ -44,6 +44,30 @@ describe("online airline fare ranking", () => {
     expect(missing.lowestComparable).toBeUndefined();
     expect(different.coverage.baggageComparable).toBe(false);
     expect(missing.coverage.baggageConfirmed).toBe(1);
+  });
+
+  it.each([
+    { baggage: ["Carry-on"], terms: ["Refundable"] },
+    { baggage: ["  "], terms: ["No refunds"] },
+    { baggage: ["Carry-on"], terms: [" "] },
+    { baggage: ["Carry-on"], terms: [] },
+  ])("shows both prices without a comparable winner for %j", (policy) => {
+    const groups = groupBookingOptions([
+      quote(100, true, "first", { baggage: ["Carry-on"], terms: ["No refunds"] }),
+      quote(90, true, "second", policy),
+    ]);
+    expect(groups.online.map(option => option.price)).toEqual([90, 100]);
+    expect(groups.lowestComparable).toBeUndefined();
+    expect(groups.coverage.termsConfirmed).toBe(policy.terms.some(line => line.trim()) ? 2 : 1);
+    expect(groups.coverage.baggageConfirmed).toBe(policy.baggage.some(line => line.trim()) ? 2 : 1);
+  });
+
+  it("retains distinct policy line boundaries", () => {
+    const groups = groupBookingOptions([
+      quote(100, true, "first", { baggage: ["a|b"], terms: ["No refunds"] }),
+      quote(90, true, "second", { baggage: ["a", "b"], terms: ["No refunds"] }),
+    ]);
+    expect(groups.lowestComparable).toBeUndefined();
   });
 
   it("reports empty online coverage when only unlinked options exist", () => {

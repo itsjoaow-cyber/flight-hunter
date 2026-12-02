@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { createAlert, saveSearch } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
 import { SearchCoverage } from "@/components/provider-status";
@@ -19,6 +20,7 @@ import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
 import { formatDate, formatMoney } from "@/lib/format";
 import { MARKET_LABELS } from "@/lib/types";
+import { recordMatchingChecks } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Search deals" };
 
@@ -80,6 +82,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         session ? session.store.listGroups() : Promise.resolve([]),
       ])
     : [null, null, []];
+  // Counts as a check of any saved search/alert with the same parameters (price history + notifications).
+  if (session && outcome) after(() => recordMatchingChecks(session.store, base, outcome.deals).catch((e) => console.error("[tracking]", e)));
   // "Anywhere" with the live source: one cached Google Explore request for destination ideas.
   const anywhere = input_.destinations[0] === "ANY";
   const explored: { leads: ExploreLead[] } | { error: string } | null =
@@ -192,7 +196,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 <span className="text-sm">{input_.currency}</span>
                 <Submit variant="secondary">Create alert</Submit>
               </div>
-              <p className="text-xs text-muted">Alerts are checked on demand from Saved; there are no background notifications yet.</p>
+              <p className="text-xs text-muted">Check alerts any time from Saved; target hits show there as notifications. No background checks or email.</p>
             </ActionForm>
           </Card>
         </div>

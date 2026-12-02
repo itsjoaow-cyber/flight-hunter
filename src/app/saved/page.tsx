@@ -1,22 +1,67 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { checkAlert, deleteAlert, deleteDeal, deleteSearch } from "@/app/actions";
+import { checkAlert, checkAllAlerts, checkSearch, deleteAlert, deleteDeal, deleteSearch, markNotificationsRead } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
 import { DealCard } from "@/components/deal-card";
+import { PriceHistory } from "@/components/price-history";
 import { Badge, Card, EmptyState, PageHeader, btn } from "@/components/ui";
 import { requireSession } from "@/lib/auth/session";
 import { formatMoney, timeAgo } from "@/lib/format";
 import { describeSearch, searchToParams } from "@/lib/search/schema";
+import { MAX_CHECKS_PER_CLICK, isRealKind } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Saved" };
 
 export default async function SavedPage() {
   const { store } = await requireSession("/saved");
-  const [searches, deals, alerts] = await Promise.all([store.listSearches(), store.listDeals(), store.listAlerts()]);
+  const [searches, deals, alerts, notifications] = await Promise.all([store.listSearches(), store.listDeals(), store.listAlerts(), store.listNotifications()]);
+  const history = new Map(
+    await Promise.all([...searches, ...alerts].map(async (t) => [t.id, await store.listObservations(t.id)] as const)),
+  );
+  const unread = notifications.filter((n) => !n.readAt);
+  const alertById = new Map(alerts.map((a) => [a.id, a]));
 
   return (
     <div className="grid gap-10">
       <PageHeader title="Saved" subtitle="Only you can see these. Share items to a group from search results." />
+
+      {unread.length > 0 && (
+        <section aria-labelledby="nt">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="nt" className="text-lg font-semibold">
+              Notifications <Badge tone="accent">{unread.length} new</Badge>
+            </h2>
+            {unread.length > 1 && (
+              <ActionForm action={markNotificationsRead}>
+                <Submit variant="ghost">Mark all read</Submit>
+              </ActionForm>
+            )}
+          </div>
+          <ul className="grid gap-2">
+            {unread.map((n) => {
+              const a = alertById.get(n.alertId);
+              return (
+                <li key={n.id}>
+                  <Card className="flex flex-col gap-2 border-accent/40 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2 font-medium">
+                        {formatMoney(n.priceTotal, n.currency)} found{a ? `, under your ${formatMoney(a.maxPrice, a.currency)} target` : ""}
+                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
+                      </p>
+                      <p className="truncate text-sm text-muted" suppressHydrationWarning>
+                        {a ? describeSearch(a.params) : "Price alert"} · {timeAgo(n.createdAt)}
+                      </p>
+                    </div>
+                    <ActionForm action={markNotificationsRead} hidden={{ id: n.id }}>
+                      <Submit variant="secondary">Mark read</Submit>
+                    </ActionForm>
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="sl">
         <h2 id="sl" className="mb-3 text-lg font-semibold">
@@ -53,19 +98,25 @@ export default async function SavedPage() {
           <ul className="grid gap-2">
             {searches.map((s) => (
               <li key={s.id}>
-                <Card className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <Card className="grid gap-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <p className="font-medium">{s.name}</p>
                     <p className="truncate text-sm text-muted">{describeSearch(s.params)}</p>
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <ActionForm action={checkSearch} hidden={{ id: s.id }}>
+                      <Submit variant="secondary">Check now</Submit>
+                    </ActionForm>
                     <Link href={`/search?${searchToParams(s.params)}`} className={btn.secondary}>
                       Run again
                     </Link>
-                    <ActionForm action={deleteSearch} hidden={{ id: s.id }} confirm="Delete this saved search?">
+                    <ActionForm action={deleteSearch} hidden={{ id: s.id }} confirm="Delete this saved search and its price history?">
                       <Submit variant="danger">Delete</Submit>
                     </ActionForm>
                   </div>
+                  </div>
+                  <PriceHistory observations={history.get(s.id) ?? []} />
                 </Card>
               </li>
             ))}
@@ -76,15 +127,29 @@ export default async function SavedPage() {
       </section>
 
       <section aria-labelledby="al">
-        <h2 id="al" className="mb-1 text-lg font-semibold">
-          Price alerts
-        </h2>
-        <p className="mb-3 text-sm text-muted">Checked when you tap “Check now”. Background checks and notifications aren&apos;t set up yet.</p>
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 id="al" className="mb-1 text-lg font-semibold">
+              Price alerts
+            </h2>
+            <p className="text-sm text-muted">
+              Checked when you tap “Check now” or “Check all”. A fare at or below your target, and lower than the last one we told you about, shows up as a notification here.
+              There are no background checks or email alerts.
+            </p>
+          </div>
+          {alerts.length > 0 && (
+            <ActionForm action={checkAllAlerts} className="shrink-0 sm:max-w-64 sm:text-right">
+              <Submit variant="secondary">Check all alerts</Submit>
+              <p className="mt-1 text-xs text-muted">Up to {MAX_CHECKS_PER_CLICK} per tap; alerts checked in the last 6 hours are skipped to save the flight data quota.</p>
+            </ActionForm>
+          )}
+        </div>
         {alerts.length ? (
           <ul className="grid gap-2">
             {alerts.map((a) => (
               <li key={a.id}>
-                <Card className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                <Card className="grid gap-3">
+                  <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       Under {formatMoney(a.maxPrice, a.currency)}
@@ -101,10 +166,12 @@ export default async function SavedPage() {
                     <ActionForm action={checkAlert} hidden={{ id: a.id }}>
                       <Submit variant="secondary">Check now</Submit>
                     </ActionForm>
-                    <ActionForm action={deleteAlert} hidden={{ id: a.id }} confirm="Delete this price alert?">
+                    <ActionForm action={deleteAlert} hidden={{ id: a.id }} confirm="Delete this price alert and its price history?">
                       <Submit variant="danger">Delete</Submit>
                     </ActionForm>
                   </div>
+                  </div>
+                  <PriceHistory observations={history.get(a.id) ?? []} />
                 </Card>
               </li>
             ))}

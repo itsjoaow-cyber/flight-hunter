@@ -19,7 +19,8 @@ import { DEMO_PERSONAS } from "@/lib/store/demo-db";
 import { AuthzError, UUID_RE } from "@/lib/store/policy";
 import type { DataStore } from "@/lib/store/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { MARKET_LABELS, type Deal } from "@/lib/types";
+import { MARKET_LABELS, type Deal, type PriceAlert, type SearchInput } from "@/lib/types";
+import { pickDue, recordCheck } from "@/lib/tracking";
 import { itineraryKey } from "@/lib/deals/market-compare";
 
 export interface ActionState {
@@ -222,21 +223,82 @@ export async function createAlert(_: ActionState, formData: FormData): Promise<A
   });
 }
 
+/** Saved params re-validated against today (dates may have passed), or null. */
+const revalidated = (params: SearchInput) => {
+  const p = parseSearch(Object.fromEntries(searchToParams(params)), new Date(), airports);
+  return p.ok ? p.value : null;
+};
+
+async function runAlertCheck(store: DataStore, alert: PriceAlert, params: SearchInput) {
+  const outcome = await runSearch(params);
+  return { outcome, ...(await recordCheck(store, { kind: "alert", alert }, outcome.deals)) };
+}
+
 export async function checkAlert(_: ActionState, formData: FormData): Promise<ActionState> {
   return withStore(async (store, userId) => {
     if (!rateLimit(`alert:${userId}`, 10, 60_000).ok) return { error: "Too many checks. Wait a minute." };
     const id = uuid.parse(formData.get("id"));
     const alert = (await store.listAlerts()).find((a) => a.id === id);
     if (!alert) throw new AuthzError("not_found");
-    const params = parseSearch(Object.fromEntries(searchToParams(alert.params)), new Date(), airports);
-    if (!params.ok) return { error: "This alert's dates have passed. Delete it and create a new one." };
-    const outcome = await runSearch(params.value);
-    const same = outcome.deals.filter((d) => d.currency === alert.currency).map((d) => d.priceTotal);
-    const lowest = same.length ? Math.min(...same) : null;
-    const updated = await store.recordAlertCheck(id, lowest);
+    const params = revalidated(alert.params);
+    if (!params) return { error: "This alert's dates have passed. Delete it and create a new one." };
+    const { outcome, best, notified } = await runAlertCheck(store, alert, params);
     revalidatePath("/saved");
-    if (lowest == null) return { ok: outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now." };
-    return { ok: updated.triggeredAt === updated.lastCheckedAt ? "Target hit! Fares are at or below your price." : "Checked. Still above your target." };
+    if (!best) return { ok: outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now." };
+    if (best.priceTotal > alert.maxPrice) return { ok: "Checked. Still above your target." };
+    const caveat = best.dataKind === "live" || best.dataKind === "cached" ? "" : ` (${best.dataKind === "sample" ? "sample data" : "sandbox fare"}, not a real price)`;
+    return { ok: notified ? `Target hit! Fares are at or below your price${caveat}.` : `Still at or below your target (no lower than last time)${caveat}.` };
+  });
+}
+
+/** "Check all": at most MAX_CHECKS_PER_CLICK alerts, skipping any checked in the last 6 hours (quota). */
+export async function checkAllAlerts(): Promise<ActionState> {
+  return withStore(async (store, userId) => {
+    const alerts = await store.listAlerts();
+    const runnable = alerts.flatMap((alert) => {
+      const params = revalidated(alert.params);
+      return params ? [{ alert, params, lastCheckedAt: alert.lastCheckedAt }] : [];
+    });
+    const { due, recent, waiting } = pickDue(runnable);
+    let checked = 0;
+    let hits = 0;
+    for (const { alert, params } of due) {
+      if (!rateLimit(`alert:${userId}`, 10, 60_000).ok) break;
+      hits += (await runAlertCheck(store, alert, params)).notified ? 1 : 0;
+      checked++;
+    }
+    revalidatePath("/saved");
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    const parts = [
+      checked ? `Checked ${plural(checked, "alert")}${hits ? `, ${plural(hits, "new target hit")}` : ""}.` : "Nothing to check right now.",
+      recent ? `Skipped ${plural(recent, "alert")} checked in the last 6 hours.` : "",
+      waiting + (due.length - checked) > 0 ? `${waiting + due.length - checked} more waiting: tap again to continue.` : "",
+      alerts.length > runnable.length ? `${plural(alerts.length - runnable.length, "alert")} with past dates skipped.` : "",
+    ];
+    return { ok: parts.filter(Boolean).join(" ") };
+  });
+}
+
+export async function checkSearch(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store, userId) => {
+    if (!rateLimit(`alert:${userId}`, 10, 60_000).ok) return { error: "Too many checks. Wait a minute." };
+    const id = uuid.parse(formData.get("id"));
+    const search = (await store.listSearches()).find((s) => s.id === id);
+    if (!search) throw new AuthzError("not_found");
+    const params = revalidated(search.params);
+    if (!params) return { error: "This search's dates have passed. Delete it and save a new one." };
+    const outcome = await runSearch(params);
+    const { best } = await recordCheck(store, { kind: "search", search }, outcome.deals);
+    revalidatePath("/saved");
+    return { ok: best ? "Checked. Price history updated." : (outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now.") };
+  });
+}
+
+export async function markNotificationsRead(_: ActionState, formData: FormData): Promise<ActionState> {
+  return withStore(async (store) => {
+    const id = formData.get("id");
+    await store.markNotificationsRead(id ? uuid.parse(id) : undefined);
+    revalidatePath("/saved");
   });
 }
 

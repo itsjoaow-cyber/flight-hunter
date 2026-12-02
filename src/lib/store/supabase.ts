@@ -1,6 +1,8 @@
 import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import type { Deal, Group, GroupDetail, GroupSummary, PriceAlert, Role, SavedDeal, SavedSearch, SearchInput } from "@/lib/types";
+import type {
+  DataKind, Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
+} from "@/lib/types";
 import { AuthzError, assertId, can } from "./policy";
 import type { DataStore } from "./types";
 
@@ -11,6 +13,24 @@ interface AlertRow {
   id: string; owner_id: string; name: string; params: SearchInput; max_price: number; currency: string;
   last_price: number | null; last_checked_at: string | null; triggered_at: string | null; created_at: string;
 }
+
+interface ObservationRow {
+  id: string; owner_id: string; alert_id: string | null; search_id: string | null; observed_at: string; price_total: number; currency: string;
+  data_kind: DataKind; provider: string; adults: number; depart_date: string; return_date: string | null;
+}
+interface NotificationRow {
+  id: string; owner_id: string; alert_id: string; price_total: number; currency: string; data_kind: DataKind; created_at: string; read_at: string | null;
+}
+
+const toObservation = (r: ObservationRow): PriceObservation => ({
+  id: r.id, ownerId: r.owner_id, targetType: r.alert_id ? "alert" : "search", targetId: (r.alert_id ?? r.search_id)!, observedAt: r.observed_at,
+  priceTotal: Number(r.price_total), currency: r.currency, dataKind: r.data_kind, provider: r.provider, adults: r.adults,
+  departDate: r.depart_date, returnDate: r.return_date,
+});
+const toNotification = (r: NotificationRow): PriceNotification => ({
+  id: r.id, ownerId: r.owner_id, alertId: r.alert_id, priceTotal: Number(r.price_total), currency: r.currency, dataKind: r.data_kind,
+  createdAt: r.created_at, readAt: r.read_at,
+});
 
 const toSearch = (r: SearchRow): SavedSearch => ({ id: r.id, ownerId: r.owner_id, groupId: r.group_id, name: r.name, params: r.params, createdAt: r.created_at });
 const toGroup = (r: GroupRow): Group => ({ id: r.id, name: r.name, createdBy: r.created_by, createdAt: r.created_at });
@@ -218,5 +238,69 @@ export class SupabaseStore implements DataStore {
     assertId(id);
     const rows = check(await this.sb.from("price_alerts").delete().eq("id", id).select("id"));
     if (!rows?.length) throw new AuthzError("not_found");
+  }
+
+  async recordObservation(o: NewObservation) {
+    assertId(o.targetId);
+    // RLS rejects targets the user doesn't own (and group searches) with 42501.
+    const row = check(
+      await this.sb
+        .from("price_observations")
+        .insert({
+          owner_id: this.userId,
+          alert_id: o.targetType === "alert" ? o.targetId : null,
+          search_id: o.targetType === "search" ? o.targetId : null,
+          price_total: o.priceTotal, currency: o.currency, data_kind: o.dataKind, provider: o.provider, adults: o.adults,
+          depart_date: o.departDate, return_date: o.returnDate,
+        })
+        .select()
+        .single(),
+    );
+    return toObservation(row as ObservationRow);
+  }
+
+  async listObservations(targetId: string, limit = 30) {
+    assertId(targetId); // also keeps the id safe inside the or() filter string
+    const rows = check(
+      await this.sb
+        .from("price_observations")
+        .select("*")
+        .eq("owner_id", this.userId)
+        .or(`alert_id.eq.${targetId},search_id.eq.${targetId}`)
+        .order("observed_at", { ascending: false })
+        .limit(limit),
+    );
+    return (rows as ObservationRow[]).map(toObservation);
+  }
+
+  async createNotification(n: NewNotification) {
+    assertId(n.alertId);
+    const row = check(
+      await this.sb
+        .from("price_notifications")
+        .insert({ owner_id: this.userId, alert_id: n.alertId, price_total: n.priceTotal, currency: n.currency, data_kind: n.dataKind })
+        .select()
+        .single(),
+    );
+    return toNotification(row as NotificationRow);
+  }
+
+  async listNotifications(alertId?: string) {
+    let q = this.sb.from("price_notifications").select("*").eq("owner_id", this.userId);
+    if (alertId !== undefined) {
+      assertId(alertId);
+      q = q.eq("alert_id", alertId);
+    }
+    const rows = check(await q.order("created_at", { ascending: false }).limit(50));
+    return (rows as NotificationRow[]).map(toNotification);
+  }
+
+  async markNotificationsRead(id?: string) {
+    let q = this.sb.from("price_notifications").update({ read_at: new Date().toISOString() }).eq("owner_id", this.userId).is("read_at", null);
+    if (id !== undefined) {
+      assertId(id);
+      q = q.eq("id", id);
+    }
+    check(await q.select("id"));
   }
 }

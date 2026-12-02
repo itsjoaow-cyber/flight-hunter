@@ -1,4 +1,6 @@
-import type { Deal, Group, GroupDetail, GroupSummary, PriceAlert, Role, SavedDeal, SavedSearch, SearchInput } from "@/lib/types";
+import type {
+  Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
+} from "@/lib/types";
 
 /** Data access for one signed-in user. Every method enforces that user's permissions. */
 export interface DataStore {
@@ -24,4 +26,14 @@ export interface DataStore {
   createAlert(name: string, params: SearchInput, maxPrice: number): Promise<PriceAlert>;
   recordAlertCheck(id: string, lowest: number | null): Promise<PriceAlert>;
   deleteAlert(id: string): Promise<void>;
+
+  /** Price history: only on the user's own alerts and private saved searches. Newest first. */
+  recordObservation(o: NewObservation): Promise<PriceObservation>;
+  listObservations(targetId: string, limit?: number): Promise<PriceObservation[]>;
+
+  /** In-app notifications for the user's own alerts. Newest first; `alertId` narrows to one alert. */
+  createNotification(n: NewNotification): Promise<PriceNotification>;
+  listNotifications(alertId?: string): Promise<PriceNotification[]>;
+  /** Marks one notification read, or all of them when `id` is omitted. */
+  markNotificationsRead(id?: string): Promise<void>;
 }

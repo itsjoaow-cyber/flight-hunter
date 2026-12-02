@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Deal, Group, GroupDetail, PriceAlert, Role, SavedDeal, SavedSearch, SearchInput } from "@/lib/types";
+import type {
+  Deal, Group, GroupDetail, NewNotification, NewObservation, PriceAlert, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
+} from "@/lib/types";
 import { AuthzError, assertId, can } from "./policy";
 import type { DataStore } from "./types";
 
@@ -14,12 +16,14 @@ export interface MemDb {
   deals: Map<string, SavedDeal>;
   reactions: Map<string, 1 | -1>; // `${dealId}:${userId}`
   alerts: Map<string, PriceAlert>;
+  observations: PriceObservation[];
+  notifications: PriceNotification[];
 }
 
 export const newInviteCode = () => randomBytes(8).toString("base64url");
 
 export function emptyDb(): MemDb {
-  return { users: new Map(), groups: new Map(), members: [], searches: new Map(), deals: new Map(), reactions: new Map(), alerts: new Map() };
+  return { users: new Map(), groups: new Map(), members: [], searches: new Map(), deals: new Map(), reactions: new Map(), alerts: new Map(), observations: [], notifications: [] };
 }
 
 const now = () => new Date().toISOString();
@@ -75,6 +79,7 @@ export class MemoryStore implements DataStore {
     const s = this.visibleSearch(id);
     if (!can.deleteItem(s, this.userId, this.role(s.groupId))) throw new AuthzError("forbidden");
     this.db.searches.delete(id);
+    this.db.observations = this.db.observations.filter((o) => o.targetId !== id);
   }
 
   async listDeals() {
@@ -249,5 +254,41 @@ export class MemoryStore implements DataStore {
   async deleteAlert(id: string) {
     this.ownAlert(id);
     this.db.alerts.delete(id);
+    // Mirrors ON DELETE CASCADE.
+    this.db.observations = this.db.observations.filter((o) => o.targetId !== id);
+    this.db.notifications = this.db.notifications.filter((n) => n.alertId !== id);
+  }
+
+  async recordObservation(o: NewObservation) {
+    assertId(o.targetId);
+    const target = o.targetType === "alert" ? this.db.alerts.get(o.targetId) : this.db.searches.get(o.targetId);
+    const owned = target && { ownerId: target.ownerId, groupId: "groupId" in target ? target.groupId : null };
+    if (!owned || !can.track(owned, this.userId)) throw new AuthzError("not_found");
+    const row: PriceObservation = { ...o, id: randomUUID(), ownerId: this.userId, observedAt: now() };
+    this.db.observations.push(row);
+    return row;
+  }
+
+  async listObservations(targetId: string, limit = 30) {
+    return this.db.observations.filter((o) => o.targetId === targetId && can.ownRow(o, this.userId)).reverse().slice(0, limit);
+  }
+
+  async createNotification(n: NewNotification) {
+    this.ownAlert(n.alertId);
+    const row: PriceNotification = { ...n, id: randomUUID(), ownerId: this.userId, createdAt: now(), readAt: null };
+    this.db.notifications.push(row);
+    return row;
+  }
+
+  async listNotifications(alertId?: string) {
+    return this.db.notifications.filter((n) => can.ownRow(n, this.userId) && (!alertId || n.alertId === alertId)).reverse().slice(0, 50);
+  }
+
+  async markNotificationsRead(id?: string) {
+    if (id !== undefined) assertId(id);
+    const mine = this.db.notifications.filter((n) => can.ownRow(n, this.userId) && (id === undefined || n.id === id));
+    if (id !== undefined && !mine.length) throw new AuthzError("not_found");
+    const at = now();
+    for (const n of mine) n.readAt ??= at;
   }
 }

@@ -246,7 +246,8 @@ export async function checkAlert(_: ActionState, formData: FormData): Promise<Ac
     revalidatePath("/saved");
     if (!best) return { ok: outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now." };
     if (best.priceTotal > alert.maxPrice) return { ok: "Checked. Still above your target." };
-    return { ok: notified ? "Target hit! Fares are at or below your price." : "Still at or below your target (no lower than last time)." };
+    const caveat = best.dataKind === "live" || best.dataKind === "cached" ? "" : ` (${best.dataKind === "sample" ? "sample data" : "sandbox fare"}, not a real price)`;
+    return { ok: notified ? `Target hit! Fares are at or below your price${caveat}.` : `Still at or below your target (no lower than last time)${caveat}.` };
   });
 }
 

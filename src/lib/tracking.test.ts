@@ -46,6 +46,8 @@ describe("shouldNotify", () => {
     expect(shouldNotify(50, ob(45), [n(45)])).toBe(false);
     expect(shouldNotify(50, ob(44), [n(45)])).toBe(true);
     expect(shouldNotify(50, ob(45), [n(30, "sample")])).toBe(true);
+    expect(shouldNotify(50, ob(45, { dataKind: "test" }), [])).toBe(false); // sandbox never notifies
+    expect(shouldNotify(50, ob(45), [n(45)], [{ priceTotal: 70, currency: ob(45).currency, dataKind: ob(45).dataKind, observedAt: "9999-01-01T00:00:00Z" }])).toBe(true); // back above target, then down again
   });
 });
 
@@ -73,7 +75,8 @@ describe("recordCheck", () => {
     expect((await check([deal(40)])).notified).toBe(true);
     expect((await check([deal(5, { currency: "USD" })])).best).toBeNull();
 
-    expect((await store.listObservations(alert.id)).map((o) => o.priceTotal)).toEqual([40, 47, 45, 45, 60]);
+    // The repeated 45 within 30 minutes is not logged twice.
+    expect((await store.listObservations(alert.id)).map((o) => o.priceTotal)).toEqual([40, 47, 45, 60]);
     expect((await store.listNotifications()).map((n) => n.priceTotal)).toEqual([40, 45]);
     expect((await store.listAlerts())[0].lastPrice).toBeNull();
   });

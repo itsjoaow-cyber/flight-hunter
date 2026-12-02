@@ -9,11 +9,18 @@ export const MAX_CHECKS_PER_CLICK = 3;
 /** Only bookable or provider-observed prices count as real moves; sandbox and sample prices never do. */
 export const isRealKind = (kind: PriceObservation["dataKind"]) => kind === "live" || kind === "cached";
 
+/** Cheapest fare in the currency, preferring real (live/cached) fares so a sandbox or sample fare never stands in for one. */
 export function cheapest(deals: Deal[], currency: string): Deal | null {
+  const inCurrency = deals.filter((d) => d.currency === currency);
+  const real = inCurrency.filter((d) => isRealKind(d.dataKind));
   let best: Deal | null = null;
-  for (const d of deals) if (d.currency === currency && (!best || d.priceTotal < best.priceTotal)) best = d;
+  for (const d of real.length ? real : inCurrency) if (!best || d.priceTotal < best.priceTotal) best = d;
   return best;
 }
+
+/** Sandbox fares never notify; sample fares do only so demo mode shows the feature (they are labelled sample). */
+export const mayNotify = (kind: PriceObservation["dataKind"]) => isRealKind(kind) || kind === "sample";
+const DUPLICATE_WINDOW_MS = 30 * 60_000;
 
 export interface HistorySummary {
   latest: PriceObservation;
@@ -41,11 +48,20 @@ export function summarizeHistory(obs: PriceObservation[]): HistorySummary | null
   };
 }
 
-/** Notify when the fare is at or below target and lower than the last notified fare of the same currency and kind. */
-export function shouldNotify(maxPrice: number, obs: Pick<PriceObservation, "priceTotal" | "currency" | "dataKind">, previous: PriceNotification[]): boolean {
-  if (obs.priceTotal > maxPrice) return false;
+/**
+ * Notify when the fare is at or below target and either lower than the last notified fare of the same
+ * currency and kind, or the price went back above target since that notification (a fresh drop).
+ */
+export function shouldNotify(
+  maxPrice: number,
+  obs: Pick<PriceObservation, "priceTotal" | "currency" | "dataKind">,
+  previous: PriceNotification[],
+  history: Pick<PriceObservation, "priceTotal" | "currency" | "dataKind" | "observedAt">[] = [],
+): boolean {
+  if (obs.priceTotal > maxPrice || !mayNotify(obs.dataKind)) return false;
   const last = previous.find((n) => n.currency === obs.currency && n.dataKind === obs.dataKind);
-  return !last || obs.priceTotal < last.priceTotal;
+  if (!last || obs.priceTotal < last.priceTotal) return true;
+  return history.some((h) => h.currency === obs.currency && h.dataKind === obs.dataKind && h.observedAt > last.createdAt && h.priceTotal > maxPrice);
 }
 
 /** Which alerts "Check all" may run now: least recently checked first, capped per click. */
@@ -66,6 +82,11 @@ export async function recordCheck(store: DataStore, target: Target, deals: Deal[
   const best = cheapest(deals, item.params.currency);
   if (target.kind === "alert") await store.recordAlertCheck(item.id, best?.priceTotal ?? null);
   if (!best) return { best: null, notified: false };
+  const history = await store.listObservations(item.id, 30);
+  const prev = history[0];
+  // Reloads and cached results would otherwise log the same price again and again.
+  if (prev && prev.priceTotal === best.priceTotal && prev.currency === best.currency && prev.dataKind === best.dataKind && Date.now() - Date.parse(prev.observedAt) < DUPLICATE_WINDOW_MS)
+    return { best, notified: false };
   const obs = await store.recordObservation({
     targetType: target.kind,
     targetId: item.id,
@@ -79,7 +100,7 @@ export async function recordCheck(store: DataStore, target: Target, deals: Deal[
   });
   let notified = false;
   // shortcut: two concurrent checks of one alert could both notify; add a unique constraint if that shows up.
-  if (target.kind === "alert" && shouldNotify(target.alert.maxPrice, obs, await store.listNotifications(item.id))) {
+  if (target.kind === "alert" && shouldNotify(target.alert.maxPrice, obs, await store.listNotifications(item.id), history)) {
     await store.createNotification({ alertId: item.id, priceTotal: obs.priceTotal, currency: obs.currency, dataKind: obs.dataKind });
     notified = true;
   }

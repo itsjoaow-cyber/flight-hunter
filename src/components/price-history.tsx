@@ -40,6 +40,8 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
   const h = summarizeHistory(observations);
   if (!h) return <p className="text-xs text-muted">No price history yet. Each check is recorded here.</p>;
   const kind = KIND_LABEL[h.latest.dataKind];
+  const coverage = trackingCoverage(h.latest);
+  const coverageTone = coverage === "all_in" ? "green" : coverage === "fare_only" ? "blue" : "amber";
   const recent = observations.slice(0, 8);
   return (
     <div className="grid gap-2 rounded-xl border border-line/70 bg-soft/40 p-3 text-xs">
@@ -55,6 +57,7 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
         )}
         {coverage === "unknown" ? <span className="text-muted">No trend or savings claim without confirmed price coverage</span> : <Change change={h.change} real={h.real} currency={h.latest.currency} />}
         <Badge tone={kind.tone}>{kind.label}</Badge>
+        <Badge tone={coverageTone}>{PRICE_COVERAGE_LABEL[coverage]}</Badge>
       </div>
       {h.series.length < observations.length && (
         <p className="text-muted">Trend and lowest use only {h.latest.currency} {kind.label.toLowerCase()} with {PRICE_COVERAGE_LABEL[coverage].toLowerCase()}; other checks are listed below but not compared.</p>

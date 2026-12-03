@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bestSaving, cellKey, describeShift, matrixCells, parseFlex, presetFlex, prioritize, type Observation } from "./date-matrix";
 
-const o = (price: number, extra: Partial<Observation> = {}): Observation => ({ price, currency: "USD", dataKind: "live", observedAt: "2027-01-01T00:00:00Z", ...extra });
+const o = (price: number, extra: Partial<Observation> = {}): Observation => ({ price, currency: "USD", dataKind: "live", priceCoverage: "fare_only", observedAt: "2027-01-01T00:00:00Z", ...extra });
 
 describe("date matrix", () => {
   it("builds independent departure × return combinations and drops invalid ones", () => {
@@ -37,9 +37,12 @@ describe("date matrix", () => {
       "2027-12-10/2027-12-18": o(100, { dataKind: "sample" }), // other data kind
       "2027-12-11/2027-12-17": o(0, { none: true }),
       "2027-12-09/2027-12-18": o(90, { sources: "duffel" }), // cheaper, but searched by a different set of sources
+      "2027-12-10/2027-12-16": o(80, { priceCoverage: "all_in" }), // other price scope
+      "2027-12-11/2027-12-16": o(70, { priceCoverage: undefined }), // legacy unknown scope
     };
     expect(bestSaving(cells, obs, orig)).toMatchObject({ amount: 150, percent: 30, cell: { dOff: -1, rOff: 0 } });
     expect(bestSaving(cells, { [cellKey(orig)]: o(500) }, orig)).toBeNull();
+    expect(bestSaving(cells, { [cellKey(orig)]: o(500, { priceCoverage: undefined }), "2027-12-09/2027-12-17": o(100, { priceCoverage: undefined }) }, orig)).toBeNull();
   });
 
   it("describes shifts and parses ?flex", () => {

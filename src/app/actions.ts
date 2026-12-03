@@ -16,7 +16,7 @@ import { compareSplit, oneWayInputs, type SplitResult } from "@/lib/deals/split-
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
-import { visitorKey } from "@/lib/visitor";
+import { clientIp, limitVisitor } from "@/lib/visitor";
 import { parseSearch, searchToParams } from "@/lib/search/schema";
 import { DEMO_PERSONAS } from "@/lib/store/demo-db";
 import { AuthzError, UUID_RE } from "@/lib/store/policy";
@@ -36,8 +36,6 @@ export interface ActionState {
 const uuid = z.string().regex(UUID_RE);
 const optGroup = z.preprocess((v) => (v === "" || v == null ? null : v), uuid.nullable());
 
-/** Rate-limit identity (signed-in user, else the trusted client address): see src/lib/visitor.ts. */
-const clientKey = visitorKey;
 
 /** Runs a mutation as the signed-in user and converts failures into safe, user-facing messages. */
 async function withStore(fn: (store: DataStore, userId: string) => Promise<ActionState | void>): Promise<ActionState> {
@@ -55,6 +53,11 @@ async function withStore(fn: (store: DataStore, userId: string) => Promise<Actio
 }
 
 // ------------------------------------------------------------------ auth
+/** Booking checks may use the checkout reserve, so they also have a site-wide ceiling that no set of visitors can exceed. */
+async function bookingCheckAllowed(): Promise<boolean> {
+  return (await limitVisitor("booking-check", 20, 60 * 60_000)).ok && rateLimit("booking-check:all", 60, 60 * 60_000).ok;
+}
+
 export async function signInDemo(formData: FormData) {
   if (!isDemoAuth()) redirect("/login");
   const persona = DEMO_PERSONAS.find((p) => p.id === formData.get("persona"));
@@ -73,7 +76,8 @@ export async function signInWithEmail(_: ActionState, formData: FormData): Promi
   if (!isSupabaseConfigured()) return { error: isDemoAuth() ? "Email sign-in needs Supabase configured. Use a demo persona instead." : "Sign-in isn't available on this server yet." };
   const email = z.string().trim().email().max(254).safeParse(formData.get("email"));
   if (!email.success) return { error: "Enter a valid email address." };
-  if (!rateLimit(`otp:${await clientKey()}`, 5, 15 * 60_000).ok) return { error: "Too many attempts. Try again in a few minutes." };
+  // Sign-in throttling is always per address: a session must not open a separate bucket for sending emails.
+  if (!rateLimit(`otp:ip:${clientIp(await headers())}`, 5, 15 * 60_000).ok) return { error: "Too many attempts. Try again in a few minutes." };
   const h = await headers();
   // In production the link target must come from config, never from the request's Host header.
   if (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_SITE_URL) {
@@ -318,7 +322,7 @@ export async function refreshOffer(_: ActionState, formData: FormData): Promise<
   const deal: Deal = JSON.parse(payload);
   if (deal.provider !== "duffel" || !["live", "test"].includes(deal.dataKind))
     return { error: "This source does not support offer refresh." };
-  if (!rateLimit(`refresh:${await clientKey()}`, 15, 60_000).ok ||
+  if (!(await limitVisitor("refresh", 15, 60_000)).ok ||
       !rateLimit(`refresh-offer:${deal.id}`, 15, 60_000).ok)
     return { error: "Please wait a minute before checking another offer." };
   try {
@@ -354,7 +358,7 @@ async function cachedSerp<T>(key: string, fn: () => Promise<T>): Promise<T | "li
   const hit = bookingCache.get(key);
   if (hit && Date.now() - hit.at < BOOKING_CHECK_TTL_MS) return hit.value as T;
   // Each uncached call spends one search from the monthly SerpApi quota.
-  if (!rateLimit(`booking-check:${await clientKey()}`, 20, 60 * 60_000).ok) return "limited";
+  if (!(await bookingCheckAllowed())) return "limited";
   const value = await fn();
   bookingCache.set(key, { at: Date.now(), value });
   return value;
@@ -398,7 +402,7 @@ export async function refreshCheckout(token: string): Promise<CheckoutResult> {
   const baggage = policyKey(fare.baggage);
   const terms = policyKey(fare.terms);
   if (!fare.fareBrand?.trim() || !baggage || !terms) return { error: "The fare name, baggage or fare rules could not be confirmed." };
-  if (!rateLimit(`booking-check:${await clientKey()}`, 20, 60 * 60_000).ok)
+  if (!(await bookingCheckAllowed()))
     return { error: "The hourly booking check limit was reached. Try again later." };
   try {
     const fresh = await checkSerpBooking(deal, AbortSignal.timeout(25_000), ret);
@@ -529,7 +533,7 @@ export async function checkSplitTickets(_prev: SplitCheckState, formData: FormDa
   const deal: Deal = JSON.parse(payload);
   const inputs = deal.provider === "serpapi" && deal.dataKind === "live" ? oneWayInputs(deal) : null;
   if (!inputs) return { error: "One-way comparison needs a live round-trip fare." };
-  if (!rateLimit(`split-check:${await clientKey()}`, 6, 60 * 60_000).ok) return { error: "You have used this hour's one-way comparisons. Please wait before trying again." };
+  if (!(await limitVisitor("split-check", 6, 60 * 60_000)).ok) return { error: "You have used this hour's one-way comparisons. Please wait before trying again." };
   try {
     const [outs, backs] = await Promise.all(inputs.map((i) => runSearch(i, [serpapiProvider])));
     const failed = [outs, backs].flatMap((o) => o.coverage).find((c) => c.status === "failed");
@@ -570,8 +574,7 @@ export async function checkDateCells(query: string, cells: { depart: string; ret
   });
   if (!todo.length) return out;
   // Per visitor (signed-in user id when available), plus a site-wide ceiling so no single caller can drain the shared provider budget.
-  const who = await clientKey();
-  if (!rateLimit(`date-check:${who}`, 6, 60 * 60_000).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
+  if (!(await limitVisitor("date-check", 6, 60 * 60_000)).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
   if (!rateLimit("date-check:all", 30, 60 * 60_000).ok) return { ...out, error: "Date checks are busy right now. Please try again later." };
   // Validate each pair with the normal search rules (past dates, return after departure, booking horizon).
   const inputs = todo.flatMap((c) => {

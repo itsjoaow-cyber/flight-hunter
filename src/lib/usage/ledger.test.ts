@@ -75,6 +75,23 @@ describe("usage budgets", () => {
     expect(purposeOf(new URL("https://api.duffel.com/air/offers/off_123"))).toBe("checkout");
     expect(purposeOf(new URL("https://api.duffel.com/air/offer_requests"))).toBe("discovery");
     expect(purposeOf(new URL("https://serpapi.com/search.json?engine=google_travel_explore"))).toBe("discovery");
+    expect(purposeOf(new URL("https://serpapi.com/search.json?engine=google_flights&departure_token=x"))).toBe("checkout");
+    expect(purposeOf(new URL("https://serpapi.com/search.json?engine=google_flights&departure_id=JFK&arrival_id=LHR"))).toBe("discovery");
+  });
+
+  it("never holds back more than a quarter of a small budget", async () => {
+    vi.stubEnv("SERPAPI_DAILY_BUDGET", "3"); // floor(3/4) = 0 held back
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({}));
+    for (const q of ["a", "b", "c"]) await providerFetch(serpUrl(q), {}, "SerpApi");
+    await expect(providerFetch(serpUrl("d"), {}, "SerpApi")).rejects.toMatchObject({ kind: "rate_limited" });
+  });
+
+  it("applies the reserve to the monthly budget too", async () => {
+    vi.stubEnv("SERPAPI_MONTHLY_BUDGET", "8");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({}));
+    for (const q of ["a", "b", "c", "d", "e", "f"]) await providerFetch(serpUrl(q), {}, "SerpApi");
+    await expect(providerFetch(serpUrl("g"), {}, "SerpApi")).rejects.toMatchObject({ message: expect.stringContaining("monthly") });
+    await providerFetch(`${serpUrl("h")}&booking_token=t`, {}, "SerpApi");
   });
 
   it("leaves providers without a budget unlimited and counts errors", async () => {

@@ -10,7 +10,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { DEPTHS, LENGTHS, huntInputs, nextDepth, parseSurprise, rankByPrice } from "@/lib/surprise";
 import type { SearchInput } from "@/lib/types";
 import { budgetFor, usageLedger } from "@/lib/usage/ledger";
-import { visitorKey } from "@/lib/visitor";
+import { limitVisitor } from "@/lib/visitor";
 
 export const metadata: Metadata = {
   title: "Surprise me",
@@ -47,9 +47,8 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
     const p = parsed.plan;
     const { searched, remaining } = huntInputs(p);
     const live = serpapiProvider.configured();
-    const who = await visitorKey();
     // Each searched month may be a paid request: count months, per visitor and site-wide, on top of the provider's daily budget.
-    const limit = [rateLimit(`search:${who}`, 20, 60_000), ...searched.flatMap(() => [rateLimit(`surprise:${who}`, 8, 60 * 60_000), rateLimit("surprise:all", 30, 60 * 60_000)])].find((l) => !l.ok) ?? { ok: true, retryAfterS: 0 };
+    const limit = [await limitVisitor("search", 20, 60_000), ...(await Promise.all(searched.map(() => limitVisitor("surprise", 8, 60 * 60_000)))), ...searched.map(() => rateLimit("surprise:all", 30, 60 * 60_000))].find((l) => !l.ok) ?? { ok: true, retryAfterS: 0 };
     const { lists, errors, fresh, reused } = !limit.ok
       ? { lists: [] as ExploreLead[][], errors: [] as string[], fresh: 0, reused: 0 }
       : live ? await hunt(searched) : { lists: [SAMPLE(p.months[0].start, p.adults, p.currency)], errors: [], fresh: 0, reused: 0 };

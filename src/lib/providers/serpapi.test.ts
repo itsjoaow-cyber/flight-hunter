@@ -49,7 +49,7 @@ afterEach(() => {
 describe("SerpApi Google Flights", () => {
   it("maps actual airports, flight numbers and a return-pending round-trip price", () => {
     const d = deal();
-    expect(d).toMatchObject({ origin: "JFK", destination: "AUA", flightNumbers: ["B6 1057"], carrier: "JetBlue", priceTotal: 1011, priceIsEstimate: true, dataKind: "live", connectionProtection: "unknown", market: "br", providerRef: "d:dep_token_abc123", stops: 0, departTime: "09:30", arriveTime: "15:18", arriveDayOffset: undefined });
+    expect(d).toMatchObject({ origin: "JFK", destination: "AUA", flightNumbers: ["B6 1057"], carrier: "JetBlue", priceTotal: 1011, priceIsEstimate: true, dataKind: "live", priceCoverage: "fare_only", connectionProtection: "unknown", market: "br", providerRef: "d:dep_token_abc123", stops: 0, departTime: "09:30", arriveTime: "15:18", arriveDayOffset: undefined });
     const overnight = mapSerpItinerary({ flights: [{ ...out, arrival_airport: { id: "AUA", time: "2027-03-06 00:40" } }], price: 900, departure_token: "dep_token_abc123" }, { input, depart: "2027-03-05", ret: "2027-03-08", fetchedAt: "x" });
     expect(overnight?.arriveDayOffset).toBe(1);
     const usMarket = mapSerpItinerary({ flights: [out], price: 1011, departure_token: "dep_token_abc123" },

@@ -21,7 +21,7 @@ export interface UsageEvent {
   outcome: string;
   /** Served by sharing an identical in-flight request: no extra provider call. */
   deduped: boolean;
-  /** Credentials stripped (see stripCredentials). */
+  /** Credentials stripped and supplier references redacted (see redactForLog). */
   url: string;
 }
 
@@ -37,6 +37,25 @@ export function stripCredentials(raw: string): string {
     return "";
   }
 }
+
+// Supplier references (booking/departure tokens, offer ids): not credentials, but temporary handles to a priced trip.
+const REFERENCE_PARAM = /(_token|_id_ref|^offer_id|^session)$/i;
+
+/**
+ * For logs and the admin view only: credentials removed and supplier references replaced by "[redacted]".
+ * Deduplication keeps using stripCredentials, because different booking tokens are different requests.
+ */
+export function redactForLog(raw: string): string {
+  const clean = stripCredentials(raw);
+  if (!clean) return "";
+  const u = new URL(clean);
+  u.pathname = redactPath(u.pathname);
+  for (const k of [...u.searchParams.keys()]) if (REFERENCE_PARAM.test(k)) u.searchParams.set(k, "[redacted]");
+  return u.toString();
+}
+
+/** Supplier ids inside a path (Duffel "/air/offers/off_123") become a placeholder, so logs and per-kind counts don't carry them. */
+export const redactPath = (p: string) => p.replace(/\/(off|orq|ord|sea)_[A-Za-z0-9_-]+/g, "/$1_[redacted]");
 
 const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = { serpapi: { daily: 20, monthly: 230 } };
 

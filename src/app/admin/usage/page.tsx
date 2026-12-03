@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { getSession } from "@/lib/auth/session";
 import { isDemoAuth } from "@/lib/env";
-import { budgetFor, usageLedger } from "@/lib/usage/ledger";
+import { budgetFor, redactForLog, usageLedger } from "@/lib/usage/ledger";
 import { serpAccount } from "@/lib/usage/serpapi-account";
 
 export const metadata: Metadata = { title: "Provider usage", robots: { index: false, follow: false } };
@@ -118,7 +118,8 @@ export default async function UsagePage() {
                     <Badge tone={e.outcome === "ok" ? "green" : e.outcome === "budget" ? "amber" : "red"}>{e.outcome}</Badge>
                     {e.deduped && <Badge tone="blue">shared</Badge>}
                   </td>
-                  <td className="max-w-md truncate py-1.5 font-mono text-muted" title={e.url}>{e.url}</td>
+                  {/* Older log lines may predate redaction, so redact again on display. */}
+                  <td className="max-w-md truncate py-1.5 font-mono text-muted" title={redactForLog(e.url)}>{redactForLog(e.url)}</td>
                 </tr>
               ))}
             </tbody>

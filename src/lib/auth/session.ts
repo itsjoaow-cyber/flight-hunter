@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { isDemoAuth } from "@/lib/env";
+import { isAuthUnavailable, isDemoAuth } from "@/lib/env";
 import { DEMO_PERSONAS, demoDb } from "@/lib/store/demo-db";
 import { MemoryStore } from "@/lib/store/memory";
 import { SupabaseStore } from "@/lib/store/supabase";
@@ -18,6 +18,7 @@ interface Session {
 
 /** Current session, verified server-side on every request (deduplicated per render). */
 export const getSession = cache(async (): Promise<Session | null> => {
+  if (isAuthUnavailable()) return null;
   if (isDemoAuth()) {
     const id = verifyToken("demo-session", (await cookies()).get(DEMO_COOKIE)?.value);
     const persona = DEMO_PERSONAS.find((p) => p.id === id);

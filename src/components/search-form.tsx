@@ -55,6 +55,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
   const [errors, setErrors] = useState<SearchErrors>(serverErrors);
   const [anywhere, setAnywhere] = useState((initial.to ?? "").toUpperCase() === "ANY");
   const [mode, setMode] = useState<"exact" | "flexible">(initial.dateMode === "flexible" ? "flexible" : "exact");
+  const [flex, setFlex] = useState(initial.flex ?? "");
   const [oneWay, setOneWay] = useState(initial.oneWay === "1");
   const [origin, setOrigin] = useState(codesFrom(initial.origin)[0] ?? "");
   const [dests, setDests] = useState(codesFrom(initial.to).slice(0, MAX_DESTINATIONS));
@@ -91,7 +92,8 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
         {mode === "exact" && !anywhere && (
           <label className={`${chip} cursor-pointer`}>
             <span className="sr-only">Date flexibility</span>
-            <select name="flex" defaultValue={initial.flex ?? ""} className="cursor-pointer bg-transparent outline-none">
+            {/* Unnamed when off, so exact searches don't carry an empty ?flex= */}
+            <select name={flex ? "flex" : undefined} value={flex} onChange={(e) => setFlex(e.target.value)} className="cursor-pointer bg-transparent outline-none">
               <option value="">Exact dates only</option>
               <option value="1">± 1 day</option>
               <option value="2">± 2 days</option>

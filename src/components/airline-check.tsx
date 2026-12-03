@@ -146,7 +146,7 @@ function CheckoutButton({ selection, seller, currency }: { selection: string; se
     }}>
       {pending ? "Rechecking fare…" : changed ? `Accept ${formatMoney(changed.price, currency)} and continue` : `Continue to ${seller}`}
     </button>
-    {changed && <p role="status">The party price changed to {formatMoney(changed.price, currency)} before optional fees.</p>}
+    {changed && <p role="status">The party price changed to {formatMoney(changed.price, currency)}, before bags and extras.</p>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -169,8 +169,8 @@ function FareOption({ o, currency, adults, handoffActive, lowestComparable = fal
       </div>
       <div className="ml-auto text-right">
         <p className="font-display text-2xl font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
-        <p className="text-xs text-muted">party total incl. taxes, before bags</p>
-        {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest base fare with matching baggage and fare rules</p>}
+        <p className="text-xs text-muted">quoted party total, before bags</p>
+        {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest quoted total with matching baggage and fare rules</p>}
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
         {o.handoffToken && handoffActive ? (
           <CheckoutButton key={o.handoffToken} selection={o.handoffToken} seller={o.seller} currency={currency} />
@@ -256,7 +256,7 @@ function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked
             </table>
           </div>
           <p className="text-xs text-muted">
-            Party totals for {primary.adults} adult{primary.adults > 1 ? "s" : ""} incl. taxes, before bags. A market is named cheaper only for the same airline fare with identical reported baggage and fare terms. Agencies, phone-only quotes and bag fees are not included.
+            Quoted party totals for {primary.adults} adult{primary.adults > 1 ? "s" : ""}, before bags; the source doesn&apos;t itemize taxes and fees. A market is named cheaper only for the same airline fare with identical reported baggage and fare terms. Agencies, phone-only quotes and bag fees are not included.
           </p>
           {groupBookingOptions(t.options).online.slice(0, 3).map((o, i) => (
             <FareOption key={i} o={{ ...o, seller: `${o.seller} (${lb} market)` }} currency={t.currency} adults={t.adults} handoffActive={!expired} check={t} />
@@ -316,7 +316,7 @@ export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expir
         </div>
         <ul className="grid gap-1.5 sm:grid-cols-2" aria-label="What was checked">
           <Check ok={!expired}>{expired ? "Price check expired: refresh" : `Price re-checked ${timeAgo(c.checkedAt)}`}</Check>
-          <Check ok={Boolean(lowestFare)}>{lowestFare ? `Total for ${c.adults} traveller${c.adults > 1 ? "s" : ""} incl. taxes: from ${formatMoney(lowestFare.price, c.currency)}, before bags` : "No online airline fare returned"}</Check>
+          <Check ok={Boolean(lowestFare)}>{lowestFare ? `Quoted total for ${c.adults} traveller${c.adults > 1 ? "s" : ""}: from ${formatMoney(lowestFare.price, c.currency)}, before bags (final price on the airline's site)` : "No online airline fare returned"}</Check>
           <Check ok={airline.length > 0}>{airline.length ? `Sold by the airline (${[...new Set(airline.map((o) => o.seller))].join(", ")})` : "No airline-direct checkout"}</Check>
           <Check ok={Boolean(lowestComparable)}>{lowestComparable ? "Matching baggage and fare rules on every online fare" : "Baggage or fare rules differ or are incomplete"}</Check>
         </ul>
@@ -335,8 +335,8 @@ export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expir
         {airline.length > 0 && (
           <Notice tone={lowestComparable ? "info" : "warning"}>
             {lowestComparable
-              ? `Lowest comparable party price before optional fees: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}. All report matching baggage and fare rules.`
-              : `Party prices exclude optional fees. Baggage policies or fare rules differ or are missing. Baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares.`}
+              ? `Lowest comparable quoted party total, before bags and extras: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}. All report matching baggage and fare rules.`
+              : `Baggage policies or fare rules differ or are missing. Baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares.`}
             {" "}Coverage: {coverage.airlineSellers} airline seller{coverage.airlineSellers !== 1 ? "s" : ""}; fare rules reported for {coverage.termsConfirmed} of {coverage.onlineFares}. Agencies are excluded.
           </Notice>
         )}

@@ -38,7 +38,7 @@ export function tripSummary(c: Pick<BookingCheck, "segments" | "adults" | "curre
   return [
     `${o.seller}${o.fareBrand ? ` · ${o.fareBrand}` : ""}`,
     ...c.segments.map((s) => `${s.flight}  ${s.from} ${s.depart} → ${s.to} ${s.arrive}`),
-    `${c.adults} adult${c.adults > 1 ? "s" : ""} · quoted total ${o.price} ${c.currency} incl. taxes, before bags`,
+    `${c.adults} adult${c.adults > 1 ? "s" : ""} · quoted total ${o.price} ${c.currency}, before bags (confirm the final price with the airline)`,
   ].join("\n");
 }
 

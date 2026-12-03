@@ -30,6 +30,8 @@ describe("parseSearch", () => {
 
   it("explains invalid combinations", () => {
     expect(errs({ origin: "LISBON", to: "BCN" }).origin).toBeTruthy();
+    expect(errs({ origin: "LIS", to: "BCN", depart: "2027-02-30", oneWay: "1" }).depart).toMatch(/Invalid date/); // not rolled over to March 2
+    expect(errs({ origin: "LIS", to: "BCN", depart: "2027-03-05", return: "2027-02-30" }).return).toMatch(/Invalid date/); // not "must be after departure"
     expect(errs({ origin: "LIS", to: "LIS", depart: "2026-12-10", oneWay: "1" }).to).toMatch(/same as origin/);
     expect(errs({ origin: "LIS", to: "A,B,C", depart: "2026-12-10", oneWay: "1" }).to).toBeTruthy();
     expect(errs({ origin: "LIS", to: "AAA,BBB,CCC,DDD,EEE,FFF", depart: "2026-12-10", oneWay: "1" }).to).toMatch(/Up to 5/);

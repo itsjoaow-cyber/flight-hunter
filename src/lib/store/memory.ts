@@ -272,7 +272,11 @@ export class MemoryStore implements DataStore {
   }
 
   async listObservations(targetId: string, limit = 30) {
-    return this.db.observations\n      .filter((o) => o.targetId === targetId && can.ownRow(o, this.userId))\n      .reverse()\n      .slice(0, limit)\n      .map((o) => ({ ...o, priceCoverage: o.priceCoverage ?? "unknown" }));
+    return this.db.observations
+      .filter((o) => o.targetId === targetId && can.ownRow(o, this.userId))
+      .reverse()
+      .slice(0, limit)
+      .map((o) => ({ ...o, priceCoverage: o.priceCoverage ?? "unknown" }));
   }
 
   async createNotification(n: NewNotification) {
@@ -283,7 +287,11 @@ export class MemoryStore implements DataStore {
   }
 
   async listNotifications(alertId?: string) {
-    return this.db.notifications\n      .filter((n) => can.ownRow(n, this.userId) && (!alertId || n.alertId === alertId))\n      .reverse()\n      .slice(0, 50)\n      .map((n) => ({ ...n, priceCoverage: n.priceCoverage ?? "unknown" }));
+    return this.db.notifications
+      .filter((n) => can.ownRow(n, this.userId) && (!alertId || n.alertId === alertId))
+      .reverse()
+      .slice(0, 50)
+      .map((n) => ({ ...n, priceCoverage: n.priceCoverage ?? "unknown" }));
   }
 
   async markNotificationsRead(id?: string) {

@@ -1,6 +1,7 @@
+import { DATA_KIND_ORDER, PRICE_COVERAGE_ORDER, priceCoverageOf } from "@/lib/deals/compare";
 import { searchToParams } from "@/lib/search/schema";
 import type { DataStore } from "@/lib/store/types";
-import type { Deal, PriceAlert, PriceNotification, PriceObservation, SavedSearch, SearchInput } from "@/lib/types";
+import type { Deal, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, SavedSearch, SearchInput } from "@/lib/types";
 
 /** Alerts checked more recently than this are skipped by "Check all" (protects the flight data quota). */
 export const RECHECK_AFTER_MS = 6 * 60 * 60_000;
@@ -9,13 +10,24 @@ export const MAX_CHECKS_PER_CLICK = 3;
 /** Only bookable or provider-observed prices count as real moves; sandbox and sample prices never do. */
 export const isRealKind = (kind: PriceObservation["dataKind"]) => kind === "live" || kind === "cached";
 
-/** Cheapest fare in the currency, preferring real (live/cached) fares so a sandbox or sample fare never stands in for one. */
+/** Missing coverage on legacy records is never promoted to a stronger claim. */
+export const trackingCoverage = (item: { priceCoverage?: PriceCoverage }): PriceCoverage => item.priceCoverage ?? "unknown";
+
+/**
+ * Chooses one honest comparison scope before looking at numeric prices: live before cached/test/sample,
+ * then all-in before fare-only before unknown. A cheaper amount from a weaker scope never wins silently.
+ */
 export function cheapest(deals: Deal[], currency: string): Deal | null {
   const inCurrency = deals.filter((d) => d.currency === currency);
-  const real = inCurrency.filter((d) => isRealKind(d.dataKind));
-  let best: Deal | null = null;
-  for (const d of real.length ? real : inCurrency) if (!best || d.priceTotal < best.priceTotal) best = d;
-  return best;
+  for (const kind of DATA_KIND_ORDER) {
+    const sameKind = inCurrency.filter((d) => d.dataKind === kind);
+    if (!sameKind.length) continue;
+    for (const coverage of PRICE_COVERAGE_ORDER) {
+      const comparable = sameKind.filter((d) => priceCoverageOf(d) === coverage);
+      if (comparable.length) return comparable.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
+    }
+  }
+  return null;
 }
 
 /** Sandbox fares never notify; sample fares do only so demo mode shows the feature (they are labelled sample). */
@@ -24,7 +36,7 @@ const DUPLICATE_WINDOW_MS = 30 * 60_000;
 
 export interface HistorySummary {
   latest: PriceObservation;
-  /** Observations comparable with the latest (same currency and data kind), newest first. */
+  /** Observations comparable with the latest (same currency, data kind and price coverage), newest first. */
   series: PriceObservation[];
   /** latest - previous comparable check; null on the first comparable check. */
   change: number | null;
@@ -33,11 +45,12 @@ export interface HistorySummary {
   real: boolean;
 }
 
-/** `obs` newest first. Compares only observations with the latest's currency and data kind. */
+/** `obs` newest first. Compares only observations with the latest's currency, data kind and price coverage. */
 export function summarizeHistory(obs: PriceObservation[]): HistorySummary | null {
   const latest = obs[0];
   if (!latest) return null;
-  const series = obs.filter((o) => o.currency === latest.currency && o.dataKind === latest.dataKind);
+  const coverage = trackingCoverage(latest);
+  const series = obs.filter((o) => o.currency === latest.currency && o.dataKind === latest.dataKind && trackingCoverage(o) === coverage);
   const previous = series[1];
   return {
     latest,
@@ -54,14 +67,22 @@ export function summarizeHistory(obs: PriceObservation[]): HistorySummary | null
  */
 export function shouldNotify(
   maxPrice: number,
-  obs: Pick<PriceObservation, "priceTotal" | "currency" | "dataKind">,
+  obs: Pick<PriceObservation, "priceTotal" | "currency" | "dataKind" | "priceCoverage">,
   previous: PriceNotification[],
-  history: Pick<PriceObservation, "priceTotal" | "currency" | "dataKind" | "observedAt">[] = [],
+  history: Pick<PriceObservation, "priceTotal" | "currency" | "dataKind" | "priceCoverage" | "observedAt">[] = [],
 ): boolean {
-  if (obs.priceTotal > maxPrice || !mayNotify(obs.dataKind)) return false;
-  const last = previous.find((n) => n.currency === obs.currency && n.dataKind === obs.dataKind);
+  const coverage = trackingCoverage(obs);
+  if (coverage === "unknown" || obs.priceTotal > maxPrice || !mayNotify(obs.dataKind)) return false;
+  const last = previous.find((n) => n.currency === obs.currency && n.dataKind === obs.dataKind && trackingCoverage(n) === coverage);
   if (!last || obs.priceTotal < last.priceTotal) return true;
-  return history.some((h) => h.currency === obs.currency && h.dataKind === obs.dataKind && h.observedAt > last.createdAt && h.priceTotal > maxPrice);
+  return history.some(
+    (h) =>
+      h.currency === obs.currency &&
+      h.dataKind === obs.dataKind &&
+      trackingCoverage(h) === coverage &&
+      h.observedAt > last.createdAt &&
+      h.priceTotal > maxPrice,
+  );
 }
 
 /** Which alerts "Check all" may run now: least recently checked first, capped per click. */
@@ -80,12 +101,19 @@ type Target = { kind: "alert"; alert: PriceAlert } | { kind: "search"; search: S
 export async function recordCheck(store: DataStore, target: Target, deals: Deal[]) {
   const item = target.kind === "alert" ? target.alert : target.search;
   const best = cheapest(deals, item.params.currency);
-  if (target.kind === "alert") await store.recordAlertCheck(item.id, best?.priceTotal ?? null);
+  if (target.kind === "alert") await store.recordAlertCheck(item.id, best?.priceTotal ?? null, best ? priceCoverageOf(best) : undefined);
   if (!best) return { best: null, notified: false };
   const history = await store.listObservations(item.id, 30);
   const prev = history[0];
   // Reloads and cached results would otherwise log the same price again and again.
-  if (prev && prev.priceTotal === best.priceTotal && prev.currency === best.currency && prev.dataKind === best.dataKind && Date.now() - Date.parse(prev.observedAt) < DUPLICATE_WINDOW_MS)
+  if (
+    prev &&
+    prev.priceTotal === best.priceTotal &&
+    prev.currency === best.currency &&
+    prev.dataKind === best.dataKind &&
+    trackingCoverage(prev) === priceCoverageOf(best) &&
+    Date.now() - Date.parse(prev.observedAt) < DUPLICATE_WINDOW_MS
+  )
     return { best, notified: false };
   const obs = await store.recordObservation({
     targetType: target.kind,
@@ -93,6 +121,7 @@ export async function recordCheck(store: DataStore, target: Target, deals: Deal[
     priceTotal: best.priceTotal,
     currency: best.currency,
     dataKind: best.dataKind,
+    priceCoverage: priceCoverageOf(best),
     provider: best.provider,
     adults: best.adults,
     departDate: best.departDate,
@@ -101,7 +130,13 @@ export async function recordCheck(store: DataStore, target: Target, deals: Deal[
   let notified = false;
   // shortcut: two concurrent checks of one alert could both notify; add a unique constraint if that shows up.
   if (target.kind === "alert" && shouldNotify(target.alert.maxPrice, obs, await store.listNotifications(item.id), history)) {
-    await store.createNotification({ alertId: item.id, priceTotal: obs.priceTotal, currency: obs.currency, dataKind: obs.dataKind });
+    await store.createNotification({
+      alertId: item.id,
+      priceTotal: obs.priceTotal,
+      currency: obs.currency,
+      dataKind: obs.dataKind,
+      priceCoverage: trackingCoverage(obs),
+    });
     notified = true;
   }
   return { best, notified };

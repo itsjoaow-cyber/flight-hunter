@@ -1,5 +1,5 @@
 import { MAX_DAYS_AHEAD } from "@/lib/search/schema";
-import type { DataKind } from "@/lib/types";
+import type { DataKind, PriceCoverage } from "@/lib/types";
 
 /** Days the departure / return may move: earlier and later, independently (asymmetric flexibility). */
 export interface Flex {
@@ -25,6 +25,8 @@ export interface Observation {
   price: number;
   currency: string;
   dataKind: DataKind;
+  /** Missing legacy observations are unknown and cannot support a savings claim. */
+  priceCoverage?: PriceCoverage;
   observedAt: string;
   /** True when the search ran and returned no matching flights. */
   none?: boolean;
@@ -86,9 +88,22 @@ export function prioritize(cells: Cell[]): Cell[] {
   return [...cells].filter((c) => c.dOff || c.rOff).sort((a, b) => cost(a) - cost(b) || a.dOff - b.dOff || a.rOff - b.rOff);
 }
 
-/** Cells that can be compared with the original: a real price in the same currency and data kind. */
+const coverageOf = (o: Observation) => o.priceCoverage ?? "unknown";
+
+/** Cells that can be compared with the original: a known scope, same currency, data kind, scope and searched sources. */
 export function comparable(o: Observation | undefined, base: Observation | undefined): o is Observation {
-  return !!o && !o.none && !!base && !base.none && o.currency === base.currency && o.dataKind === base.dataKind && o.sources === base.sources;
+  return (
+    !!o &&
+    !o.none &&
+    !!base &&
+    !base.none &&
+    coverageOf(o) !== "unknown" &&
+    coverageOf(base) !== "unknown" &&
+    o.currency === base.currency &&
+    o.dataKind === base.dataKind &&
+    coverageOf(o) === coverageOf(base) &&
+    o.sources === base.sources
+  );
 }
 
 const dayWord = (n: number) => `${Math.abs(n)} day${Math.abs(n) === 1 ? "" : "s"}`;

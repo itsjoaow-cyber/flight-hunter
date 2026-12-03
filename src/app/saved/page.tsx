@@ -8,6 +8,7 @@ import { Badge, Card, EmptyState, PageHeader, btn } from "@/components/ui";
 import { requireSession } from "@/lib/auth/session";
 import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";
 import { formatMoney, timeAgo } from "@/lib/format";
+import { notificationPriceMessage } from "@/lib/price-coverage-copy";
 import { describeSearch, searchToParams } from "@/lib/search/schema";
 import { MAX_CHECKS_PER_CLICK, isRealKind, trackingCoverage } from "@/lib/tracking";
 
@@ -47,9 +48,7 @@ export default async function SavedPage() {
                   <Card className="flex flex-col gap-2 border-accent/40 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
-                        {coverage === "unknown"
-                          ? `${formatMoney(n.priceTotal, n.currency)} recorded · price coverage unconfirmed`
-                          : `${formatMoney(n.priceTotal, n.currency)} ${PRICE_COVERAGE_LABEL[coverage].toLowerCase()} found${a ? `, under your ${formatMoney(a.maxPrice, a.currency)} target` : ""}`}
+                        {notificationPriceMessage(n, a ? { maxPrice: a.maxPrice, currency: a.currency } : undefined)}
                         <Badge tone={coverage === "all_in" ? "green" : coverage === "fare_only" ? "blue" : "amber"}>{PRICE_COVERAGE_LABEL[coverage]}</Badge>\n                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
                       </p>
                       <p className="truncate text-sm text-muted" suppressHydrationWarning>

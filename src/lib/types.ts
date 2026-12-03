@@ -66,11 +66,19 @@ export interface SearchInput {
  */
 export type DataKind = "live" | "cached" | "test" | "sample";
 
+/**
+ * Evidence for the displayed amount, independent of whether the source is live, cached, sandbox or sample.
+ * Missing values from older saved/test fixtures are treated as unverified; never infer confirmation from dataKind.
+ */
+export type PriceEvidence = "current_quote" | "observed_price" | "unverified";
+
 export interface Deal {
   id: string;
   provider: string;
   providerName: string;
   dataKind: DataKind;
+  /** What the provider actually proves about the displayed amount. Older stored deals may omit this and are unverified. */
+  priceEvidence?: PriceEvidence;
   /** Actual airports flown (never a metro code): outbound first departure / last arrival. */
   origin: string;
   destination: string;

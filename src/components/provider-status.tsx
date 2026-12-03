@@ -36,7 +36,7 @@ export function SearchCoverage({ coverage }: { coverage: SourceCoverage[] }) {
             <li key={c.id}>
               <span className="font-medium text-ink">{c.name}</span>
               {": "}
-              {c.status === "searched" ? `searched, ${resultSummary(c.results)}` : `${c.status}${c.reason ? ` (${c.reason})` : ""}`}
+              {c.status === "searched" ? `searched, ${resultSummary(c.results)}${c.unverifiedPrices ? ` · ${c.unverifiedPrices} price lead${c.unverifiedPrices === 1 ? "" : "s"} not confirmed as current` : ""}` : `${c.status}${c.reason ? ` (${c.reason})` : ""}`}
             </li>
           ))}
         </ul>

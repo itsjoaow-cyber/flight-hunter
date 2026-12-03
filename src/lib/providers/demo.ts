@@ -51,6 +51,7 @@ export const demoProvider: FlightProvider = {
             provider: "demo",
             providerName: "Demo data",
             dataKind: "sample",
+            priceEvidence: "current_quote",
             origin,
             destination,
             departDate: depart,

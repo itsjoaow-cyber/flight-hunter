@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Deal } from "@/lib/types";
-import { groupComparable } from "./compare";
+import { groupComparable, hasCurrentQuote } from "./compare";
 
 const mk = (id: string, price: number, extra: Partial<Deal> = {}) => ({
   deal: {
-    id, provider: "t", providerName: "T", dataKind: "live", origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08",
+    id, provider: "t", providerName: "T", dataKind: "live", priceEvidence: "current_quote", origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08",
     priceTotal: price, priceIsEstimate: false, currency: "USD", adults: 2, cabin: "economy", stops: 0, fetchedAt: "2026-12-01T00:00:00Z",
     bookingUrl: "", bookingLabel: "x", ...extra,
   } as Deal,
@@ -30,6 +30,16 @@ describe("groupComparable", () => {
     expect(groups[1].items.map((i) => i.deal.id)).toEqual(["live-lo", "live-hi"]);
     // The cheaper sandbox and sample fares never rank above a live offer.
     expect(groups.flatMap((g) => g.items.map((i) => i.deal.id)).indexOf("sandbox")).toBeGreaterThan(2);
+  });
+
+  it("does not let an unverified lead suppress trusted-provider fallback", () => {
+    expect(hasCurrentQuote([mk("lead", 100, { priceEvidence: "unverified" }).deal])).toBe(false);
+    expect(hasCurrentQuote([mk("lead", 100, { priceEvidence: "unverified" }).deal, mk("quote", 500).deal])).toBe(true);
+  });
+
+  it("keeps an unverified lead visible but behind a confirmed current quote", () => {
+    const groups = groupComparable([mk("lead", 100, { priceEvidence: "unverified" }), mk("quote", 500)], byPrice);
+    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["quote", "lead"]);
   });
 
   it("keeps every item it is given, so upstream filters decide what is shown", () => {

@@ -13,7 +13,7 @@ const input: SearchInput = {
 };
 
 const mk = (id: string, price: number, extra: Partial<Deal> = {}): Deal => ({
-  id, provider: "t", providerName: "T", dataKind: "live", origin: "LIS", destination: "BCN", departDate: "2027-01-10", returnDate: "2027-01-14",
+  id, provider: "t", providerName: "T", dataKind: "live", priceEvidence: "current_quote", origin: "LIS", destination: "BCN", departDate: "2027-01-10", returnDate: "2027-01-14",
   priceTotal: price, priceIsEstimate: false, currency: "EUR", adults: 1, cabin: "economy", stops: 0, fetchedAt: new Date().toISOString(),
   bookingUrl: "https://example.com", bookingLabel: "x", ...extra,
 });
@@ -38,6 +38,14 @@ describe("notable fares", () => {
     const a = out.find((d) => d.id === "a")!;
     expect(a.notable).toMatchObject({ percentBelow: 50, baselineMedian: 100, sampleSize: 5 });
     expect(out.filter((d) => d.notable)).toHaveLength(1);
+  });
+
+  it("never makes a notable claim from an unverified price lead", () => {
+    const out = annotateNotable([
+      mk("lead", 10, { priceEvidence: "unverified" }),
+      mk("a", 100), mk("b", 100), mk("c", 100), mk("d", 100), mk("e", 100),
+    ]);
+    expect(out.find((d) => d.id === "lead")?.notable).toBeUndefined();
   });
 
   it("never compares across currencies or data kinds", () => {

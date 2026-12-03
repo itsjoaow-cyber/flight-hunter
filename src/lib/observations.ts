@@ -1,5 +1,5 @@
 import "server-only";
-import { DATA_KIND_ORDER } from "@/lib/deals/compare";
+import { DATA_KIND_ORDER, hasPriceEvidence } from "@/lib/deals/compare";
 import type { Observation } from "@/lib/deals/date-matrix";
 import type { Deal, SearchInput } from "@/lib/types";
 
@@ -22,7 +22,7 @@ export function obsKey(input: Pick<SearchInput, "origin" | "destinations" | "adu
 export function recordObservation(input: SearchInput, deals: Deal[], demo: boolean, sources: string[], now = new Date()): void {
   const searched = [...sources].sort().join(",");
   if (input.dateMode !== "exact" || input.destinations.length !== 1 || input.destinations[0] === "ANY") return;
-  const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined) && !d.priceIsEstimate);
+  const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined) && !d.priceIsEstimate && hasPriceEvidence(d));
   let obs: Observation | null = null;
   for (const kind of DATA_KIND_ORDER) {
     const same = matching.filter((d) => d.dataKind === kind && d.currency === input.currency);

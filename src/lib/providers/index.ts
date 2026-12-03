@@ -1,6 +1,6 @@
 import "server-only";
 import { airports } from "@/lib/airports/server";
-import { groupComparable } from "@/lib/deals/compare";
+import { groupComparable, isCurrentQuote } from "@/lib/deals/compare";
 import { annotateNotable } from "@/lib/deals/notable";
 import { recordObservation } from "@/lib/observations";
 import type { DataKind, Deal, SearchInput } from "@/lib/types";
@@ -34,6 +34,8 @@ export interface SourceCoverage {
   reason?: string;
   /** Matching results shown, by data kind (so sandbox/sample never read as live). */
   results: Partial<Record<DataKind, number>>;
+  /** Results whose displayed amount is not a provider-confirmed current quote. */
+  unverifiedPrices?: number;
   carriers: string[];
 }
 
@@ -176,9 +178,10 @@ export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL
     const mine = deals.filter((d) => d.provider === id);
     const results: SourceCoverage["results"] = {};
     for (const d of mine) results[d.dataKind] = (results[d.dataKind] ?? 0) + 1;
+    const unverifiedPrices = mine.filter((d) => !isCurrentQuote(d)).length;
     const carriers = [...new Set(mine.filter((d) => d.dataKind === "live" && d.carrier?.trim()).map((d) => d.carrier!.trim()))].sort();
     const status = skipped.has(id) ? "skipped" : failed.has(id) ? "failed" : "searched";
-    return { id, name, kind, status, reason: skipped.get(id) ?? failed.get(id), results, carriers };
+    return { id, name, kind, status, reason: skipped.get(id) ?? failed.get(id), results, unverifiedPrices, carriers };
   });
 
   return { deals, notices, providers: runnable.map(({ id, name, kind }) => ({ id, name, kind })), coverage, demo };

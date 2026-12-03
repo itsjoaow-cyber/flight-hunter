@@ -1,12 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDate, formatDuration, formatMoney, isStale, perTravellerAverage, timeAgo } from "@/lib/format";
+import { isCurrentQuote } from "@/lib/deals/compare";
 import type { Deal } from "@/lib/types";
 import { Badge } from "./ui";
 
 export function DataKindBadge({ deal }: { deal: Deal }) {
   switch (deal.dataKind) {
     case "live":
+      if (!isCurrentQuote(deal))
+        return <Badge tone="amber" title="The source returned a fare lead without confirming this amount as a current quote">Unverified price lead</Badge>;
       return isStale(deal.fetchedAt) ? (
         <Badge tone="amber" title="Airline prices change constantly">Stale: re-check price</Badge>
       ) : (

@@ -1,4 +1,5 @@
 import type { Deal } from "@/lib/types";
+import { hasPriceEvidence } from "./compare";
 
 export const MIN_SAMPLE = 5;
 export const NOTABLE_THRESHOLD = 0.15;
@@ -18,6 +19,7 @@ function median(xs: number[]): number {
 export function annotateNotable(deals: Deal[]): Deal[] {
   const groups = new Map<string, Deal[]>();
   for (const d of deals) {
+    if (!hasPriceEvidence(d)) continue;
     const k = [d.origin, d.destination, d.returnDate ? "rt" : "ow", d.currency, d.dataKind, d.cabin].join("|");
     groups.set(k, [...(groups.get(k) ?? []), d]);
   }

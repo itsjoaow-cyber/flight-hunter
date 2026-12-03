@@ -43,6 +43,7 @@ export function mapDuffelOffer(
     provider: "duffel",
     providerName: "Duffel",
     dataKind: o.live_mode ? "live" : "test",
+    priceEvidence: "current_quote",
     origin,
     destination,
     returnOrigin,

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Deal } from "@/lib/types";
-import { DealCard } from "./deal-card";
+import { DealCard, priceLabel } from "./deal-card";
 
 const deal = (extra: Partial<Deal> = {}): Deal => ({
   id: "fixture",
@@ -10,6 +10,7 @@ const deal = (extra: Partial<Deal> = {}): Deal => ({
   providerName: "Fixture",
   dataKind: "live",
   priceEvidence: "current_quote",
+  priceCoverage: "fare_only",
   origin: "JFK",
   destination: "AUA",
   departDate: "2027-03-05",
@@ -27,6 +28,21 @@ const deal = (extra: Partial<Deal> = {}): Deal => ({
 });
 
 const render = (d: Deal) => renderToStaticMarkup(createElement(DealCard, { deal: d }));
+
+describe("DealCard price coverage", () => {
+  it("renders exact visible scope wording without upgrading missing evidence", () => {
+    expect(render(deal({ priceCoverage: "all_in" }))).toMatch(/>All-in total<\/span>/);
+    expect(render(deal({ priceCoverage: "fare_only" }))).toMatch(/>Fare total · bags may cost extra<\/span>/);
+    expect(render(deal({ priceCoverage: "unknown" }))).toMatch(/>Price coverage unknown<\/span>/);
+    expect(render(deal({ priceCoverage: undefined }))).toMatch(/>Price coverage unknown<\/span>/);
+  });
+
+  it("uses all-in wording only for explicit all-in coverage", () => {
+    expect(priceLabel(deal({ priceCoverage: "all_in" }))).toBe("all-in round-trip total");
+    expect(priceLabel(deal({ priceCoverage: "fare_only" }))).toBe("round-trip fare total");
+    expect(priceLabel(deal({ priceCoverage: undefined }))).toBe("price total · coverage unknown");
+  });
+});
 
 describe("DealCard connection protection", () => {
   it("renders every connecting-itinerary evidence state in plain language", () => {

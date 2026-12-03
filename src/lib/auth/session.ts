@@ -18,9 +18,12 @@ interface Session {
 
 /** Current session, verified server-side on every request (deduplicated per render). */
 export const getSession = cache(async (): Promise<Session | null> => {
+  // Read the request first, in every mode: returning before touching cookies would let Next prerender pages that check
+  // the session as "signed out" at build time, and the env (ALLOW_DEMO_AUTH, Supabase) is only known at runtime.
+  const jar = await cookies();
   if (isAuthUnavailable()) return null;
   if (isDemoAuth()) {
-    const id = verifyToken("demo-session", (await cookies()).get(DEMO_COOKIE)?.value);
+    const id = verifyToken("demo-session", jar.get(DEMO_COOKIE)?.value);
     const persona = DEMO_PERSONAS.find((p) => p.id === id);
     if (!persona) return null;
     return { user: { id: persona.id, displayName: persona.displayName, demo: true }, store: new MemoryStore(demoDb(), persona.id) };

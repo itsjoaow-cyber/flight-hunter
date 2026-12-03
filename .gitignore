@@ -45,3 +45,8 @@ next-env.d.ts
 
 # local provider usage ledger
 /.data/
+
+# Playwright output
+/test-results/
+/playwright-report/
+/blob-report/

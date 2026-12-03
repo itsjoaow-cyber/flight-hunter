@@ -49,7 +49,8 @@ export default async function SavedPage() {
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
                         {notificationPriceMessage(n, a ? { maxPrice: a.maxPrice, currency: a.currency } : undefined)}
-                        <Badge tone={coverage === "all_in" ? "green" : coverage === "fare_only" ? "blue" : "amber"}>{PRICE_COVERAGE_LABEL[coverage]}</Badge>\n                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
+                        <Badge tone={coverage === "all_in" ? "green" : coverage === "fare_only" ? "blue" : "amber"}>{PRICE_COVERAGE_LABEL[coverage]}</Badge>
+                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
                       </p>
                       <p className="truncate text-sm text-muted" suppressHydrationWarning>
                         {a ? describeSearch(a.params) : "Price alert"} · {timeAgo(n.createdAt)}

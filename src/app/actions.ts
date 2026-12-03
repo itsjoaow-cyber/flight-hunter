@@ -10,7 +10,7 @@ import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
 import { isDemoAuth } from "@/lib/env";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
-import { BOOKING_HANDOFF_TTL_MS, checkSerpBooking, listSerpReturns, serpapiProvider, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
+import { BOOKING_HANDOFF_TTL_MS, canRecheckPublicFare, checkSerpBooking, listSerpReturns, serpapiProvider, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
 import { compareSplit, oneWayInputs, type SplitResult } from "@/lib/deals/split-tickets";
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
@@ -423,12 +423,19 @@ export async function checkAirlineBooking(prev: BookingCheckState, formData: For
   const payload = verifyToken("deal", String(formData.get("token") ?? ""));
   if (!payload) return { error: "Run the search again to check this trip." };
   const deal: Deal = JSON.parse(payload);
-  if (deal.provider !== "serpapi" || deal.dataKind !== "live") return { error: "This source does not support airline booking checks." };
+  const native = deal.provider === "serpapi" && deal.dataKind === "live";
+  const publicFare = !native && canRecheckPublicFare(deal);
+  if (!native && !publicFare) return { error: "This source does not support airline booking checks." };
   const quoteKey = createHash("sha256").update(payload).digest("hex");
   const limited = { returns: prev.returns, error: "You have used this hour's booking checks. Please wait before checking more." };
   const signal = AbortSignal.timeout(25_000);
   try {
     const picked = String(formData.get("ret") ?? "");
+    if (publicFare) {
+      if (picked) return { error: "Check the itinerary with the original return flight." };
+      const check = await cachedSerp(`${quoteKey}|public-itinerary`, () => checkSerpBooking(deal, signal));
+      return check === "limited" ? limited : { check: bindCheckout(check, deal) };
+    }
     if (picked) {
       const r = verifyToken("serp-return", picked);
       const ret = r && (JSON.parse(r) as { quoteKey: string; bookingToken: string; price: number; flights: string[]; segmentKeys?: string[] });

@@ -25,6 +25,8 @@ Reviewed December 2, 2026. Public inventory only. The results page, saved search
 
 Ignav's search status and LetsFG's advertised booking link are search evidence. NIP Hunter does not call either provider's booking endpoints. Duffel's existing exact-offer refresh confirms a supplier response only. SerpApi can refresh the selected flights and show the permitted airline handoff. Checkout confirmation requires the existing fresh seller evidence for the exact ordered segments, party, cabin, market, currency, fare brand, price, baggage and rules. A provider link by itself does not supply that evidence.
 
+When SerpApi is configured, **Look up airline prices** uses one [pinned itinerary request](https://serpapi.com/google-flights-booking-options) for an eligible Ignav or LetsFG search result. The existing check cache, visitor limit and provider request budgets apply. Every selected segment must match in order, including the return, airports and local times. NIP Hunter also checks the returned cabin, party size and currency and rejects an explicitly different market. The new airline fare options may have different brands, baggage and terms from the originally displayed search price. Continue still rechecks the selected airline fare before showing its handoff.
+
 ## Repeatable benchmark
 
 In PowerShell, run the free four-route sandbox benchmark:

@@ -7,6 +7,7 @@ import type { Deal, SearchInput } from "@/lib/types";
 const mocks = vi.hoisted(() => ({
   refreshDuffelTotal: vi.fn(),
   checkSerpBooking: vi.fn(),
+  canRecheckPublicFare: vi.fn(),
   listSerpReturns: vi.fn(),
   ip: { current: "203.0.113.1" },
 }));
@@ -16,6 +17,7 @@ vi.mock("@/lib/providers/duffel", () => ({ refreshDuffelTotal: mocks.refreshDuff
 vi.mock("@/lib/providers/serpapi", () => ({
   BOOKING_HANDOFF_TTL_MS: 120_000,
   checkSerpBooking: mocks.checkSerpBooking,
+  canRecheckPublicFare: mocks.canRecheckPublicFare,
   listSerpReturns: mocks.listSerpReturns,
 }));
 vi.mock("@/lib/providers", () => ({ runSearch: vi.fn() }));
@@ -75,8 +77,28 @@ const signed = (deal: Deal) => signToken("deal", JSON.stringify(deal));
 beforeEach(() => {
   mocks.refreshDuffelTotal.mockReset();
   mocks.checkSerpBooking.mockReset();
+  mocks.canRecheckPublicFare.mockReset();
   mocks.listSerpReturns.mockReset();
   freshIp();
+});
+
+it("rechecks a signed public round trip without opening the return picker or exposing the supplier token", async () => {
+  const deal = makeDeal({ provider: "ignav", providerName: "Ignav", searchOnly: true, dataKind: "cached" });
+  mocks.canRecheckPublicFare.mockReturnValue(true);
+  const fare = { seller: "JetBlue", airline: true, fareBrand: "Main", price: 590, baggage: ["Carry-on"], terms: ["Change fee"], handoffToken: "supplier-only" };
+  mocks.checkSerpBooking.mockResolvedValue({ options: [fare], expiresAt: new Date(Date.now() + 120_000).toISOString() });
+  expect(await checkAirlineBooking({}, form("invalid"))).toHaveProperty("error");
+  const withReturn = form(signed(deal));
+  withReturn.set("ret", "substitute");
+  expect(await checkAirlineBooking({}, withReturn)).toHaveProperty("error");
+  expect(mocks.checkSerpBooking).not.toHaveBeenCalled();
+  const result = await checkAirlineBooking({}, form(signed(deal)));
+  expect(result.returns).toBeUndefined();
+  const token = result.check!.options[0].handoffToken!;
+  expect(token).not.toBe("supplier-only");
+  expect(mocks.listSerpReturns).not.toHaveBeenCalled();
+  expect(mocks.checkSerpBooking).toHaveBeenCalledWith(deal, expect.any(AbortSignal));
+  await expect(refreshCheckout(token)).resolves.toEqual({ handoff: "supplier-only" });
 });
 
 describe("refreshOffer", () => {

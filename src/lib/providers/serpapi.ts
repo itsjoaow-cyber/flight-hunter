@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { airports } from "@/lib/airports/server";
 import { MAX_DAYS_AHEAD, datePairs } from "@/lib/search/schema";
 import { REGIONS, type Cabin, type Deal, type Market, type SearchInput } from "@/lib/types";
@@ -36,7 +37,7 @@ interface SerpResponse {
   error?: string;
   best_flights?: SerpItinerary[];
   other_flights?: SerpItinerary[];
-  search_parameters?: { adults?: number | string; currency?: string };
+  search_parameters?: { adults?: number | string; currency?: string; gl?: string };
   booking_options?: { together?: SerpOption; separate_tickets?: boolean }[];
   selected_flights?: { flights: SerpSegment[] }[];
 }
@@ -167,6 +168,7 @@ export interface BookingCheck {
   market: Market;
   adults: number;
   searchedPrice: number;
+  originalSource?: string;
   segments: BookingSegment[];
   options: BookingOption[];
   notes: string[];
@@ -228,6 +230,44 @@ const checkParams = (deal: Deal) => ({
   no_cache: "true",
 });
 
+const pinnedAirport = z.string().regex(/^[A-Z]{3}$/);
+const pinnedTime = z.iso.datetime({ local: true, precision: -1 }).refine(t => !t.endsWith("Z"));
+const pinnedSegment = z.tuple([z.string().regex(/^[A-Z0-9]{2}\d{1,4}$/), pinnedAirport, pinnedTime, pinnedAirport, pinnedTime]);
+const pinnedLeg = z.array(pinnedSegment).max(6);
+const publicItinerary = z.tuple([z.tuple([pinnedLeg, pinnedLeg]), z.number(), z.string(), z.string(), z.string()]);
+const canonicalFlight = (value: string) => value.replaceAll(" ", "");
+
+function publicFareLegs(deal: Deal) {
+  if (!deal.searchOnly || deal.dataKind !== "cached" || !["ignav", "letsfg"].includes(deal.provider) || !deal.searchItineraryKey) return;
+  try {
+    const parsed = publicItinerary.safeParse(JSON.parse(deal.searchItineraryKey));
+    if (!parsed.success) return;
+    const [[outbound, back], adults, cabin, currency, market] = parsed.data;
+    if (adults !== deal.adults || cabin !== deal.cabin || currency !== deal.currency || market !== (deal.market ?? "us")) return;
+    const legMatches = (leg: typeof outbound, from: string, to: string, date: string) =>
+      leg[0]?.[1] === from && leg[0]?.[2].slice(0, 10) === date && leg.at(-1)?.[3] === to &&
+      leg.every((seg, i) => i === 0 || (leg[i - 1][3] === seg[1] && leg[i - 1][4] <= seg[2]));
+    if (!legMatches(outbound, deal.origin, deal.destination, deal.departDate)) return;
+    if (deal.returnDate ? !legMatches(back, deal.returnOrigin ?? deal.destination, deal.returnDestination ?? deal.origin, deal.returnDate) : back.length) return;
+    return deal.returnDate ? [outbound, back] : [outbound];
+  } catch {
+    return undefined;
+  }
+}
+
+export function canRecheckPublicFare(deal: Deal): boolean {
+  return serpapiProvider.configured() && Boolean(publicFareLegs(deal));
+}
+
+function pinnedBookingParams(deal: Deal, legs: NonNullable<ReturnType<typeof publicFareLegs>>) {
+  const [outbound, back] = legs.map(leg => leg.map(([flight_number, departure_id, depart, arrival_id]) => ({
+    flight_number, departure_id, arrival_id, date: depart.slice(0, 10),
+  })));
+  const { adults, currency, gl, travel_class, no_cache, type } = checkParams(deal);
+  return { adults, currency, gl, travel_class, no_cache, type,
+    selected_flights_json: JSON.stringify({ outbound, return: back }) };
+}
+
 /** Fresh return flights Google Flights sells with this outbound, cheapest first. Round trips only. */
 export async function listSerpReturns(deal: Deal, signal: AbortSignal): Promise<ReturnChoice[]> {
   const ref = serpRef(deal);
@@ -246,10 +286,18 @@ export async function listSerpReturns(deal: Deal, signal: AbortSignal): Promise<
  * the traveller picked (`ret`, from listSerpReturns, verified by the caller).
  */
 export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { bookingToken: string; price: number; flights: string[]; segmentKeys?: string[] }): Promise<BookingCheck> {
-  const ref = serpRef(deal);
-  if (ref.kind === "d" && (!ret || !TOKEN_RE.test(ret.bookingToken))) throw new ProviderError("bad_request", "Choose a return flight first");
+  const pinned = deal.searchOnly ? publicFareLegs(deal) : undefined;
+  let params: Record<string, string>;
+  if (deal.searchOnly) {
+    if (!pinned || ret || !serpapiProvider.configured()) throw new ProviderError("bad_request", "This itinerary cannot be rechecked");
+    params = pinnedBookingParams(deal, pinned);
+  } else {
+    const ref = serpRef(deal);
+    if (ref.kind === "d" && (!ret || !TOKEN_RE.test(ret.bookingToken))) throw new ProviderError("bad_request", "Choose a return flight first");
+    params = { ...checkParams(deal), booking_token: ref.kind === "d" ? ret!.bookingToken : ref.token };
+  }
   const notes: string[] = [];
-  const body = await serp({ ...checkParams(deal), booking_token: ref.kind === "d" ? ret!.bookingToken : ref.token }, signal);
+  const body = await serp(params, signal);
   const legs = (body.selected_flights ?? []).map((leg) => leg.flights.map(toSegment));
   if (!legs.length) throw new ProviderError("unavailable", "This itinerary is no longer offered");
   if (legs.length !== (deal.returnDate ? 2 : 1))
@@ -259,26 +307,38 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
       keys?.length === segments.length && segments.every((segment, i) => segment.flight === flights[i] && !!segment.segmentKey && segment.segmentKey === keys[i]) &&
       segments[0].from === from && segments.at(-1)?.to === to && segments[0].depart.slice(0, 10) === day;
   }
-  if (!matchesLeg(legs[0], deal.flightNumbers, deal.segmentKeys, deal.origin, deal.destination, deal.departDate))
-    throw new ProviderError("unavailable", "The flights changed since the search");
-  if (deal.returnDate && !matchesLeg(legs[1], ret?.flights, ret?.segmentKeys, deal.returnOrigin ?? deal.destination,
-    deal.returnDestination ?? deal.origin, deal.returnDate))
-    throw new ProviderError("unavailable", "The return flights changed since you picked them");
+  if (pinned) {
+    const matched = pinned.every((leg, i) => leg.length === legs[i].length && leg.every(([flight, from, depart, to, arrive], j) => {
+      const selected = body.selected_flights![i].flights[j];
+      return canonicalFlight(selected.flight_number) === flight &&
+        selected.departure_airport.id === from && selected.arrival_airport.id === to &&
+        selected.departure_airport.time === depart.replace("T", " ") && selected.arrival_airport.time === arrive.replace("T", " ");
+    }));
+    if (!matched) throw new ProviderError("unavailable", "Google Flights could not match every selected flight and time");
+    if (body.search_parameters?.gl && body.search_parameters.gl !== params.gl)
+      throw new ProviderError("unavailable", "The booking check returned a different market");
+  } else {
+    if (!matchesLeg(legs[0], deal.flightNumbers, deal.segmentKeys, deal.origin, deal.destination, deal.departDate))
+      throw new ProviderError("unavailable", "The flights changed since the search");
+    if (deal.returnDate && !matchesLeg(legs[1], ret?.flights, ret?.segmentKeys, deal.returnOrigin ?? deal.destination,
+      deal.returnDestination ?? deal.origin, deal.returnDate))
+      throw new ProviderError("unavailable", "The return flights changed since you picked them");
+  }
   if (body.selected_flights?.some(leg => !matchesCabin(leg.flights, deal.cabin)))
     throw new ProviderError("unavailable", "The supplier could not confirm your selected cabin on every flight");
   const segments = legs.flat();
   if (String(body.search_parameters?.adults) !== String(deal.adults) || body.search_parameters?.currency !== deal.currency)
     throw new ProviderError("unavailable", "The booking check did not match your party size or currency");
 
-  const flights = segments.map((s) => s.flight).join();
+  const flights = segments.map(s => canonicalFlight(s.flight)).join();
   const options: BookingOption[] = [];
   for (const o of body.booking_options ?? []) {
     const t = o.together;
-    if (!t || typeof t.price !== "number" || !t.book_with) {
+    if (o.separate_tickets || !t || typeof t.price !== "number" || !Number.isFinite(t.price) || t.price <= 0 || !t.book_with) {
       if (o.separate_tickets || !t) notes.push("Some sellers only sell this trip as separate tickets; they are not shown.");
       continue;
     }
-    if (t.marketed_as && t.marketed_as.join() !== flights) {
+    if (t.marketed_as && t.marketed_as.map(canonicalFlight).join() !== flights) {
       notes.push(`${t.book_with} quoted different flights, so it is not shown.`);
       continue;
     }
@@ -303,6 +363,7 @@ export async function checkSerpBooking(deal: Deal, signal: AbortSignal, ret?: { 
     market: deal.market ?? "us",
     adults: deal.adults,
     searchedPrice: ret?.price ?? deal.priceTotal,
+    originalSource: pinned ? deal.providerName : undefined,
     segments,
     options,
     notes: [...new Set(notes)],

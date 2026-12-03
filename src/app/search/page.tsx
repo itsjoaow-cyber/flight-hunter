@@ -11,7 +11,7 @@ import { getSession } from "@/lib/auth/session";
 import { signToken } from "@/lib/auth/sign";
 import { airports } from "@/lib/airports/server";
 import { runSearch } from "@/lib/providers";
-import { exploreSerp, serpapiProvider, type ExploreLead } from "@/lib/providers/serpapi";
+import { canRecheckPublicFare, exploreSerp, serpapiProvider, type ExploreLead } from "@/lib/providers/serpapi";
 import { Discovery } from "@/components/discovery";
 import { pairMarkets } from "@/lib/deals/market-compare";
 import { MarketComparison } from "@/components/market-comparison";
@@ -104,7 +104,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const items = [
     ...(outcome?.deals.map((deal) => {
       const twin = pairing?.twins.get(deal);
-      return { deal, token: sign(deal), twin: twin && { token: sign(twin), price: twin.priceTotal, market: compare! } };
+      return { deal, token: sign(deal), publicFareRecheck: canRecheckPublicFare(deal),
+        twin: twin && { token: sign(twin), price: twin.priceTotal, market: compare! } };
     }) ?? []),
     ...(pairing?.onlyOther.map((deal) => ({ deal, token: sign(deal), onlyIn: compare })) ?? []),
   ];

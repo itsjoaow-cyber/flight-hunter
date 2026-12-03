@@ -18,6 +18,7 @@ type Sort = "price" | "value" | "duration" | "depart" | "notable";
 export interface SignedDeal {
   deal: Deal;
   token: string;
+  publicFareRecheck?: boolean;
   /** Same outbound flights priced in the comparison market. */
   twin?: { token: string; price: number; market: Market };
   /** Set when this fare was only found in the comparison market. */
@@ -229,7 +230,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
               {shown.length > 1 && <span className="font-normal"> ({group.items.length}, compared only with each other)</span>}
             </h2>
             <ul className="grid gap-3 lg:grid-cols-2">
-              {group.items.map(({ deal, token, twin, onlyIn }, i) => (
+              {group.items.map(({ deal, token, publicFareRecheck, twin, onlyIn }, i) => (
                 <li key={deal.id}>
                   <DealCard
                     deal={deal}
@@ -247,6 +248,8 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
                           <AirlineCheck key={token} token={token} currency={deal.currency} searchedPrice={deal.priceTotal} twin={twin} />
                           {deal.returnDate && <SplitCheck key={`split-${token}`} token={token} />}
                         </div>
+                      ) : publicFareRecheck ? (
+                        <AirlineCheck key={token} token={token} currency={deal.currency} searchedPrice={deal.priceTotal} publicFare />
                       ) : (
                         deal.provider === "duffel" && deal.dataKind === "live" && (
                           <ActionForm key={token} action={refreshOffer} hidden={{ token }}>

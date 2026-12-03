@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
-import { mapExploreDestinations, BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
+import { resetUsageLedger } from "@/lib/usage/ledger";
+import { mapExploreDestinations, BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, canRecheckPublicFare, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
@@ -31,6 +32,13 @@ const booking = (options: unknown[], params: { adults: number; currency: string 
 });
 const pick = { bookingToken: "book_tok_1011", price: 1011, flights: ["B6 1058"], segmentKeys: [JSON.stringify(["B6 1058", "AUA", back.departure_airport.time, "JFK", back.arrival_airport.time])] };
 const returns = { best_flights: [{ flights: [back], price: 1200, booking_token: "pricier_tok_1200" }, { flights: [back], price: 1011, booking_token: "book_tok_1011" }] };
+const publicDeal = (outbound = [out], inbound = [back], overrides: Partial<Deal> = {}) => {
+  const ids = (flights: typeof outbound) => flights.map(s => [s.flight_number.replaceAll(" ", ""),
+    s.departure_airport.id, s.departure_airport.time.replace(" ", "T"), s.arrival_airport.id, s.arrival_airport.time.replace(" ", "T")]);
+  return deal({ provider: "ignav", providerName: "Ignav", dataKind: "cached", searchOnly: true, providerRef: undefined,
+    priceTotal: 980, priceIsEstimate: false, returnDate: inbound.length ? input.returnDate : undefined,
+    searchItineraryKey: JSON.stringify([[ids(outbound), ids(inbound)], 2, "economy", "USD", "br"]), ...overrides });
+};
 
 function stubSerp(...bodies: unknown[]) {
   const calls: URL[] = [];
@@ -41,12 +49,68 @@ function stubSerp(...bodies: unknown[]) {
   return calls;
 }
 
+beforeEach(() => resetUsageLedger());
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
 describe("SerpApi Google Flights", () => {
+  it("pins an external round trip in one request and keeps its original search price separate", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const calls = stubSerp(booking([option({ marketed_as: ["B61057", "B61058"] })]));
+    const check = await checkSerpBooking(publicDeal(), AbortSignal.timeout(1000));
+    expect(calls).toHaveLength(1);
+    const params = calls[0].searchParams;
+    expect(params.get("booking_token")).toBeNull();
+    expect(params.get("departure_token")).toBeNull();
+    expect(Object.fromEntries(params)).toMatchObject({ adults: "2", currency: "USD", gl: "br", travel_class: "1", type: "1", no_cache: "true" });
+    expect(JSON.parse(params.get("selected_flights_json")!)).toEqual({
+      outbound: [{ flight_number: "B61057", departure_id: "JFK", arrival_id: "AUA", date: "2027-03-05" }],
+      return: [{ flight_number: "B61058", departure_id: "AUA", arrival_id: "JFK", date: "2027-03-08" }],
+    });
+    expect(check).toMatchObject({ originalSource: "Ignav", searchedPrice: 980, options: [{ price: 1011, handoffToken: "opaque+token" }] });
+  });
+
+  it("uses the next day's date on an overnight connection and omits the return for one-way trips", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const flights = [
+      seg("B6 101", "JFK", "FLL", "2027-03-05 22:30", "2027-03-06 01:15"),
+      seg("B6 102", "FLL", "AUA", "2027-03-06 07:15", "2027-03-06 10:40"),
+    ];
+    const calls = stubSerp({ ...booking([]), selected_flights: [{ flights }] });
+    await expect(checkSerpBooking(publicDeal(flights, []), AbortSignal.timeout(1000))).resolves.toMatchObject({ segments: [{ flight: "B6 101" }, { flight: "B6 102" }] });
+    const selected = JSON.parse(calls[0].searchParams.get("selected_flights_json")!);
+    expect(selected).not.toHaveProperty("return");
+    expect(selected.outbound.map((s: { date: string }) => s.date)).toEqual(["2027-03-05", "2027-03-06"]);
+  });
+
+  it("rejects changes to the selected return time, market or cabin before offering handoffs", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    stubSerp(
+      { ...booking([option()]), selected_flights: [{ flights: [out] }, { flights: [{ ...back, arrival_airport: { ...back.arrival_airport, time: "2027-03-08 21:00" } }] }] },
+      { ...booking([option()]), search_parameters: { adults: 2, currency: "USD", gl: "us" } },
+      { ...booking([option()]), selected_flights: [{ flights: [out] }, { flights: [{ ...back, travel_class: "Business" }] }] },
+    );
+    await expect(checkSerpBooking(publicDeal(), AbortSignal.timeout(1000))).rejects.toThrow(/match every selected flight/);
+    await expect(checkSerpBooking(publicDeal(), AbortSignal.timeout(1000))).rejects.toThrow(/different market/);
+    await expect(checkSerpBooking(publicDeal(), AbortSignal.timeout(1000))).rejects.toThrow(/selected cabin/);
+  });
+
+  it("refuses sandbox, unsupported or incomplete public observations before spending a request", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const calls = stubSerp();
+    expect(canRecheckPublicFare(publicDeal())).toBe(true);
+    for (const unusable of [publicDeal([out], [back], { dataKind: "test" }), publicDeal([out], [], { returnDate: input.returnDate }),
+      publicDeal([out], [back], { adults: 3 }), publicDeal([out], [back], { searchItineraryKey: "invalid" })]) {
+      expect(canRecheckPublicFare(unusable)).toBe(false);
+      await expect(checkSerpBooking(unusable, AbortSignal.timeout(1000))).rejects.toThrow(/cannot be rechecked/);
+    }
+    vi.stubEnv("SERPAPI_API_KEY", "");
+    expect(canRecheckPublicFare(publicDeal())).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
   it("maps actual airports, flight numbers and a return-pending round-trip price", () => {
     const d = deal();
     expect(d).toMatchObject({ origin: "JFK", destination: "AUA", flightNumbers: ["B6 1057"], carrier: "JetBlue", priceTotal: 1011, priceIsEstimate: true, dataKind: "live", market: "br", providerRef: "d:dep_token_abc123", stops: 0, departTime: "09:30", arriveTime: "15:18", arriveDayOffset: undefined });

@@ -1,5 +1,12 @@
 # HANDOFF: Flight Hunter
 
+## Airline lookup for public fares (2026-12-02)
+
+- Branch `feat/public-fare-recheck` builds on draft PR #48 at `5fd0c80`. It adds **Look up airline prices** on eligible Ignav and LetsFG search results when SerpApi is configured.
+- `serpapi.ts` uses a single documented pinned itinerary request and validates ordered legs, local timestamps, cabin, party and currency. `actions.ts` reuses the signed deal, checkout selection, cache and request limits. The results panel displays the original source price separately from the returned airline options.
+- Lint, TypeScript, 204 tests and production build passed on Node 24.22.3. A localhost production smoke check used mocked providers, exercised the signed recheck action, confirmed one pinned request and verified that the initial response kept the source price and airline quote separate without returning the raw supplier handoff.
+- After #48 is merged, retarget the follow-up to main and use authorized live pilot credentials to validate pinned responses and seller handoffs. No live provider calls, credentials or purchases were needed for these checks.
+
 ## Multi-provider public fares (2026-12-02)
 
 - Branch `feat/public-fare-providers` starts from main at `1164504`, including PRs #42, #46 and #47. GitHub showed no open PRs before implementation and before verification.

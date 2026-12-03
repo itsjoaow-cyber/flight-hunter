@@ -267,7 +267,15 @@ function MarketCompare({ token, twin, primary, primaryMarket, picked }: { picked
   );
 }
 
-function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: string; currency: string; searchedPrice: number; twin?: { token: string; market: Market }; onReset: () => void }) {
+interface AirlineCheckProps {
+  token: string;
+  currency: string;
+  searchedPrice: number;
+  twin?: { token: string; market: Market };
+  publicFare?: boolean;
+}
+
+function CheckPanel({ token, currency, searchedPrice, twin, publicFare, onReset }: AirlineCheckProps & { onReset: () => void }) {
   const [state, action] = useActionState(stamped(checkAirlineBooking), {} as BookingCheckState & { receivedAt?: number });
   const c = state.check;
   const { expired } = useQuoteExpiry(c, state.receivedAt);
@@ -280,7 +288,9 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
             <input type="hidden" name="token" value={token} />
             {/* Round trip: re-check the same picked return (one fresh supplier request). */}
             {state.picked && <input type="hidden" name="ret" value={state.picked} />}
-            <Submit variant="secondary" pendingLabel="Checking with Google Flights… (~10s)">{expired ? "Refresh airline prices" : "Check airline booking"}</Submit>
+            <Submit variant="secondary" pendingLabel="Checking with Google Flights… (~10s)">
+              {expired ? "Refresh airline prices" : publicFare ? "Look up airline prices" : "Check airline booking"}
+            </Submit>
           </form>
         )}
         {started && (
@@ -310,7 +320,9 @@ export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expir
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Zm-3-10 2 2 4-4" /></svg>
           </span>
           <div>
-            <h3 className="font-display text-lg font-bold italic leading-tight">{expired ? "Quote expired" : lowestFare ? "Deal checked" : "Checked: no airline fare returned"}</h3>
+            <h3 className="font-display text-lg font-bold italic leading-tight">
+              {expired ? "Quote expired" : lowestFare ? (c.originalSource ? "Airline fare options" : "Deal checked") : "Checked: no airline fare returned"}
+            </h3>
             <p className="text-xs text-muted">{expired ? "Refresh to check these exact flights again" : "Airline prices just re-checked for these exact flights"}</p>
           </div>
         </div>
@@ -354,7 +366,11 @@ export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expir
             </li>
           ))}
         </ol>
-        {lowestFare && lowestFare.price !== c.searchedPrice && (
+        {c.originalSource ? (
+          <Notice tone="info">
+            {c.originalSource} showed {formatMoney(c.searchedPrice, c.currency)} for these flights. The options below have their own fare brands, baggage and rules.
+          </Notice>
+        ) : lowestFare && lowestFare.price !== c.searchedPrice && (
           <Notice tone="warning">
             Search showed {formatMoney(c.searchedPrice, c.currency)}. The lowest online airline total returned is {formatMoney(lowestFare.price, c.currency)} before optional extras.
           </Notice>
@@ -415,10 +431,10 @@ export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expir
   );
 }
 
-/** On-demand fresh booking check for a Google Flights (SerpApi) result, with airline-direct handoffs. */
-export function AirlineCheck({ token, currency, searchedPrice, twin }: { token: string; currency: string; searchedPrice: number; twin?: { token: string; market: Market } }) {
+/** On-demand booking check with airline-direct handoffs via SerpApi. */
+export function AirlineCheck(props: AirlineCheckProps) {
   // Remounting the panel is the reset: it clears the action state without another request.
   const [run, setRun] = useState(0);
-  return <CheckPanel key={run} token={token} currency={currency} searchedPrice={searchedPrice} twin={twin} onReset={() => setRun((n) => n + 1)} />;
+  return <CheckPanel key={run} {...props} onReset={() => setRun((n) => n + 1)} />;
 }
 

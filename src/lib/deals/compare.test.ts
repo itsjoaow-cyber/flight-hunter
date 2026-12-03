@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Deal } from "@/lib/types";
-import { groupComparable, hasCurrentQuote } from "./compare";
+import { connectionProtectionLabel, groupComparable, hasCurrentQuote, hasProtectedConnectionEvidence } from "./compare";
 
 const mk = (id: string, price: number, extra: Partial<Deal> = {}) => ({
   deal: {
@@ -42,10 +42,31 @@ describe("groupComparable", () => {
     expect(groups[0].items.map((i) => i.deal.id)).toEqual(["quote", "lead"]);
   });
 
+  it("keeps protected connections ahead of cheaper unknown and self-transfer leads", () => {
+    const groups = groupComparable(
+      [
+        mk("self", 100, { stops: 1, connectionProtection: "self_transfer" }),
+        mk("unknown", 200, { stops: 1, connectionProtection: "unknown" }),
+        mk("protected", 500, { stops: 1, connectionProtection: "protected" }),
+      ],
+      byPrice,
+    );
+    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["protected", "unknown", "self"]);
+    expect(hasProtectedConnectionEvidence(groups[0].items[0].deal)).toBe(true);
+    expect(hasProtectedConnectionEvidence(groups[0].items[1].deal)).toBe(false);
+    expect(connectionProtectionLabel(groups[0].items[2].deal)).toBe("Self-transfer · separate tickets");
+  });
+
+  it("treats missing protection evidence as unknown and nonstop as not applicable", () => {
+    expect(connectionProtectionLabel(mk("unknown", 200, { stops: 1 }).deal)).toBe("Connection protection unknown");
+    expect(hasProtectedConnectionEvidence(mk("nonstop", 200).deal)).toBe(true);
+    expect(connectionProtectionLabel(mk("nonstop", 200).deal)).toBeNull();
+  });
+
   it("keeps every item it is given, so upstream filters decide what is shown", () => {
     const items = [mk("a", 3), mk("b", 1, { stops: 1 }), mk("c", 2, { dataKind: "cached" })];
     const groups = groupComparable(items, byPrice);
     expect(groups.flatMap((g) => g.items).length).toBe(3);
-    expect(groups[0].items.map((i) => i.token)).toEqual(["tok-b", "tok-a"]);
+    expect(groups[0].items.map((i) => i.token)).toEqual(["tok-a", "tok-b"]);
   });
 });

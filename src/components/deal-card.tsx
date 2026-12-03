@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDate, formatDuration, formatMoney, isStale, perTravellerAverage, timeAgo } from "@/lib/format";
-import { connectionProtectionLabel, connectionProtectionOf, isCurrentQuote } from "@/lib/deals/compare";
+import { connectionProtectionLabel, connectionProtectionOf, isCurrentQuote, priceCoverageOf } from "@/lib/deals/compare";
 import type { Deal } from "@/lib/types";
 import { Badge } from "./ui";
 
@@ -22,6 +22,15 @@ export function DataKindBadge({ deal }: { deal: Deal }) {
     case "sample":
       return <Badge tone="red" title="Demo mode: generated sample data">Sample data, not a real fare</Badge>;
   }
+}
+
+function PriceCoverageBadge({ deal }: { deal: Deal }) {
+  const coverage = priceCoverageOf(deal);
+  if (coverage === "all_in")
+    return <Badge tone="green" title="The provider confirms this party total includes mandatory charges and the baggage requested for comparison">All-in total</Badge>;
+  if (coverage === "fare_only")
+    return <Badge tone="blue" title="This is a fare price for the party; baggage or optional services may cost extra">Fare total · bags may cost extra</Badge>;
+  return <Badge tone="amber" title="The source did not state which charges or baggage the displayed amount includes">Price coverage unknown</Badge>;
 }
 
 function ConnectionProtectionBadge({ deal }: { deal: Deal }) {
@@ -58,10 +67,15 @@ export function returnLeg(deal: Deal): string | null {
 
 /** What the headline number is, in plain words. */
 export function priceLabel(deal: Deal): string {
+  const coverage = priceCoverageOf(deal);
   // SerpApi round trips: Google's cheapest pairing for this outbound, before a return is chosen.
-  if (deal.priceIsEstimate && deal.provider === "serpapi") return "round trip from";
-  if (deal.priceIsEstimate) return "estimated total";
-  return deal.returnDate ? "round-trip total" : "one-way total";
+  if (deal.priceIsEstimate && deal.provider === "serpapi")
+    return coverage === "all_in" ? "all-in round trip from" : "round-trip fare from";
+  if (deal.priceIsEstimate)
+    return coverage === "all_in" ? "estimated all-in total" : coverage === "fare_only" ? "estimated fare total" : "estimated price · coverage unknown";
+  if (coverage === "all_in") return deal.returnDate ? "all-in round-trip total" : "all-in one-way total";
+  if (coverage === "fare_only") return deal.returnDate ? "round-trip fare total" : "one-way fare total";
+  return "price total · coverage unknown";
 }
 
 const stopsLabel = (n: number) => (n === 0 ? "Nonstop" : `${n} stop${n > 1 ? "s" : ""}`);
@@ -155,6 +169,7 @@ export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; hr
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <DataKindBadge deal={deal} />
+        <PriceCoverageBadge deal={deal} />
         <ConnectionProtectionBadge deal={deal} />
         {deal.notable && (
           <Badge tone="accent" title={`Median of ${deal.notable.basis}`}>

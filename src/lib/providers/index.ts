@@ -35,7 +35,7 @@ export interface SourceCoverage {
   /** Matching results shown, by data kind (so sandbox/sample never read as live). */
   results: Partial<Record<DataKind, number>>;
   /** Results whose displayed amount is not a provider-confirmed current quote. */
-  unverifiedPrices: number;
+  unverifiedPrices?: number;
   carriers: string[];
 }
 

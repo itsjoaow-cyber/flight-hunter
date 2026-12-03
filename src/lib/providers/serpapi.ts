@@ -78,6 +78,7 @@ export function mapSerpItinerary(it: SerpItinerary, ctx: { input: SearchInput; d
     provider: "serpapi",
     providerName: "Google Flights via SerpApi",
     dataKind: "live",
+    priceEvidence: "current_quote",
     origin: segs[0].departure_airport.id,
     destination: segs.at(-1)!.arrival_airport.id,
     departDate: ctx.depart,

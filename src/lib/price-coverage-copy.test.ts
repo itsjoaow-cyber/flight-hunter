@@ -10,6 +10,6 @@ describe("notificationPriceMessage", () => {
 
   it("labels fare-only target hits with the baggage warning", () => {
     expect(notificationPriceMessage({ priceTotal: 99, currency: "USD", priceCoverage: "fare_only" }, { maxPrice: 120, currency: "USD" }))
-      .toBe("$99 fare total · bags may cost extra found, under your $120 target");
+      .toBe("$99 fare price · bags may cost extra found, under your $120 target");
   });
 });

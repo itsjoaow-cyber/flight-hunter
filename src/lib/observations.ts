@@ -1,5 +1,5 @@
 import "server-only";
-import { DATA_KIND_ORDER, hasPriceEvidence } from "@/lib/deals/compare";
+import { DATA_KIND_ORDER, PRICE_COVERAGE_ORDER, hasPriceEvidence, priceCoverageOf } from "@/lib/deals/compare";
 import type { Observation } from "@/lib/deals/date-matrix";
 import type { Deal, SearchInput } from "@/lib/types";
 
@@ -25,15 +25,28 @@ export function recordObservation(input: SearchInput, deals: Deal[], demo: boole
   const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined) && !d.priceIsEstimate && hasPriceEvidence(d));
   let obs: Observation | null = null;
   for (const kind of DATA_KIND_ORDER) {
-    const same = matching.filter((d) => d.dataKind === kind && d.currency === input.currency);
-    if (!same.length) continue;
-    const best = same.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
-    // Cached sources report when they saw the price; that, not our fetch time, is its age.
-    obs = { price: best.priceTotal, currency: best.currency, dataKind: kind, observedAt: best.observedAt ?? best.fetchedAt, sources: searched };
-    break;
+    const sameKind = matching.filter((d) => d.dataKind === kind && d.currency === input.currency);
+    if (!sameKind.length) continue;
+    for (const priceCoverage of PRICE_COVERAGE_ORDER) {
+      const sameScope = sameKind.filter((d) => priceCoverageOf(d) === priceCoverage);
+      if (!sameScope.length) continue;
+      const best = sameScope.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
+      // Cached sources report when they saw the price; that, not our fetch time, is its age.
+      obs = {
+        price: best.priceTotal,
+        currency: best.currency,
+        dataKind: kind,
+        priceCoverage,
+        observedAt: best.observedAt ?? best.fetchedAt,
+        sources: searched,
+      };
+      break;
+    }
+    if (obs) break;
   }
   // "No flights" only for a complete search (the caller skips partial ones) that returned nothing at all.
-  if (!obs && !deals.length) obs = { price: 0, currency: input.currency, dataKind: demo ? "sample" : "live", observedAt: now.toISOString(), none: true, sources: searched };
+  if (!obs && !deals.length)
+    obs = { price: 0, currency: input.currency, dataKind: demo ? "sample" : "live", priceCoverage: "unknown", observedAt: now.toISOString(), none: true, sources: searched };
   if (!obs) return;
   const key = obsKey(input, input.departDate!, input.returnDate);
   store.delete(key); // re-insert so the oldest entries are evicted first

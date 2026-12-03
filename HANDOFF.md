@@ -363,3 +363,13 @@ Owner's master roadmap (pasted 2026-12-02). Each PR had an independent Claude re
 - `ALLOW_DEMO_ADMIN=1` opens `/admin/usage` to signed-in demo users on a local production build (the 3010 test server is started with it). Never set it on a public server.
 - **Testing without credits:** run `SERPAPI_API_KEY= npx next dev -p 3011` (an empty env var overrides .env.local → demo provider). Stop any old dev server first: TaskStop on the npx wrapper can leave the node child listening.
 - **Known limits / next:** observations are per-process memory (persist in Phase 7); no continent view in Surprise Me (needs country→continent data); radius airports need coordinates; Hunt Mode (Phase 12) not started; more airlines in `KNOWN` only after live click-throughs.
+
+## Stabilization audit and fixes (2026-12-03, Claude Code)
+Feature freeze stays on until the owner lifts it. Codex audited; Claude Code fixed. The full record is in `docs/AUDIT-2026-12.md` (findings plus a remediation table).
+- **#50 security:** `src/lib/auth/safe-next.ts`; demo auth only with `ALLOW_DEMO_AUTH=1` in production (`isAuthUnavailable` otherwise); `NEXT_PUBLIC_SITE_URL` required for magic links in production; `APP_SECRET` (32+) checked at startup in `src/instrumentation.ts`; `redactForLog`/`redactPath` in the usage ledger.
+- **#51 budget:** `src/lib/visitor.ts` (`clientIp`, `limitVisitor`: address + user buckets), `TRUSTED_IP_HEADER`, `TRUSTED_PROXY_COUNT`, checkout reserve (`SERPAPI_CHECKOUT_RESERVE`, `purposeOf` in providerFetch), site-wide booking-check ceiling, robots and prefetch off on search-spending links.
+- **#52 correctness:** calendar round-trip dates, quoted-total wording, observation `sources`, `sampleLeads` in `src/lib/surprise.ts`, no empty `flex`.
+- **#53 browser tests:** `npm run test:e2e` (build first). Locally `PW_CHANNEL=chrome` uses the installed Chrome. CI installs Chromium and runs them after `npm run check`. Also fixed: `getSession()` always reads cookies first (otherwise Next prerenders session pages as signed-out), and the demo cookie is Secure only over HTTPS.
+- **Local test server (3010) command:** `ALLOW_DEMO_AUTH=1 ALLOW_DEMO_ADMIN=1 npx next start -p 3010 -H 127.0.0.1`.
+- **Open / owner:** RLS tests never run (Docker + Supabase CLI); per-process limits for multi-instance; production host settings; #48/#49 stay drafts until #48 records the providers it actually ran; axe/Lighthouse; live smoke test with an approved budget.
+

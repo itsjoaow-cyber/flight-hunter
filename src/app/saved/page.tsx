@@ -41,13 +41,16 @@ export default async function SavedPage() {
           <ul className="grid gap-2">
             {unread.map((n) => {
               const a = alertById.get(n.alertId);
+              const coverage = trackingCoverage(n);
               return (
                 <li key={n.id}>
                   <Card className="flex flex-col gap-2 border-accent/40 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
-                        {formatMoney(n.priceTotal, n.currency)} found{a ? `, under your ${formatMoney(a.maxPrice, a.currency)} target` : ""}
-                        <Badge tone={trackingCoverage(n) === "all_in" ? "green" : trackingCoverage(n) === "fare_only" ? "blue" : "amber"}>{PRICE_COVERAGE_LABEL[trackingCoverage(n)]}</Badge>\n                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
+                        {coverage === "unknown"
+                          ? `${formatMoney(n.priceTotal, n.currency)} recorded · price coverage unconfirmed`
+                          : `${formatMoney(n.priceTotal, n.currency)} ${PRICE_COVERAGE_LABEL[coverage].toLowerCase()} found${a ? `, under your ${formatMoney(a.maxPrice, a.currency)} target` : ""}`}
+                        <Badge tone={coverage === "all_in" ? "green" : coverage === "fare_only" ? "blue" : "amber"}>{PRICE_COVERAGE_LABEL[coverage]}</Badge>\n                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
                       </p>
                       <p className="truncate text-sm text-muted" suppressHydrationWarning>
                         {a ? describeSearch(a.params) : "Price alert"} · {timeAgo(n.createdAt)}

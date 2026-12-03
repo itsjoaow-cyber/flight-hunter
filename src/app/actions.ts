@@ -12,7 +12,7 @@ import { safeNext } from "@/lib/auth/safe-next";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
 import { BOOKING_HANDOFF_TTL_MS, checkSerpBooking, listSerpReturns, serpapiProvider, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
-import { compareSplit, oneWayInputs, type SplitResult } from "@/lib/deals/split-tickets";
+import { compareSplit, oneWayInputs, type SplitResult } from "@/lib/deals/split-tickets";\nimport { PRICE_COVERAGE_LABEL, priceCoverageOf } from "@/lib/deals/compare";
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
@@ -258,9 +258,13 @@ export async function checkAlert(_: ActionState, formData: FormData): Promise<Ac
     const { outcome, best, notified } = await runAlertCheck(store, alert, params);
     revalidatePath("/saved");
     if (!best) return { ok: outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now." };
-    if (best.priceTotal > alert.maxPrice) return { ok: "Checked. Still above your target." };
+    const coverage = priceCoverageOf(best);
+    if (coverage === "unknown")
+      return { ok: "Checked. This price does not confirm its charges or baggage coverage, so it was not treated as a target hit." };
+    const scope = coverage === "all_in" ? "All-in total" : "Fare-only price (bags may cost extra)";
+    if (best.priceTotal > alert.maxPrice) return { ok: `Checked. ${scope} is still above your target.` };
     const caveat = best.dataKind === "live" || best.dataKind === "cached" ? "" : ` (${best.dataKind === "sample" ? "sample data" : "sandbox fare"}, not a real price)`;
-    return { ok: notified ? `Target hit! Fares are at or below your price${caveat}.` : `Still at or below your target (no lower than last time)${caveat}.` };
+    return { ok: notified ? `Target hit! ${scope} is at or below your price${caveat}.` : `${scope} is still at or below your target (no lower than last time)${caveat}.` };
   });
 }
 
@@ -303,7 +307,7 @@ export async function checkSearch(_: ActionState, formData: FormData): Promise<A
     const outcome = await runSearch(params);
     const { best } = await recordCheck(store, { kind: "search", search }, outcome.deals);
     revalidatePath("/saved");
-    return { ok: best ? "Checked. Price history updated." : (outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now.") };
+    return { ok: best ? `Checked. ${PRICE_COVERAGE_LABEL[priceCoverageOf(best)]} history updated.` : (outcome.notices.find((n) => n.level === "error")?.message ?? "No fares found right now.") };
   });
 }
 

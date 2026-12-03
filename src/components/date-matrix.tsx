@@ -203,7 +203,11 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
               </span>
             </p>
           ) : checked > 1 && base && !base.none ? (
-            <p className="text-muted" role="status">No cheaper dates among the {checked - 1} other combinations checked so far.</p>
+            matrixCoverage === "unknown" ? (
+              <p className="text-muted" role="status">Savings comparison unavailable because the checked price coverage is unknown.</p>
+            ) : (
+              <p className="text-muted" role="status">No cheaper dates among the {checked - 1} other combinations checked so far.</p>
+            )
           ) : null}
 
           <div className="-mx-4 overflow-x-auto px-4">

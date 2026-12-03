@@ -266,24 +266,24 @@ export class MemoryStore implements DataStore {
     const target = o.targetType === "alert" ? this.db.alerts.get(o.targetId) : this.db.searches.get(o.targetId);
     const owned = target && { ownerId: target.ownerId, groupId: "groupId" in target ? target.groupId : null };
     if (!owned || !can.track(owned, this.userId)) throw new AuthzError("not_found");
-    const row: PriceObservation = { ...o, id: randomUUID(), ownerId: this.userId, observedAt: now() };
+    const row: PriceObservation = { ...o, priceCoverage: o.priceCoverage ?? "unknown", id: randomUUID(), ownerId: this.userId, observedAt: now() };
     this.db.observations.push(row);
     return row;
   }
 
   async listObservations(targetId: string, limit = 30) {
-    return this.db.observations.filter((o) => o.targetId === targetId && can.ownRow(o, this.userId)).reverse().slice(0, limit);
+    return this.db.observations\n      .filter((o) => o.targetId === targetId && can.ownRow(o, this.userId))\n      .reverse()\n      .slice(0, limit)\n      .map((o) => ({ ...o, priceCoverage: o.priceCoverage ?? "unknown" }));
   }
 
   async createNotification(n: NewNotification) {
     this.ownAlert(n.alertId);
-    const row: PriceNotification = { ...n, id: randomUUID(), ownerId: this.userId, createdAt: now(), readAt: null };
+    const row: PriceNotification = { ...n, priceCoverage: n.priceCoverage ?? "unknown", id: randomUUID(), ownerId: this.userId, createdAt: now(), readAt: null };
     this.db.notifications.push(row);
     return row;
   }
 
   async listNotifications(alertId?: string) {
-    return this.db.notifications.filter((n) => can.ownRow(n, this.userId) && (!alertId || n.alertId === alertId)).reverse().slice(0, 50);
+    return this.db.notifications\n      .filter((n) => can.ownRow(n, this.userId) && (!alertId || n.alertId === alertId))\n      .reverse()\n      .slice(0, 50)\n      .map((n) => ({ ...n, priceCoverage: n.priceCoverage ?? "unknown" }));
   }
 
   async markNotificationsRead(id?: string) {

@@ -114,7 +114,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
       if (cheapest) cls += " ring-2 ring-success";
       const otherKind = base && !base.none && o.dataKind !== base.dataKind;
       const otherCoverage = baseCoverage !== undefined && oCoverage !== baseCoverage;
-      const scopeLabel = oCoverage === "all_in" ? "all-in" : oCoverage === "fare_only" ? "fare · bags extra" : "scope unknown";
+      const scopeLabel = oCoverage === "all_in" ? "all-in" : oCoverage === "fare_only" ? "fare · bags may cost extra" : "scope unknown";
       body = (
         <>
           {otherKind && <span className="text-[9px] uppercase opacity-80">{o.dataKind}</span>}

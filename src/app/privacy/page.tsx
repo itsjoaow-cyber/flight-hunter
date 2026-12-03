@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Card, PageHeader } from "@/components/ui";
 import { providerStatus } from "@/lib/providers";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isDemoAuth, isSupabaseConfigured } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Privacy & security" };
 
@@ -51,7 +51,7 @@ export default function PrivacyPage() {
           Setup status
         </h2>
         <ul className="mt-2 space-y-1">
-          <li>Accounts &amp; database: {isSupabaseConfigured() ? "Supabase configured" : "demo mode (in-memory, resets on restart)"}</li>
+          <li>Accounts &amp; database: {isSupabaseConfigured() ? "Supabase configured" : isDemoAuth() ? "demo mode (in-memory, resets on restart)" : "not configured (sign-in unavailable)"}</li>
           {providers.map((p) => (
             <li key={p.id}>
               {p.name}: {p.configured ? "configured" : "not configured"}

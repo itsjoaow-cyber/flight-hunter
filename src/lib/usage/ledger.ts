@@ -49,9 +49,13 @@ export function redactForLog(raw: string): string {
   const clean = stripCredentials(raw);
   if (!clean) return "";
   const u = new URL(clean);
+  u.pathname = redactPath(u.pathname);
   for (const k of [...u.searchParams.keys()]) if (REFERENCE_PARAM.test(k)) u.searchParams.set(k, "[redacted]");
   return u.toString();
 }
+
+/** Supplier ids inside a path (Duffel "/air/offers/off_123") become a placeholder, so logs and per-kind counts don't carry them. */
+export const redactPath = (p: string) => p.replace(/\/(off|orq|ord|sea)_[A-Za-z0-9_-]+/g, "/$1_[redacted]");
 
 const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = { serpapi: { daily: 20, monthly: 230 } };
 

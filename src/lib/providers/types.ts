@@ -1,5 +1,5 @@
 import type { Deal, SearchInput } from "@/lib/types";
-import { BudgetError, redactForLog, stripCredentials, usageLedger } from "@/lib/usage/ledger";
+import { BudgetError, redactForLog, redactPath, stripCredentials, usageLedger } from "@/lib/usage/ledger";
 
 export type ProviderErrorKind = "timeout" | "rate_limited" | "auth" | "unavailable" | "bad_request";
 
@@ -39,7 +39,7 @@ export function providerFetch(url: string, init: RequestInit, providerName: stri
   const provider = providerName.toLowerCase().replace(/[^a-z0-9]/g, "");
   const clean = stripCredentials(url);
   const parsed = new URL(url);
-  const kind = `${provider}:${parsed.searchParams.get("engine") ?? parsed.pathname}`;
+  const kind = `${provider}:${parsed.searchParams.get("engine") ?? redactPath(parsed.pathname)}`;
   const ledger = usageLedger();
   const log = (outcome: string, deduped: boolean) =>
     void ledger.record({ at: new Date().toISOString(), provider, kind, outcome, deduped, url: redactForLog(url) });

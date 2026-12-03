@@ -9,7 +9,7 @@ describe("safeNext", () => {
   });
 
   it("rejects anything that can leave the site", () => {
-    for (const bad of ["//evil.com", "/\\evil.com", "/\\/evil.com", "/\t/evil.com", "/\n/evil.com", "/%5Cevil.com", "/%2F%2Fevil.com", "https://evil.com", "evil.com", "javascript:alert(1)", "", " /x", "/" + "a".repeat(3000)])
+    for (const bad of ["//evil.com", "/\\evil.com", "/\\/evil.com", "/\t/evil.com", "/\n/evil.com", "/%5Cevil.com", "/%2F%2Fevil.com", "https://evil.com", "evil.com", "javascript:alert(1)", "/.//evil.com", "/a/..//evil.com", "/..//evil.com", "", " /x", "/" + "a".repeat(3000)])
       expect(safeNext(bad), JSON.stringify(bad)).toBe("/");
     expect(safeNext(undefined)).toBe("/");
     expect(safeNext(null)).toBe("/");

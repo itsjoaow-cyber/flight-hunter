@@ -37,6 +37,7 @@ describe("stripCredentials", () => {
     expect(out).not.toContain("def");
     expect(out).toContain("departure_id=JFK");
     expect(redactForLog("not a url")).toBe("");
+    expect(redactForLog("https://api.duffel.com/air/offers/off_0000AbC123?return_available_services=false")).toBe("https://api.duffel.com/air/offers/off_[redacted]?return_available_services=false");
   });
 });
 

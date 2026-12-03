@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDate, formatDuration, formatMoney, isStale, perTravellerAverage, timeAgo } from "@/lib/format";
-import { isCurrentQuote } from "@/lib/deals/compare";
+import { connectionProtectionLabel, connectionProtectionOf, isCurrentQuote } from "@/lib/deals/compare";
 import type { Deal } from "@/lib/types";
 import { Badge } from "./ui";
 
@@ -22,6 +22,15 @@ export function DataKindBadge({ deal }: { deal: Deal }) {
     case "sample":
       return <Badge tone="red" title="Demo mode: generated sample data">Sample data, not a real fare</Badge>;
   }
+}
+
+function ConnectionProtectionBadge({ deal }: { deal: Deal }) {
+  const label = connectionProtectionLabel(deal);
+  if (!label) return null;
+  const state = connectionProtectionOf(deal);
+  if (state === "protected") return <Badge tone="green" title="The provider explicitly reports one protected connecting itinerary">{label}</Badge>;
+  if (state === "self_transfer") return <Badge tone="red" title="The provider reports a self-transfer or separate tickets. Re-check bags, visas and minimum connection time">{label}</Badge>;
+  return <Badge tone="amber" title="The source did not state whether missed-connection protection applies">{label}</Badge>;
 }
 
 export function Freshness({ deal }: { deal: Deal }) {
@@ -146,6 +155,7 @@ export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; hr
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <DataKindBadge deal={deal} />
+        <ConnectionProtectionBadge deal={deal} />
         {deal.notable && (
           <Badge tone="accent" title={`Median of ${deal.notable.basis}`}>
             {deal.notable.percentBelow}% below similar results

@@ -1,5 +1,45 @@
 # HANDOFF: Flight Hunter
 
+## Start here — authoritative current state (2026-12-03)
+
+This section supersedes older status, “work in progress,” branch, port, and next-step statements below. The remainder is retained as a chronological engineering record.
+
+### Merged on `main`
+
+- **Core flight reliability:** exact route/date/cabin/party searches, explicit source coverage, signed quote binding, fresh return and booking-option checks, two-minute checkout expiry, refresh before handoff, market/currency separation, and seller-confirmed airline-direct handoff evidence. The final price, baggage, fare rules, passenger eligibility, and availability still belong to the airline checkout.
+- **Seller confirmation boundary:** a generic airline homepage, search page, OTA/metasearch link, cached price, publisher post, sandbox result, or a different itinerary is never a verified checkout. Existing supported airline handoffs require the exact selected itinerary and a fresh supplier recheck immediately before continuing.
+- **Skyscanner boundary:** researched only. Live Prices access requires partnership approval and credentials; it is not enabled and no inventory or checkout from Skyscanner is claimed.
+- **Surprise Me:** merged price-first worldwide discovery with quota-aware hunt depth, provider/month coverage, explicit demo labels, price ordering, supported trip-length buckets, and handoff into exact search. Explore prices are recently observed discovery leads. Taxes, fees, baggage, fare rules, availability, and final payable totals are unconfirmed until the exact itinerary is freshly checked.
+- **Stabilization:** production demo-auth safeguards, same-origin return-path validation, stable production secret requirements, log redaction, trusted visitor identity, provider-budget checkout reserve, crawler/prefetch protection, impossible-date validation, equal-source date comparisons, corrected price wording, and Playwright desktop/mobile coverage.
+- **Presentation:** NIP Hunter brand system is active. Surprise Me destination cards now resolve to a place-relevant licensed photo with attribution or an explicit global fallback.
+
+### Verified baseline
+
+Latest merged feature evidence from PR #55: production dependency audit reported no production vulnerabilities; lint and TypeScript passed; **211 unit tests**, the production build, and **15/15 Playwright browser tests** passed. Treat future branch-local counts as branch evidence until merged and rechecked.
+
+### Researched or draft — not live
+
+- Draft PR #48 adds opt-in Ignav and LetsFG public-fare adapters. It is stale/conflicted with current `main` and must not merge until rebased, current security/budget behavior is preserved, Ignav unverified prices cannot suppress fallback or become comparable evidence, self-transfer handling is safe, LetsFG authentication follows official documentation, actual provider coverage is recorded, and fresh checks pass.
+- Draft PR #49 is stacked on #48 and adds an exact-itinerary SerpApi lookup for eligible public results. It must remain stacked until #48 is corrected, then preserve current visitor/site limits and checkout reserve, require the exact market even when the supplier omits it, and pass fresh checks.
+- Ignav, LetsFG, Skyscanner, live Duffel, hotels, cars, alerts, and other future modules are not enabled unless their own current section explicitly records approved access and real verification. No paid account, purchase, or production deployment is authorized by this document.
+
+### Owner/deployment blockers
+
+- Run Supabase RLS tests against a real configured database; they have not been executed.
+- Define the production host, trusted client-address header, `APP_SECRET`, `NEXT_PUBLIC_SITE_URL`, and shared rate-limit/budget state before multi-instance deployment.
+- Provider activation, billing, and any live smoke-test budget require owner approval.
+- The cinematic NIP Hunter redesign remains on a separate feature branch and **must not merge without João approving an actual preview and screenshots**. NIP Hunter is a working brand pending trademark and domain clearance.
+
+### Next safe priorities
+
+1. Rebase and correct PR #48 without weakening merged security, budgeting, evidence, or coverage-comparison behavior.
+2. Rebase and correct stacked PR #49; verify strict route, segment, cabin, party, currency, market, expiry, and seller-handoff matching.
+3. Keep provider-independent contracts and tests moving while access is pending.
+4. Preserve the redesign approval gate and keep unavailable modules hidden or clearly labeled.
+
+---
+
+
 _Last updated: 2026-11-29 by Claude Code (Opus 5.5). All work is committed on branch `feat/flight-hunter-mvp` (not merged to `master`; no remote configured)._
 
 ## Implemented

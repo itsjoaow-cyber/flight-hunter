@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Deal } from "@/lib/types";
-import { groupComparable, hasCurrentQuote } from "./compare";
+import { connectionProtectionLabel, groupComparable, hasCurrentQuote, hasPriceEvidence, hasProtectedConnectionEvidence } from "./compare";
 
 const mk = (id: string, price: number, extra: Partial<Deal> = {}) => ({
   deal: {
@@ -37,9 +37,32 @@ describe("groupComparable", () => {
     expect(hasCurrentQuote([mk("lead", 100, { priceEvidence: "unverified" }).deal, mk("quote", 500).deal])).toBe(true);
   });
 
-  it("keeps an unverified lead visible but behind a confirmed current quote", () => {
+  it("preserves the selected price sort without treating an unverified lead as trusted", () => {
     const groups = groupComparable([mk("lead", 100, { priceEvidence: "unverified" }), mk("quote", 500)], byPrice);
-    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["quote", "lead"]);
+    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["lead", "quote"]);
+    expect(hasPriceEvidence(groups[0].items[0].deal)).toBe(false);
+    expect(hasPriceEvidence(groups[0].items[1].deal)).toBe(true);
+  });
+
+  it("preserves price order while exposing protection evidence for trusted highlights", () => {
+    const groups = groupComparable(
+      [
+        mk("self", 100, { stops: 1, connectionProtection: "self_transfer" }),
+        mk("unknown", 200, { stops: 1, connectionProtection: "unknown" }),
+        mk("protected", 500, { stops: 1, connectionProtection: "protected" }),
+      ],
+      byPrice,
+    );
+    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["self", "unknown", "protected"]);
+    expect(hasProtectedConnectionEvidence(groups[0].items[0].deal)).toBe(false);
+    expect(hasProtectedConnectionEvidence(groups[0].items[2].deal)).toBe(true);
+    expect(connectionProtectionLabel(groups[0].items[0].deal)).toBe("Self-transfer · separate tickets");
+  });
+
+  it("treats missing protection evidence as unknown and nonstop as not applicable", () => {
+    expect(connectionProtectionLabel(mk("unknown", 200, { stops: 1 }).deal)).toBe("Connection protection unknown");
+    expect(hasProtectedConnectionEvidence(mk("nonstop", 200).deal)).toBe(true);
+    expect(connectionProtectionLabel(mk("nonstop", 200).deal)).toBeNull();
   });
 
   it("keeps every item it is given, so upstream filters decide what is shown", () => {

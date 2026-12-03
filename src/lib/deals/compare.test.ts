@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Deal } from "@/lib/types";
-import { connectionProtectionLabel, groupComparable, hasCurrentQuote, hasProtectedConnectionEvidence } from "./compare";
+import { connectionProtectionLabel, groupComparable, hasCurrentQuote, hasPriceEvidence, hasProtectedConnectionEvidence } from "./compare";
 
 const mk = (id: string, price: number, extra: Partial<Deal> = {}) => ({
   deal: {
@@ -37,12 +37,14 @@ describe("groupComparable", () => {
     expect(hasCurrentQuote([mk("lead", 100, { priceEvidence: "unverified" }).deal, mk("quote", 500).deal])).toBe(true);
   });
 
-  it("keeps an unverified lead visible but behind a confirmed current quote", () => {
+  it("preserves the selected price sort without treating an unverified lead as trusted", () => {
     const groups = groupComparable([mk("lead", 100, { priceEvidence: "unverified" }), mk("quote", 500)], byPrice);
-    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["quote", "lead"]);
+    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["lead", "quote"]);
+    expect(hasPriceEvidence(groups[0].items[0].deal)).toBe(false);
+    expect(hasPriceEvidence(groups[0].items[1].deal)).toBe(true);
   });
 
-  it("keeps protected connections ahead of cheaper unknown and self-transfer leads", () => {
+  it("preserves price order while exposing protection evidence for trusted highlights", () => {
     const groups = groupComparable(
       [
         mk("self", 100, { stops: 1, connectionProtection: "self_transfer" }),
@@ -51,10 +53,10 @@ describe("groupComparable", () => {
       ],
       byPrice,
     );
-    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["protected", "unknown", "self"]);
-    expect(hasProtectedConnectionEvidence(groups[0].items[0].deal)).toBe(true);
-    expect(hasProtectedConnectionEvidence(groups[0].items[1].deal)).toBe(false);
-    expect(connectionProtectionLabel(groups[0].items[2].deal)).toBe("Self-transfer · separate tickets");
+    expect(groups[0].items.map((i) => i.deal.id)).toEqual(["self", "unknown", "protected"]);
+    expect(hasProtectedConnectionEvidence(groups[0].items[0].deal)).toBe(false);
+    expect(hasProtectedConnectionEvidence(groups[0].items[2].deal)).toBe(true);
+    expect(connectionProtectionLabel(groups[0].items[0].deal)).toBe("Self-transfer · separate tickets");
   });
 
   it("treats missing protection evidence as unknown and nonstop as not applicable", () => {
@@ -67,6 +69,6 @@ describe("groupComparable", () => {
     const items = [mk("a", 3), mk("b", 1, { stops: 1 }), mk("c", 2, { dataKind: "cached" })];
     const groups = groupComparable(items, byPrice);
     expect(groups.flatMap((g) => g.items).length).toBe(3);
-    expect(groups[0].items.map((i) => i.token)).toEqual(["tok-a", "tok-b"]);
+    expect(groups[0].items.map((i) => i.token)).toEqual(["tok-b", "tok-a"]);
   });
 });

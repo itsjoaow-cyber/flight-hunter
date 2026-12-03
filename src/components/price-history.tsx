@@ -47,10 +47,12 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
         <span>
           Latest <strong className="text-sm text-ink">{formatMoney(h.latest.priceTotal, h.latest.currency)}</strong>
         </span>
-        <span>
-          Lowest seen <strong className="text-ink">{formatMoney(h.lowest, h.latest.currency)}</strong>
-        </span>
-        <Change change={h.change} real={h.real} currency={h.latest.currency} />
+        {coverage !== "unknown" && (
+          <span>
+            Lowest seen <strong className="text-ink">{formatMoney(h.lowest, h.latest.currency)}</strong>
+          </span>
+        )}
+        {coverage === "unknown" ? <span className="text-muted">No trend or savings claim without confirmed price coverage</span> : <Change change={h.change} real={h.real} currency={h.latest.currency} />}
         <Badge tone={kind.tone}>{kind.label}</Badge>
       </div>
       {h.series.length < observations.length && (

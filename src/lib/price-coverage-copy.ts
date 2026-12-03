@@ -1,4 +1,3 @@
-import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";
 import { formatMoney } from "@/lib/format";
 import { trackingCoverage } from "@/lib/tracking";
 import type { PriceNotification } from "@/lib/types";
@@ -10,5 +9,6 @@ export function notificationPriceMessage(
   const coverage = trackingCoverage(notification);
   if (coverage === "unknown")
     return `${formatMoney(notification.priceTotal, notification.currency)} recorded · price coverage unconfirmed`;
-  return `${formatMoney(notification.priceTotal, notification.currency)} ${PRICE_COVERAGE_LABEL[coverage].toLowerCase()} found${target ? `, under your ${formatMoney(target.maxPrice, target.currency)} target` : ""}`;
+  const scope = coverage === "all_in" ? "all-in total" : "fare price · bags may cost extra";
+  return `${formatMoney(notification.priceTotal, notification.currency)} ${scope} found${target ? `, under your ${formatMoney(target.maxPrice, target.currency)} target` : ""}`;
 }

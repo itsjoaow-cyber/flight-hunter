@@ -14,8 +14,8 @@ export const isRealKind = (kind: PriceObservation["dataKind"]) => kind === "live
 export const trackingCoverage = (item: { priceCoverage?: PriceCoverage }): PriceCoverage => item.priceCoverage ?? "unknown";
 
 /**
- * Chooses one honest comparison scope before looking at numeric prices: live before cached/test/sample,
- * then all-in before fare-only before unknown. A cheaper amount from a weaker scope never wins silently.
+ * Chooses one honest comparison scope before looking at numeric prices: all-in before fare-only before unknown,
+ * then live before cached/test/sample inside that scope. A cheaper amount from weaker evidence never wins silently.
  */
 export function cheapest(deals: Deal[], currency: string): Deal | null {
   const inCurrency = deals.filter((d) => d.currency === currency);

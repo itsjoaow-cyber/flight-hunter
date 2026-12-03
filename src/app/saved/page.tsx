@@ -6,9 +6,9 @@ import { DealCard } from "@/components/deal-card";
 import { PriceHistory } from "@/components/price-history";
 import { Badge, Card, EmptyState, PageHeader, btn } from "@/components/ui";
 import { requireSession } from "@/lib/auth/session";
-import { formatMoney, timeAgo } from "@/lib/format";
+import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";\nimport { formatMoney, timeAgo } from "@/lib/format";
 import { describeSearch, searchToParams } from "@/lib/search/schema";
-import { MAX_CHECKS_PER_CLICK, isRealKind } from "@/lib/tracking";
+import { MAX_CHECKS_PER_CLICK, isRealKind, trackingCoverage } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Saved" };
 
@@ -46,7 +46,7 @@ export default async function SavedPage() {
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
                         {formatMoney(n.priceTotal, n.currency)} found{a ? `, under your ${formatMoney(a.maxPrice, a.currency)} target` : ""}
-                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
+                        <Badge tone={trackingCoverage(n) === "all_in" ? "green" : trackingCoverage(n) === "fare_only" ? "blue" : "amber"}>{PRICE_COVERAGE_LABEL[trackingCoverage(n)]}</Badge>\n                        {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
                       </p>
                       <p className="truncate text-sm text-muted" suppressHydrationWarning>
                         {a ? describeSearch(a.params) : "Price alert"} · {timeAgo(n.createdAt)}
@@ -153,12 +153,12 @@ export default async function SavedPage() {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       Under {formatMoney(a.maxPrice, a.currency)}
-                      {a.triggeredAt && <Badge tone="green">Target hit {timeAgo(a.triggeredAt)}</Badge>}
+                      {a.triggeredAt && a.lastPriceCoverage && a.lastPriceCoverage !== "unknown" && <Badge tone="green">Target hit {timeAgo(a.triggeredAt)}</Badge>}
                     </p>
                     <p className="truncate text-sm text-muted">{describeSearch(a.params)}</p>
                     <p className="text-xs text-muted" suppressHydrationWarning>
                       {a.lastCheckedAt
-                        ? `Last checked ${timeAgo(a.lastCheckedAt)}: ${a.lastPrice != null ? `lowest ${formatMoney(a.lastPrice, a.currency)}` : "no fares in this currency"}`
+                        ? `Last checked ${timeAgo(a.lastCheckedAt)}: ${a.lastPrice != null ? `lowest ${PRICE_COVERAGE_LABEL[a.lastPriceCoverage ?? "unknown"].toLowerCase()} ${formatMoney(a.lastPrice, a.currency)}` : "no fares in this currency"}`
                         : "Not checked yet"}
                     </p>
                   </div>

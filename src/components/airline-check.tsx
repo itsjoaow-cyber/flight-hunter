@@ -146,7 +146,7 @@ function CheckoutButton({ selection, seller, currency }: { selection: string; se
     }}>
       {pending ? "Rechecking fare…" : changed ? `Accept ${formatMoney(changed.price, currency)} and continue` : `Continue to ${seller}`}
     </button>
-    {changed && <p role="status">The party price changed to {formatMoney(changed.price, currency)} before optional fees.</p>}
+    {changed && <p role="status">The party price changed to {formatMoney(changed.price, currency)}, before bags and extras.</p>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -170,7 +170,7 @@ function FareOption({ o, currency, adults, handoffActive, lowestComparable = fal
       <div className="ml-auto text-right">
         <p className="font-display text-2xl font-bold tracking-tight">{formatMoney(o.price, currency)}</p>
         <p className="text-xs text-muted">quoted party total, before bags</p>
-        {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest base fare with matching baggage and fare rules</p>}
+        {lowestComparable && <p className="text-xs font-semibold text-accent-strong">Lowest quoted total with matching baggage and fare rules</p>}
         {avg != null && <p className="text-xs text-muted">{formatMoney(avg, currency)} avg per traveller</p>}
         {o.handoffToken && handoffActive ? (
           <CheckoutButton key={o.handoffToken} selection={o.handoffToken} seller={o.seller} currency={currency} />
@@ -335,8 +335,8 @@ export function BookingCheckView({ c, expired, extra }: { c: BookingCheck; expir
         {airline.length > 0 && (
           <Notice tone={lowestComparable ? "info" : "warning"}>
             {lowestComparable
-              ? `Lowest comparable party price before optional fees: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}. All report matching baggage and fare rules.`
-              : `Party prices exclude optional fees. Baggage policies or fare rules differ or are missing. Baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares.`}
+              ? `Lowest comparable quoted party total, before bags and extras: ${formatMoney(lowestComparable.price, c.currency)} among ${coverage.onlineFares} checked online fare${coverage.onlineFares > 1 ? "s" : ""}. All report matching baggage and fare rules.`
+              : `Baggage policies or fare rules differ or are missing. Baggage is reported for ${coverage.baggageConfirmed} of ${coverage.onlineFares} online fares.`}
             {" "}Coverage: {coverage.airlineSellers} airline seller{coverage.airlineSellers !== 1 ? "s" : ""}; fare rules reported for {coverage.termsConfirmed} of {coverage.onlineFares}. Agencies are excluded.
           </Notice>
         )}

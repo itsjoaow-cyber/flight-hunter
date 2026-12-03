@@ -160,7 +160,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <details className="group w-full sm:w-auto sm:max-w-xl [&[open]]:w-full">
             <summary className={`${btn.secondary} cursor-pointer list-none`}>Edit search</summary>
             <Card className="mt-3">
-              <SearchForm initial={raw} source={source} />
+              {/* Keyed by the query: after the date grid strips ?flex or a cell link changes dates, the form must not resubmit stale values. */}
+              <SearchForm key={query} initial={raw} source={source} />
             </Card>
           </details>
         </div>

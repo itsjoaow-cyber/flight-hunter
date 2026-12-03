@@ -28,7 +28,11 @@ export interface Observation {
   observedAt: string;
   /** True when the search ran and returned no matching flights. */
   none?: boolean;
-  /** Sorted ids of the sources that searched this date pair: prices are only compared with the same coverage. */
+  /**
+   * Sorted ids of the sources that searched this date pair (whether or not each returned fares): savings are only
+   * computed between cells with the same coverage. Which source supplied the cheapest fare may differ, as it would on
+   * any comparison site; what must not differ is which sources were asked.
+   */
   sources?: string;
 }
 

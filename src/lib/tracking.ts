@@ -50,14 +50,17 @@ export function summarizeHistory(obs: PriceObservation[]): HistorySummary | null
   const latest = obs[0];
   if (!latest) return null;
   const coverage = trackingCoverage(latest);
-  const series = obs.filter((o) => o.currency === latest.currency && o.dataKind === latest.dataKind && trackingCoverage(o) === coverage);
+  const series =
+    coverage === "unknown"
+      ? [latest]
+      : obs.filter((o) => o.currency === latest.currency && o.dataKind === latest.dataKind && trackingCoverage(o) === coverage);
   const previous = series[1];
   return {
     latest,
     series,
     change: previous ? Math.round((latest.priceTotal - previous.priceTotal) * 100) / 100 : null,
     lowest: Math.min(...series.map((o) => o.priceTotal)),
-    real: isRealKind(latest.dataKind),
+    real: isRealKind(latest.dataKind) && coverage !== "unknown",
   };
 }
 

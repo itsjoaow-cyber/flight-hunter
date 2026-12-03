@@ -25,7 +25,9 @@ test.describe("search", () => {
     await page.goto(exactSearch());
     await expect(page.getByText("Sample data.", { exact: false })).toBeVisible();
     await expect(page.getByTestId("searched-places")).toContainText("JFK, LGA, EWR");
-    await expect(page.getByText(/Sample/).first()).toBeVisible();
+    const cards = page.locator("article");
+    await expect(cards.first()).toBeVisible();
+    await expect(cards.first()).toContainText(/JFK|LGA|EWR/); // an actual airport, never the metro code
   });
 
   test("find cheaper dates: a batch fills cells and the count moves on", async ({ page }) => {
@@ -34,7 +36,9 @@ test.describe("search", () => {
     await grid.getByRole("button", { name: "Find cheaper dates" }).click();
     await expect(grid.getByText(/combinations checked/)).toBeVisible();
     const before = await grid.getByText(/combinations checked/).textContent();
-    await grid.getByRole("button", { name: /Check \d+ more date/ }).click();
+    const more = grid.getByRole("button", { name: /Check \d+ more date/ });
+    await expect(more).toBeVisible(); // ±3 by default: more cells than one batch
+    await more.click();
     await expect(grid.getByText(/combinations checked/)).not.toHaveText(before ?? "");
   });
 
@@ -59,8 +63,13 @@ test.describe("Surprise Me", () => {
     const values = prices.map((p) => Number(p.replace(/[^0-9.]/g, ""))).filter((n) => n > 0);
     expect(values.length).toBeGreaterThan(2);
     expect([...values].sort((a, b) => a - b)).toEqual(values);
-    await page.getByRole("button", { name: "Cheapest international" }).click();
-    await expect(page.getByTestId("surprise-results")).not.toContainText("Phoenix");
+    const results = page.getByTestId("surprise-results");
+    await expect(results).toContainText("Phoenix");
+    const intl = page.getByRole("button", { name: "Cheapest international" });
+    await intl.click();
+    await expect(intl).toHaveAttribute("aria-pressed", "true");
+    await expect(results).not.toContainText("Phoenix");
+    await expect(results).toContainText("Istanbul"); // international results remain
   });
 
   test("needs only a departure", async ({ page }) => {
@@ -82,18 +91,27 @@ test.describe("accounts", () => {
 
   test("a user without access to a group gets not found", async ({ page }) => {
     await page.goto("/login?next=/groups");
+    await page.getByRole("button", { name: /Ana \(demo\)/ }).click();
+    await page.getByRole("link", { name: /Lisbon crew/ }).click();
+    await expect(page).toHaveURL(/\/groups\/[0-9a-f-]+$/);
+    const groupUrl = page.url();
+    await page.getByRole("button", { name: /Sign out/ }).first().click();
+    await expect(page.getByRole("link", { name: /sign in/i }).first()).toBeVisible();
+    await page.goto("/login?next=/groups");
     await page.getByRole("button", { name: /Cleo \(demo\)/ }).click();
     await expect(page).toHaveURL(/\/groups$/);
-    await expect(page.getByText("Lisbon crew")).toHaveCount(0);
+    expect((await page.goto(groupUrl))?.status()).toBe(404);
   });
 });
 
 test.describe("security", () => {
   test("sign-in never redirects off the site", async ({ page }) => {
-    for (const next of ["//evil.example", "/%5Cevil.example", "https://evil.example"]) {
+    // encodeURIComponent turns "\" into %5C and tab into %09, which the server decodes back into the raw characters.
+    for (const next of ["//evil.example", "/\\evil.example", "/\t/evil.example", "https://evil.example"]) {
       await page.goto(`/login?next=${encodeURIComponent(next)}`);
       await page.getByRole("button", { name: /Ben \(demo\)/ }).click();
-      await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\//);
+      await expect(page).not.toHaveURL(/\/login/); // the redirect has happened…
+      await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/$/); // …to our own home page
       await page.getByRole("button", { name: /Sign out/ }).first().click();
       await expect(page.getByRole("link", { name: /sign in/i }).first()).toBeVisible();
     }
@@ -106,7 +124,7 @@ test.describe("security", () => {
   test("security headers and crawler rules", async ({ request }) => {
     const res = await request.get("/");
     expect(res.headers()["content-security-policy"]).toBeTruthy();
-    expect(res.headers()["x-frame-options"] ?? res.headers()["content-security-policy"]).toBeTruthy();
+    expect(res.headers()["x-frame-options"] || /frame-ancestors/.test(res.headers()["content-security-policy"] ?? "")).toBeTruthy();
     const robots = await (await request.get("/robots.txt")).text();
     for (const p of ["/search", "/surprise", "/admin/"]) expect(robots).toContain(`Disallow: ${p}`);
   });

@@ -62,10 +62,12 @@ export async function signInDemo(formData: FormData) {
   if (!isDemoAuth()) redirect("/login");
   const persona = DEMO_PERSONAS.find((p) => p.id === formData.get("persona"));
   if (!persona) redirect("/login");
-  // Secure when the request really arrived over HTTPS: a private demo server on http://127.0.0.1 would otherwise get a
+  // Secure everywhere except a plain-http loopback server: a private demo server on http://127.0.0.1 would otherwise get a
   // cookie the browser silently drops (Chrome only exempts "localhost"), and sign-in would appear to do nothing.
   const h = await headers();
-  const https = h.get("x-forwarded-proto") === "https" || (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https:");
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").replace(/:\d+$/, "").toLowerCase();
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(host);
+  const https = (h.get("x-forwarded-proto") ?? "").includes("https") || (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https:") || (process.env.NODE_ENV === "production" && !loopback);
   (await cookies()).set(DEMO_COOKIE, signToken("demo-session", persona.id), {
     httpOnly: true,
     sameSite: "lax",

@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
  * Browser tests against a production build in demo mode: no provider keys, so every fare is labelled sample data and
  * no paid request can be made. Run `npm run build` first, then `npm run test:e2e`.
  * Locally, PW_CHANNEL=chrome (or msedge) uses an installed browser instead of downloading Chromium.
+ * NEXT_PUBLIC_* values are baked in at build time: build without Supabase/site-URL values in .env.local (as CI does), or
+ * the server below runs against them despite the overrides. Provider keys are read at runtime, so those overrides always hold.
  */
 const PORT = 3100;
 const channel = process.env.PW_CHANNEL;

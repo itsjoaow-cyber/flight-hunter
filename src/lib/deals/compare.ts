@@ -1,6 +1,15 @@
-import type { DataKind, Deal } from "@/lib/types";
+import type { DataKind, Deal, PriceEvidence } from "@/lib/types";
 
 export const DATA_KIND_ORDER: DataKind[] = ["live", "cached", "test", "sample"];
+export const PRICE_EVIDENCE_ORDER: PriceEvidence[] = ["current_quote", "observed_price", "unverified"];
+
+export function priceEvidenceOf(deal: Deal): PriceEvidence {
+  return deal.priceEvidence ?? "unverified";
+}
+
+export function isCurrentQuote(deal: Deal): boolean {
+  return priceEvidenceOf(deal) === "current_quote";
+}
 
 export const DATA_KIND_HEADING: Record<DataKind, string> = {
   live: "Live offers",
@@ -20,7 +29,8 @@ export interface ComparableGroup<T> {
  * Splits results into groups that can honestly be compared: same data kind and same currency
  * (we never convert prices, and a sandbox or cached price is not comparable to a live offer).
  * Groups are ordered live → cached → sandbox → sample, then by currency; `compare` orders items
- * inside each group only.
+ * inside each group only. Confirmed current quotes always precede observed or unverified prices,
+ * so an unverified lead cannot win a trusted-price highlight.
  */
 export function groupComparable<T extends { deal: Deal }>(items: T[], compare: (a: Deal, b: Deal) => number): ComparableGroup<T>[] {
   const groups = new Map<string, ComparableGroup<T>>();
@@ -33,5 +43,11 @@ export function groupComparable<T extends { deal: Deal }>(items: T[], compare: (
   }
   return [...groups.values()]
     .sort((a, b) => DATA_KIND_ORDER.indexOf(a.dataKind) - DATA_KIND_ORDER.indexOf(b.dataKind) || a.currency.localeCompare(b.currency))
-    .map((g) => ({ ...g, items: [...g.items].sort((a, b) => compare(a.deal, b.deal)) }));
+    .map((g) => ({
+      ...g,
+      items: [...g.items].sort((a, b) => {
+        const evidence = PRICE_EVIDENCE_ORDER.indexOf(priceEvidenceOf(a.deal)) - PRICE_EVIDENCE_ORDER.indexOf(priceEvidenceOf(b.deal));
+        return evidence || compare(a.deal, b.deal);
+      }),
+    }));
 }

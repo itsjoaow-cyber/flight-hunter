@@ -1,7 +1,7 @@
 import "server-only";
 import { airports } from "@/lib/airports/server";
 import catalog from "@/data/destination-photos.json";
-import type { DataPhoto } from "./photo-types";
+import { UNSPLASH_QUERY, type DataPhoto } from "./photo-types";
 
 /**
  * Every destination card gets a real photo, in this order:
@@ -63,19 +63,24 @@ export type DestinationPhoto = DataPhoto;
 
 const remote = ([raw, photographer, id]: Entry, scope: DataPhoto["scope"]): DestinationPhoto => ({
   // Served through next/image (remotePatterns in next.config.ts), which resizes and caches it on our server.
-  src: `${raw}?w=1600&q=75&fit=crop&fm=jpg`,
+  src: `${raw}${UNSPLASH_QUERY}`,
   photographer,
   page: `https://unsplash.com/photos/${id}`,
   scope,
 });
 
-export function photoFor(airport: string): DestinationPhoto {
-  const code = airport.toUpperCase();
+function cityPhoto(code: string): DestinationPhoto | null {
   const local = LOCAL[code] ? code : ALIASES[code];
   if (local) return { src: `/destinations/${local}.jpg`, ...LOCAL[local], scope: "city" };
+  return CAT.city[code] ? remote(CAT.city[code], "city") : null;
+}
+
+export function photoFor(airport: string): DestinationPhoto {
+  const code = airport.toUpperCase();
   const place = airports.get(code);
-  const city = CAT.city[code] ?? (place?.metro ? CAT.city[place.metro] : undefined);
-  if (city) return remote(city, "city");
+  // The airport, then its metro, then any airport of the same metro (Beauvais → Paris CDG, Toronto City → YYZ).
+  const city = cityPhoto(code) ?? (place?.metro ? (cityPhoto(place.metro) ?? airports.area(place.metro).map(cityPhoto).find(Boolean)) : null);
+  if (city) return city;
   if (place?.region && CAT.region[`${place.country}:${place.region}`]) return remote(CAT.region[`${place.country}:${place.region}`], "region");
   if (place?.country && CAT.country[place.country]) return remote(CAT.country[place.country], "country");
   return remote(CAT.global, "global");

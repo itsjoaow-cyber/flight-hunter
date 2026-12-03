@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatMoney, timeAgo } from "@/lib/format";
 import type { ExploreLead } from "@/lib/providers/serpapi";
+import type { PhotoLead } from "@/lib/destinations/photo-types";
 import { DEPTHS, LENGTHS, WINDOWS } from "@/lib/surprise";
 import { CABINS } from "@/lib/types";
 import { AirportPicker, resolvePlace, useAirportIndex } from "./airport-picker";
@@ -106,7 +107,7 @@ type View = "all" | "domestic" | "international";
 
 /** Results strictly cheapest first. Views only filter; they never reorder. */
 export function SurpriseResults({ leads, homeCountry, adults, searchBase, sample }: {
-  leads: ExploreLead[]; homeCountry?: string; adults: number; searchBase: Record<string, string>; sample: boolean;
+  leads: PhotoLead[]; homeCountry?: string; adults: number; searchBase: Record<string, string>; sample: boolean;
 }) {
   const [view, setView] = useState<View>("all");
   const shown = leads.filter((l) => view === "all" || (view === "domestic") === (l.country === homeCountry));

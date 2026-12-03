@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import data from "@/data/airports.json";
+import catalog from "@/data/destination-photos.json";
 import { photoFor, withPhotos } from "./photos";
 
 describe("destination photos", () => {
@@ -19,6 +20,21 @@ describe("destination photos", () => {
     expect(photoFor("EWR").scope).toBe("city"); // via the NYC metro entry
     expect(photoFor("DSM").scope).toBe("region"); // Des Moines → Iowa
     expect(photoFor("ZZZ").scope).toBe("global"); // unknown code still gets a photo
+    for (const [airport, src] of [["BVA", "/destinations/CDG.jpg"], ["SEN", "/destinations/LHR.jpg"], ["RKV", "/destinations/KEF.jpg"], ["VCP", "/destinations/GRU.jpg"]])
+      expect(photoFor(airport).src, airport).toBe(src); // a metro's other airports share the city photo
+    expect(photoFor("YTZ").scope).toBe("city"); // Toronto City → YYZ's catalog photo
+  });
+
+  it("catalog keys match the airport data, so no entry silently falls through to the fallback", () => {
+    const d = data as unknown as { airports: [string, string, string, string, string][]; metros: [string][] };
+    const codes = new Set([...d.airports.map((a) => a[0]), ...d.metros.map((m) => m[0])]);
+    const countries = new Set(d.airports.map((a) => a[4]));
+    const regions = new Set(d.airports.filter((a) => a[3]).map((a) => `${a[4]}:${a[3]}`));
+    for (const k of Object.keys(catalog.city)) expect(codes.has(k), k).toBe(true);
+    for (const k of Object.keys(catalog.country)) expect(countries.has(k), k).toBe(true);
+    for (const k of Object.keys(catalog.region)) expect(regions.has(k), k).toBe(true);
+    const ids = Object.entries(catalog.country).map(([, e]) => (e as string[])[2]);
+    expect(new Set(ids).size, "two countries share one photo").toBe(ids.length);
   });
 
   it("only counts a country photo when that country has one", () => {

@@ -4,13 +4,20 @@ import { getObservation, obsKey, recordObservation } from "./observations";
 import type { Deal, SearchInput } from "./types";
 
 const input: SearchInput = { origin: "NYC", destinations: ["PAR"], dateMode: "exact", departDate: "2027-02-10", returnDate: "2027-02-17", oneWay: false, adults: 2, cabin: "economy", currency: "USD", directOnly: false };
-const deal = (p: Partial<Deal>) => ({ departDate: "2027-02-10", returnDate: "2027-02-17", priceTotal: 500, priceIsEstimate: false, currency: "USD", dataKind: "live", fetchedAt: new Date().toISOString(), ...p }) as Deal;
+const deal = (p: Partial<Deal>) => ({ departDate: "2027-02-10", returnDate: "2027-02-17", priceTotal: 500, priceIsEstimate: false, currency: "USD", dataKind: "live", priceEvidence: "current_quote", fetchedAt: new Date().toISOString(), ...p }) as Deal;
 const key = obsKey(input, "2027-02-10", "2027-02-17");
 
 describe("fare observations", () => {
   it("keeps the cheapest real fare of the best data kind for the exact dates", () => {
     recordObservation(input, [deal({ priceTotal: 600 }), deal({ priceTotal: 450 }), deal({ priceTotal: 100, dataKind: "cached" }), deal({ priceTotal: 50, priceIsEstimate: true })], false, ["serpapi", "duffel"]);
     expect(getObservation(key)).toMatchObject({ price: 450, dataKind: "live", sources: "duffel,serpapi" });
+  });
+
+  it("does not record an unverified price lead", () => {
+    const unverifiedKey = obsKey(input, "2027-05-01", "2027-05-08");
+    const unverifiedInput = { ...input, departDate: "2027-05-01", returnDate: "2027-05-08" };
+    recordObservation(unverifiedInput, [deal({ departDate: "2027-05-01", returnDate: "2027-05-08", priceTotal: 100, priceEvidence: "unverified" })], false, ["public"]);
+    expect(getObservation(unverifiedKey)).toBeUndefined();
   });
 
   it("records 'no flights' for an empty result, and ignores flexible searches", () => {

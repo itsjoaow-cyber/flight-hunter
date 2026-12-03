@@ -19,11 +19,11 @@ export const trackingCoverage = (item: { priceCoverage?: PriceCoverage }): Price
  */
 export function cheapest(deals: Deal[], currency: string): Deal | null {
   const inCurrency = deals.filter((d) => d.currency === currency);
-  for (const kind of DATA_KIND_ORDER) {
-    const sameKind = inCurrency.filter((d) => d.dataKind === kind);
-    if (!sameKind.length) continue;
-    for (const coverage of PRICE_COVERAGE_ORDER) {
-      const comparable = sameKind.filter((d) => priceCoverageOf(d) === coverage);
+  for (const coverage of PRICE_COVERAGE_ORDER) {
+    const sameScope = inCurrency.filter((d) => priceCoverageOf(d) === coverage);
+    if (!sameScope.length) continue;
+    for (const kind of DATA_KIND_ORDER) {
+      const comparable = sameScope.filter((d) => d.dataKind === kind);
       if (comparable.length) return comparable.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
     }
   }
@@ -107,14 +107,14 @@ export async function recordCheck(store: DataStore, target: Target, deals: Deal[
   if (target.kind === "alert") await store.recordAlertCheck(item.id, best?.priceTotal ?? null, best ? priceCoverageOf(best) : undefined);
   if (!best) return { best: null, notified: false };
   const history = await store.listObservations(item.id, 30);
-  const prev = history[0];
-  // Reloads and cached results would otherwise log the same price again and again.
+  const coverage = priceCoverageOf(best);
+  const prev = history.find(
+    (o) => o.currency === best.currency && o.dataKind === best.dataKind && trackingCoverage(o) === coverage,
+  );
+  // Reloads and cached results would otherwise log the same comparable price again and again.
   if (
     prev &&
     prev.priceTotal === best.priceTotal &&
-    prev.currency === best.currency &&
-    prev.dataKind === best.dataKind &&
-    trackingCoverage(prev) === priceCoverageOf(best) &&
     Date.now() - Date.parse(prev.observedAt) < DUPLICATE_WINDOW_MS
   )
     return { best, notified: false };

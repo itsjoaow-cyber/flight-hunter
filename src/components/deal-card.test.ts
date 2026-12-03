@@ -30,14 +30,13 @@ const render = (d: Deal) => renderToStaticMarkup(createElement(DealCard, { deal:
 
 describe("DealCard connection protection", () => {
   it("renders every connecting-itinerary evidence state in plain language", () => {
-    expect(render(deal({ connectionProtection: "protected" }))).toContain("Protected connection");
+    expect(render(deal({ connectionProtection: "protected" }))).toMatch(/>Protected connection<\/span>/);
 
     const selfTransfer = render(deal({ connectionProtection: "self_transfer" }));
-    expect(selfTransfer).toContain("Self-transfer");
-    expect(selfTransfer).toContain("separate tickets");
+    expect(selfTransfer).toMatch(/>Self-transfer · separate tickets<\/span>/);
 
-    expect(render(deal({ connectionProtection: "unknown" }))).toContain("Connection protection unknown");
-    expect(render(deal({ connectionProtection: undefined }))).toContain("Connection protection unknown");
+    expect(render(deal({ connectionProtection: "unknown" }))).toMatch(/>Connection protection unknown<\/span>/);
+    expect(render(deal({ connectionProtection: undefined }))).toMatch(/>Connection protection unknown<\/span>/);
   });
 
   it("does not show a connection warning for a nonstop itinerary", () => {

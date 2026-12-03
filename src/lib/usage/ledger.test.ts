@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { providerFetch } from "@/lib/providers/types";
-import { UsageLedger, resetUsageLedger, stripCredentials, usageLedger } from "./ledger";
+import { UsageLedger, redactForLog, resetUsageLedger, stripCredentials, usageLedger } from "./ledger";
 
 let dir: string;
 beforeEach(async () => {
@@ -27,7 +27,16 @@ describe("stripCredentials", () => {
     expect(out).not.toContain("SECRET");
     expect(out).not.toContain("token=t");
     expect(out).toContain("engine=google_flights");
-    expect(out).toContain("booking_token=abc");
+    expect(out).toContain("booking_token=abc"); // still distinguishes requests for deduplication
+  });
+
+  it("redacts supplier references for logs and the admin view", () => {
+    const out = redactForLog("https://serpapi.com/search.json?engine=google_flights&api_key=SECRET&booking_token=abc&departure_token=def&departure_id=JFK");
+    expect(out).not.toContain("SECRET");
+    expect(out).not.toContain("abc");
+    expect(out).not.toContain("def");
+    expect(out).toContain("departure_id=JFK");
+    expect(redactForLog("not a url")).toBe("");
   });
 });
 

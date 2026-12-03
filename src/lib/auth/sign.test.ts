@@ -22,3 +22,15 @@ describe("rateLimit", () => {
     expect(rateLimit(k, 3, 1000, 1001).ok).toBe(true);
   });
 });
+
+describe("signing secret", () => {
+  it("requires a stable 32+ character secret in production unless the private demo opt-in is set", async () => {
+    const { secret } = await import("./sign");
+    const good = "x".repeat(32);
+    expect(secret({ NODE_ENV: "production", APP_SECRET: good })).toBe(good);
+    expect(() => secret({ NODE_ENV: "production" })).toThrow(/APP_SECRET must be set/);
+    expect(() => secret({ NODE_ENV: "production", APP_SECRET: "short" })).toThrow(/at least 32/);
+    expect(secret({ NODE_ENV: "production", ALLOW_DEMO_AUTH: "1" })).toMatch(/^[0-9a-f]{64}$/);
+    expect(secret({ NODE_ENV: "development" })).toMatch(/^[0-9a-f]{64}$/);
+  });
+});

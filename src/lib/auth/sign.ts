@@ -2,10 +2,15 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const DEMO_COOKIE = "fh_demo";
 
-// Without APP_SECRET a random per-process secret is used: demo sessions and unsaved result tokens reset on restart.
+// Development (and an opted-in private demo server) may use a random per-process secret: tokens reset on restart.
+// A real production deploy must set a stable APP_SECRET, or tokens break across restarts and instances.
 const g = globalThis as unknown as { __fhSecret?: string };
-function secret(): string {
-  return process.env.APP_SECRET || (g.__fhSecret ??= randomBytes(32).toString("hex"));
+export function secret(env: Record<string, string | undefined> = process.env): string {
+  const s = env.APP_SECRET;
+  if (s && s.length >= 32) return s;
+  if (env.NODE_ENV === "production" && env.ALLOW_DEMO_AUTH !== "1")
+    throw new Error(s ? "APP_SECRET must be at least 32 characters" : "APP_SECRET must be set in production (32+ random characters)");
+  return s || (g.__fhSecret ??= randomBytes(32).toString("hex"));
 }
 
 const mac = (purpose: string, payload: string) => createHmac("sha256", secret()).update(`${purpose}:${payload}`).digest("base64url");

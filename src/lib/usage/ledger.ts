@@ -21,7 +21,7 @@ export interface UsageEvent {
   outcome: string;
   /** Served by sharing an identical in-flight request: no extra provider call. */
   deduped: boolean;
-  /** Credentials stripped (see stripCredentials). */
+  /** Credentials stripped and supplier references redacted (see redactForLog). */
   url: string;
 }
 
@@ -36,6 +36,21 @@ export function stripCredentials(raw: string): string {
   } catch {
     return "";
   }
+}
+
+// Supplier references (booking/departure tokens, offer ids): not credentials, but temporary handles to a priced trip.
+const REFERENCE_PARAM = /(_token|_id_ref|^offer_id|^session)$/i;
+
+/**
+ * For logs and the admin view only: credentials removed and supplier references replaced by "[redacted]".
+ * Deduplication keeps using stripCredentials, because different booking tokens are different requests.
+ */
+export function redactForLog(raw: string): string {
+  const clean = stripCredentials(raw);
+  if (!clean) return "";
+  const u = new URL(clean);
+  for (const k of [...u.searchParams.keys()]) if (REFERENCE_PARAM.test(k)) u.searchParams.set(k, "[redacted]");
+  return u.toString();
 }
 
 const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = { serpapi: { daily: 20, monthly: 230 } };

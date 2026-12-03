@@ -7,7 +7,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/session";
 import { DEMO_COOKIE, signToken, verifyToken } from "@/lib/auth/sign";
-import { isDemoAuth } from "@/lib/env";
+import { isDemoAuth, isSupabaseConfigured } from "@/lib/env";
+import { safeNext } from "@/lib/auth/safe-next";
 import { airports } from "@/lib/airports/server";
 import { refreshDuffelTotal } from "@/lib/providers/duffel";
 import { BOOKING_HANDOFF_TTL_MS, checkSerpBooking, listSerpReturns, serpapiProvider, type BookingCheck, type ReturnChoice } from "@/lib/providers/serpapi";
@@ -55,11 +56,6 @@ async function withStore(fn: (store: DataStore, userId: string) => Promise<Actio
 }
 
 // ------------------------------------------------------------------ auth
-const safeNext = (v: FormDataEntryValue | null) => {
-  const s = typeof v === "string" ? v : "/";
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/";
-};
-
 export async function signInDemo(formData: FormData) {
   if (!isDemoAuth()) redirect("/login");
   const persona = DEMO_PERSONAS.find((p) => p.id === formData.get("persona"));
@@ -75,11 +71,16 @@ export async function signInDemo(formData: FormData) {
 }
 
 export async function signInWithEmail(_: ActionState, formData: FormData): Promise<ActionState> {
-  if (isDemoAuth()) return { error: "Email sign-in needs Supabase configured. Use a demo persona instead." };
+  if (!isSupabaseConfigured()) return { error: isDemoAuth() ? "Email sign-in needs Supabase configured. Use a demo persona instead." : "Sign-in isn't available on this server yet." };
   const email = z.string().trim().email().max(254).safeParse(formData.get("email"));
   if (!email.success) return { error: "Enter a valid email address." };
   if (!rateLimit(`otp:${await clientKey()}`, 5, 15 * 60_000).ok) return { error: "Too many attempts. Try again in a few minutes." };
   const h = await headers();
+  // In production the link target must come from config, never from the request's Host header.
+  if (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_SITE_URL) {
+    console.error("[auth] NEXT_PUBLIC_SITE_URL is not set; refusing to build a sign-in link from the Host header");
+    return { error: "Sign-in isn't available on this server yet." };
+  }
   const origin = process.env.NEXT_PUBLIC_SITE_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const sb = await createSupabaseServerClient();
   const { error } = await sb.auth.signInWithOtp({
@@ -95,7 +96,7 @@ export async function signInWithEmail(_: ActionState, formData: FormData): Promi
 }
 
 export async function signOut() {
-  if (isDemoAuth()) (await cookies()).delete(DEMO_COOKIE);
+  if (!isSupabaseConfigured()) (await cookies()).delete(DEMO_COOKIE);
   else await (await createSupabaseServerClient()).auth.signOut();
   redirect("/");
 }

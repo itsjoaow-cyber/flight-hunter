@@ -4,21 +4,24 @@ import { signInDemo, signInWithEmail } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
 import { Card, Notice, input } from "@/components/ui";
 import { getSession } from "@/lib/auth/session";
-import { isDemoAuth } from "@/lib/env";
+import { safeNext } from "@/lib/auth/safe-next";
+import { isAuthUnavailable, isDemoAuth } from "@/lib/env";
 import { DEMO_PERSONAS } from "@/lib/store/demo-db";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { next: rawNext, error } = await searchParams;
-  const next = rawNext?.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+  const next = safeNext(rawNext);
   if (await getSession()) redirect(next);
 
   return (
     <div className="mx-auto grid max-w-md gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
       {error && <Notice tone="error">That sign-in link is invalid or has expired. Request a new one.</Notice>}
-      {isDemoAuth() ? (
+      {isAuthUnavailable() ? (
+        <Notice tone="warning">Sign-in isn&apos;t available on this server yet. You can still search flights without an account.</Notice>
+      ) : isDemoAuth() ? (
         <>
           <Notice>
             Demo mode: pick a demo account. Switch accounts (sign out, then pick another) to see how private and group data stay separated.

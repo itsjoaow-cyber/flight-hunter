@@ -1,7 +1,7 @@
 import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type {
-  DataKind, Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
+  DataKind, Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
 } from "@/lib/types";
 import { AuthzError, assertId, can } from "./policy";
 import type { DataStore } from "./types";
@@ -11,32 +11,33 @@ interface DealRow { id: string; owner_id: string; group_id: string | null; deal:
 interface GroupRow { id: string; name: string; created_by: string; created_at: string }
 interface AlertRow {
   id: string; owner_id: string; name: string; params: SearchInput; max_price: number; currency: string;
-  last_price: number | null; last_checked_at: string | null; triggered_at: string | null; created_at: string;
+  last_price: number | null; last_price_coverage?: PriceCoverage | null; last_checked_at: string | null; triggered_at: string | null; created_at: string;
 }
 
 interface ObservationRow {
   id: string; owner_id: string; alert_id: string | null; search_id: string | null; observed_at: string; price_total: number; currency: string;
-  data_kind: DataKind; provider: string; adults: number; depart_date: string; return_date: string | null;
+  data_kind: DataKind; price_coverage?: PriceCoverage | null; provider: string; adults: number; depart_date: string; return_date: string | null;
 }
 interface NotificationRow {
-  id: string; owner_id: string; alert_id: string; price_total: number; currency: string; data_kind: DataKind; created_at: string; read_at: string | null;
+  id: string; owner_id: string; alert_id: string; price_total: number; currency: string; data_kind: DataKind; price_coverage?: PriceCoverage | null; created_at: string; read_at: string | null;
 }
 
 const toObservation = (r: ObservationRow): PriceObservation => ({
   id: r.id, ownerId: r.owner_id, targetType: r.alert_id ? "alert" : "search", targetId: (r.alert_id ?? r.search_id)!, observedAt: r.observed_at,
-  priceTotal: Number(r.price_total), currency: r.currency, dataKind: r.data_kind, provider: r.provider, adults: r.adults,
+  priceTotal: Number(r.price_total), currency: r.currency, dataKind: r.data_kind, priceCoverage: r.price_coverage ?? "unknown", provider: r.provider, adults: r.adults,
   departDate: r.depart_date, returnDate: r.return_date,
 });
 const toNotification = (r: NotificationRow): PriceNotification => ({
   id: r.id, ownerId: r.owner_id, alertId: r.alert_id, priceTotal: Number(r.price_total), currency: r.currency, dataKind: r.data_kind,
-  createdAt: r.created_at, readAt: r.read_at,
+  priceCoverage: r.price_coverage ?? "unknown", createdAt: r.created_at, readAt: r.read_at,
 });
 
 const toSearch = (r: SearchRow): SavedSearch => ({ id: r.id, ownerId: r.owner_id, groupId: r.group_id, name: r.name, params: r.params, createdAt: r.created_at });
 const toGroup = (r: GroupRow): Group => ({ id: r.id, name: r.name, createdBy: r.created_by, createdAt: r.created_at });
 const toAlert = (r: AlertRow): PriceAlert => ({
   id: r.id, ownerId: r.owner_id, name: r.name, params: r.params, maxPrice: Number(r.max_price), currency: r.currency,
-  lastPrice: r.last_price == null ? null : Number(r.last_price), lastCheckedAt: r.last_checked_at, triggeredAt: r.triggered_at, createdAt: r.created_at,
+  lastPrice: r.last_price == null ? null : Number(r.last_price), lastPriceCoverage: r.last_price == null ? undefined : (r.last_price_coverage ?? "unknown"),
+  lastCheckedAt: r.last_checked_at, triggeredAt: r.triggered_at, createdAt: r.created_at,
 });
 
 /** Raises on DB errors, mapping permission/not-found codes; never leaks raw DB messages to users. */
@@ -217,16 +218,16 @@ export class SupabaseStore implements DataStore {
     return toAlert(row as AlertRow);
   }
 
-  async recordAlertCheck(id: string, lowest: number | null) {
+  async recordAlertCheck(id: string, lowest: number | null, priceCoverage: PriceCoverage = "unknown") {
     assertId(id);
     const existing = check(await this.sb.from("price_alerts").select("*").eq("id", id)) as AlertRow[];
     if (!existing.length) throw new AuthzError("not_found");
     const at = new Date().toISOString();
-    const triggered = lowest != null && lowest <= Number(existing[0].max_price);
+    const triggered = lowest != null && priceCoverage !== "unknown" && lowest <= Number(existing[0].max_price);
     const row = check(
       await this.sb
         .from("price_alerts")
-        .update({ last_price: lowest, last_checked_at: at, ...(triggered ? { triggered_at: at } : {}) })
+        .update({ last_price: lowest, last_price_coverage: lowest == null ? null : priceCoverage, last_checked_at: at, ...(triggered ? { triggered_at: at } : {}) })
         .eq("id", id)
         .select()
         .single(),
@@ -250,7 +251,7 @@ export class SupabaseStore implements DataStore {
           owner_id: this.userId,
           alert_id: o.targetType === "alert" ? o.targetId : null,
           search_id: o.targetType === "search" ? o.targetId : null,
-          price_total: o.priceTotal, currency: o.currency, data_kind: o.dataKind, provider: o.provider, adults: o.adults,
+          price_total: o.priceTotal, currency: o.currency, data_kind: o.dataKind, price_coverage: o.priceCoverage ?? "unknown", provider: o.provider, adults: o.adults,
           depart_date: o.departDate, return_date: o.returnDate,
         })
         .select()
@@ -278,7 +279,7 @@ export class SupabaseStore implements DataStore {
     const row = check(
       await this.sb
         .from("price_notifications")
-        .insert({ owner_id: this.userId, alert_id: n.alertId, price_total: n.priceTotal, currency: n.currency, data_kind: n.dataKind })
+        .insert({ owner_id: this.userId, alert_id: n.alertId, price_total: n.priceTotal, currency: n.currency, data_kind: n.dataKind, price_coverage: n.priceCoverage ?? "unknown" })
         .select()
         .single(),
     );

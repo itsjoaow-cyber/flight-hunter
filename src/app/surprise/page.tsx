@@ -11,6 +11,7 @@ import { DEPTHS, LENGTHS, huntInputs, sampleLeads, nextDepth, parseSurprise, ran
 import type { SearchInput } from "@/lib/types";
 import { budgetFor, usageLedger } from "@/lib/usage/ledger";
 import { limitVisitor } from "@/lib/visitor";
+import { withPhotos } from "@/lib/destinations/photos";
 
 export const metadata: Metadata = {
   title: "Surprise me",
@@ -43,7 +44,7 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
     const { lists, errors, fresh, reused } = !limit.ok
       ? { lists: [] as ExploreLead[][], errors: [] as string[], fresh: 0, reused: 0 }
       : live ? await hunt(searched) : { lists: [sampleLeads(p)], errors: [], fresh: 0, reused: 0 };
-    const leads = rankByPrice(lists);
+    const leads = withPhotos(rankByPrice(lists));
     const usage = live ? (await usageLedger().load().then(() => usageLedger().summary().find((s) => s.provider === "serpapi")).catch(() => undefined)) : undefined;
     const { daily } = budgetFor("serpapi");
     const covered = p.months.slice(0, searched.length);

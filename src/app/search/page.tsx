@@ -20,6 +20,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { MARKET_LABELS } from "@/lib/types";
 import { recordMatchingChecks } from "@/lib/tracking";
 import { limitVisitor } from "@/lib/visitor";
+import { withPhotos } from "@/lib/destinations/photos";
 import { DateMatrix } from "@/components/date-matrix";
 import { MAX_FLEX, cellKey, matrixCells, parseFlex, presetFlex, type Observation } from "@/lib/deals/date-matrix";
 import { getObservation, obsKey } from "@/lib/observations";
@@ -93,7 +94,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           (e: unknown) => ({ error: e instanceof Error ? e.message : "Google Flights Explore could not run this search" }),
         )
       : null;
-  const leads = explored && "leads" in explored ? explored.leads : null;
+  const leads = explored && "leads" in explored ? withPhotos(explored.leads) : null;
   const exploreError = explored && "error" in explored ? explored.error : null;
   const pairing = outcome && outcomeB ? pairMarkets(outcome.deals, outcomeB.deals) : null;
   // Signed so the save action can trust what it stores (no fabricated fares).

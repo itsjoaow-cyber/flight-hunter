@@ -1,8 +1,18 @@
+import "server-only";
+import { airports } from "@/lib/airports/server";
+import catalog from "@/data/destination-photos.json";
+import { UNSPLASH_QUERY, type DataPhoto } from "./photo-types";
+
 /**
- * Destination photos in public/destinations, all under the Unsplash License (free commercial use,
- * credit given anyway). Curated 2026-12-01; Las Vegas left out (casino signage).
+ * Every destination card gets a real photo, in this order:
+ * 1. a photo of that city (local files below, or the curated Unsplash catalog in src/data/destination-photos.json),
+ * 2. a photo of its US state / Canadian province / Australian state,
+ * 3. a photo of its country,
+ * 4. one global "above the clouds" photo.
+ * All photos are under the Unsplash License (free commercial use; photographers credited on the card).
+ * Local files: curated 2026-12-01, Las Vegas left out (casino signage). Catalog: curated 2026-12-03, reviewed by eye.
  */
-const PHOTOS: Record<string, { photographer: string; page: string }> = {
+const LOCAL: Record<string, { photographer: string; page: string }> = {
   LAX: { photographer: "Cedric Letsch", page: "https://unsplash.com/photos/UZVlSjrIJ3o" },
   SFO: { photographer: "Maarten van den Heuvel", page: "https://unsplash.com/photos/gZXx8lKAb7Y" },
   MIA: { photographer: "Antonio Cuellar", page: "https://unsplash.com/photos/KDS5lCrj_ew" },
@@ -42,13 +52,39 @@ const PHOTOS: Record<string, { photographer: string; page: string }> = {
   CPT: { photographer: "Jaman Asad", page: "https://unsplash.com/photos/FQ03xcur9As" },
 };
 
-// Other airports serving the same city share its photo.
+// Other airports serving the same city share its local photo.
 const ALIASES: Record<string, string> = { HND: "NRT", ORY: "CDG", LGW: "LHR", STN: "LHR", LCY: "LHR", LTN: "LHR", MDW: "ORD", FLL: "MIA", CIA: "FCO", SAW: "IST", DMK: "BKK", AEP: "EZE", CGH: "GRU", DWC: "DXB" };
 
-export interface DestinationPhoto { src: string; photographer: string; page: string }
+/** [image URL without query, photographer, Unsplash photo id] */
+type Entry = [string, string, string];
+const CAT = catalog as unknown as { city: Record<string, Entry>; region: Record<string, Entry>; country: Record<string, Entry>; global: Entry };
 
-export function photoFor(airport: string): DestinationPhoto | null {
-  const code = PHOTOS[airport] ? airport : ALIASES[airport];
-  const p = code ? PHOTOS[code] : undefined;
-  return p ? { src: `/destinations/${code}.jpg`, ...p } : null;
+export type DestinationPhoto = DataPhoto;
+
+const remote = ([raw, photographer, id]: Entry, scope: DataPhoto["scope"]): DestinationPhoto => ({
+  // Served through next/image (remotePatterns in next.config.ts), which resizes and caches it on our server.
+  src: `${raw}${UNSPLASH_QUERY}`,
+  photographer,
+  page: `https://unsplash.com/photos/${id}`,
+  scope,
+});
+
+function cityPhoto(code: string): DestinationPhoto | null {
+  const local = LOCAL[code] ? code : ALIASES[code];
+  if (local) return { src: `/destinations/${local}.jpg`, ...LOCAL[local], scope: "city" };
+  return CAT.city[code] ? remote(CAT.city[code], "city") : null;
 }
+
+export function photoFor(airport: string): DestinationPhoto {
+  const code = airport.toUpperCase();
+  const place = airports.get(code);
+  // The airport, then its metro, then any airport of the same metro (Beauvais → Paris CDG, Toronto City → YYZ).
+  const city = cityPhoto(code) ?? (place?.metro ? (cityPhoto(place.metro) ?? airports.area(place.metro).map(cityPhoto).find(Boolean)) : null);
+  if (city) return city;
+  if (place?.region && CAT.region[`${place.country}:${place.region}`]) return remote(CAT.region[`${place.country}:${place.region}`], "region");
+  if (place?.country && CAT.country[place.country]) return remote(CAT.country[place.country], "country");
+  return remote(CAT.global, "global");
+}
+
+/** Attach photos on the server, so the browser never downloads the photo catalog. */
+export const withPhotos = <T extends { destination: string }>(leads: T[]): (T & { photo: DestinationPhoto })[] => leads.map((l) => ({ ...l, photo: photoFor(l.destination) }));

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Discovery } from "@/components/discovery";
 import type { ExploreLead } from "@/lib/providers/serpapi";
+import { withPhotos } from "@/lib/destinations/photos";
 
 export const metadata: Metadata = { title: "Discovery preview (dev)", robots: { index: false } };
 
@@ -23,7 +24,7 @@ export default function DiscoveryPreview() {
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted">Development fixture: not live prices.</p>
-      <Discovery leads={LEADS} homeCountry="United States" adults={2} query={query} searchBase={{ origin: "NYC", adults: "2", cabin: "economy", currency: "USD" }} monthNote="fixture" />
+      <Discovery leads={withPhotos(LEADS)} homeCountry="United States" adults={2} query={query} searchBase={{ origin: "NYC", adults: "2", cabin: "economy", currency: "USD" }} monthNote="fixture" />
     </div>
   );
 }

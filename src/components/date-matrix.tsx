@@ -136,6 +136,10 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
   const byKey = new Map(cells.map((c) => [cellKey(c), c]));
   const kind = base && !base.none ? base.dataKind : undefined;
   const matrixCoverage = base && !base.none ? (base.priceCoverage ?? "unknown") : undefined;
+  const comparableChecked = cells.filter((c) => {
+    const o = obs[cellKey(c)];
+    return (c.dOff !== 0 || c.rOff !== 0) && comparable(o, base);
+  }).length;
 
   return (
     <section aria-labelledby="dm-h" className="rounded-2xl border border-line bg-surface text-sm" data-testid="date-matrix">
@@ -205,8 +209,10 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
           ) : checked > 1 && base && !base.none ? (
             matrixCoverage === "unknown" ? (
               <p className="text-muted" role="status">Savings comparison unavailable because the checked price coverage is unknown.</p>
+            ) : comparableChecked > 0 ? (
+              <p className="text-muted" role="status">No cheaper dates among the {comparableChecked} comparable combinations checked so far.</p>
             ) : (
-              <p className="text-muted" role="status">No cheaper dates among the {checked - 1} other combinations checked so far.</p>
+              <p className="text-muted" role="status">No comparable price checks are available yet.</p>
             )
           ) : null}
 

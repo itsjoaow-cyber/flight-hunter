@@ -19,7 +19,7 @@ describe("fare observations", () => {
     recordObservation(
       scopedInput,
       [
-        deal({ departDate: "2027-06-01", returnDate: "2027-06-08", priceTotal: 300, priceCoverage: "all_in" }),
+        deal({ departDate: "2027-06-01", returnDate: "2027-06-08", priceTotal: 300, priceCoverage: "all_in", dataKind: "cached" }),
         deal({ departDate: "2027-06-01", returnDate: "2027-06-08", priceTotal: 100, priceCoverage: "fare_only" }),
         deal({ departDate: "2027-06-01", returnDate: "2027-06-08", priceTotal: 50, priceCoverage: "unknown" }),
       ],

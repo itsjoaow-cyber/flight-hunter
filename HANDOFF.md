@@ -8,6 +8,8 @@ This section supersedes older status, “work in progress,” branch, port, and 
 
 - **Core flight reliability:** exact route/date/cabin/party searches, explicit source coverage, signed quote binding, fresh return and booking-option checks, two-minute checkout expiry, refresh before handoff, market/currency separation, and seller-confirmed airline-direct handoff evidence. The final price, baggage, fare rules, passenger eligibility, and availability still belong to the airline checkout.
 - **Seller confirmation boundary:** a generic airline homepage, search page, OTA/metasearch link, cached price, publisher post, sandbox result, or a different itinerary is never a verified checkout. Existing supported airline handoffs require the exact selected itinerary and a fresh supplier recheck immediately before continuing.
+- **Connection protection:** connecting itineraries carry explicit `protected`, `self_transfer`, or `unknown` evidence. Missing legacy evidence remains unknown; current providers do not claim affirmative protection. Unknown and self-transfer options stay visible but cannot receive trusted highlights or lowest-price ribbons. Nonstop itineraries remain eligible because connection protection is not applicable.
+- **Price coverage:** every fare carries `all_in`, `fare_only`, or `unknown` price coverage. “All-in” requires explicit confirmation of mandatory charges and the baggage requested for comparison; current providers are mapped conservatively and none is called all-in. Fare-only and unknown prices remain visible but are separated from all-in comparisons, and unknown coverage cannot receive a trusted ribbon.
 - **Skyscanner boundary:** researched only. Live Prices access requires partnership approval and credentials; it is not enabled and no inventory or checkout from Skyscanner is claimed.
 - **Surprise Me:** merged price-first worldwide discovery with quota-aware hunt depth, provider/month coverage, explicit demo labels, price ordering, supported trip-length buckets, and handoff into exact search. Explore prices are recently observed discovery leads. Taxes, fees, baggage, fare rules, availability, and final payable totals are unconfirmed until the exact itinerary is freshly checked.
 - **Stabilization:** production demo-auth safeguards, same-origin return-path validation, stable production secret requirements, log redaction, trusted visitor identity, provider-budget checkout reserve, crawler/prefetch protection, impossible-date validation, equal-source date comparisons, corrected price wording, and Playwright desktop/mobile coverage.
@@ -15,13 +17,14 @@ This section supersedes older status, “work in progress,” branch, port, and 
 
 ### Verified baseline
 
-Current `main` application code was rechecked on this documentation branch in CI run 127: the production dependency audit reported no production vulnerabilities; lint and TypeScript passed; **212 unit tests**, the production build, and **15/15 Playwright browser tests** passed. The branch changes only this document. Treat future branch-local counts as branch evidence until merged and rechecked.
+Current `main` passed lint and TypeScript, **228 unit tests**, the production build, **15/15 Playwright browser tests on a clean rerun**, and a production dependency audit with zero vulnerabilities. The first browser run had one unrelated account-permission test pass on retry; the clean rerun passed all 15 without retry. Treat future branch-local counts as branch evidence until merged and rechecked.
 
 ### Researched or draft — not live
 
-- Draft PR #48 adds opt-in Ignav and LetsFG public-fare adapters. It is stale/conflicted with current `main` and must not merge until rebased, current security/budget behavior is preserved, Ignav unverified prices cannot suppress fallback or become comparable evidence, self-transfer handling is safe, LetsFG authentication follows official documentation, actual provider coverage is recorded, and fresh checks pass.
-- Draft PR #49 is stacked on #48 and adds an exact-itinerary SerpApi lookup for eligible public results. It must remain stacked until #48 is corrected, then preserve current visitor/site limits and checkout reserve, require the exact market even when the supplier omits it, and pass fresh checks.
-- Ignav, LetsFG, Skyscanner, live Duffel, hotels, cars, alerts, and other future modules are not enabled unless their own current section explicitly records approved access and real verification. No paid account, purchase, or production deployment is authorized by this document.
+- PRs #48 and #49 were closed without merge. Their stale/synthetic provider evidence does not establish licensed inventory, live authentication, exact-itinerary coverage, or seller-confirmed checkout.
+- **Ignav:** its official public material requires an API key and describes 1,000 one-time free requests followed by $2 per 1,000; search results may be reused for 30 minutes. Its booking links may lead to airlines or OTAs, and its sourcing/licensing remains unresolved. It is not enabled.
+- **LetsFG:** its official public material requires an API key and a connected Revolut payment method; the documented allowance is 200 searches after booking, then 500 searches for $5. PR #48's keyless sandbox result was synthetic only. It is not enabled.
+- Ignav, LetsFG, Skyscanner, live Duffel, hotels, cars, background alert delivery, and other future modules are not enabled unless their own current section explicitly records approved access and real verification. No paid account, purchase, or production deployment is authorized by this document.
 
 ### Owner/deployment blockers
 
@@ -32,9 +35,9 @@ Current `main` application code was rechecked on this documentation branch in CI
 
 ### Next safe priorities
 
-1. Rebase and correct PR #48 without weakening merged security, budgeting, evidence, or coverage-comparison behavior.
-2. Rebase and correct stacked PR #49; verify strict route, segment, cabin, party, currency, market, expiry, and seller-handoff matching.
-3. Keep provider-independent contracts and tests moving while access is pending.
+1. Keep provider-independent evidence contracts and tests moving while live access is pending.
+2. Evaluate future providers one at a time against current official authentication, licensing, coverage, price-scope, connection-protection, itinerary, expiry, and seller-handoff requirements.
+3. Run Supabase RLS tests and complete production host/shared-state prerequisites when owner-controlled infrastructure is available.
 4. Preserve the redesign approval gate and keep unavailable modules hidden or clearly labeled.
 
 ---

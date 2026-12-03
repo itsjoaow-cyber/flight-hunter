@@ -70,7 +70,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <Link href="/surprise" className="group glass relative grid gap-3 overflow-hidden rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+      <Link prefetch={false} href="/surprise" className="group glass relative grid gap-3 overflow-hidden rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
         <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_50%,rgb(0_191_255/.22),transparent_55%)]" />
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong">Don&apos;t know where to go?</p>
@@ -97,7 +97,7 @@ export default async function Home() {
         <ul className="chip-row -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Search ideas">
           {IDEAS.map((i) => (
             <li key={i.label} className="shrink-0">
-              <Link href={`/search?${new URLSearchParams(i.q)}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium transition-colors hover:border-accent hover:text-accent-strong">
+              <Link prefetch={false} href={`/search?${new URLSearchParams(i.q)}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium transition-colors hover:border-accent hover:text-accent-strong">
                 <Icon name="plane" className="size-4 text-accent" /> {i.label}
               </Link>
             </li>
@@ -149,7 +149,7 @@ export default async function Home() {
               <ul className="mt-3 divide-y divide-line">
                 {searches.slice(0, 4).map((s) => (
                   <li key={s.id}>
-                    <Link href={`/search?${searchToParams(s.params)}`} className="block min-h-11 py-2 hover:text-accent-strong">
+                    <Link prefetch={false} href={`/search?${searchToParams(s.params)}`} className="block min-h-11 py-2 hover:text-accent-strong">
                       <span className="font-medium">{s.name}</span>
                       <span className="block truncate text-xs text-muted">{describeSearch(s.params)}</span>
                     </Link>

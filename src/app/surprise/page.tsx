@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { CopyLinkButton } from "@/components/copy-button";
 import { SurpriseForm, SurpriseResults } from "@/components/surprise";
 import { Notice } from "@/components/ui";
 import { airports } from "@/lib/airports/server";
-import { getSession } from "@/lib/auth/session";
 import { formatDate, formatMoney } from "@/lib/format";
 import { exploreSerp, serpapiProvider, type ExploreLead } from "@/lib/providers/serpapi";
 import { rateLimit } from "@/lib/rate-limit";
 import { DEPTHS, LENGTHS, huntInputs, nextDepth, parseSurprise, rankByPrice } from "@/lib/surprise";
 import type { SearchInput } from "@/lib/types";
 import { budgetFor, usageLedger } from "@/lib/usage/ledger";
+import { visitorKey } from "@/lib/visitor";
 
 export const metadata: Metadata = {
   title: "Surprise me",
@@ -48,8 +47,7 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
     const p = parsed.plan;
     const { searched, remaining } = huntInputs(p);
     const live = serpapiProvider.configured();
-    const session = await getSession();
-    const who = session?.user.id ?? (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+    const who = await visitorKey();
     // Each searched month may be a paid request: count months, per visitor and site-wide, on top of the provider's daily budget.
     const limit = [rateLimit(`search:${who}`, 20, 60_000), ...searched.flatMap(() => [rateLimit(`surprise:${who}`, 8, 60 * 60_000), rateLimit("surprise:all", 30, 60 * 60_000)])].find((l) => !l.ok) ?? { ok: true, retryAfterS: 0 };
     const { lists, errors, fresh, reused } = !limit.ok
@@ -87,7 +85,7 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {more && (
-                <Link href={`/surprise?${new URLSearchParams({ ...Object.fromEntries(query), depth: more })}`} rel="nofollow" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-[#021022] hover:brightness-110">
+                <Link prefetch={false} href={`/surprise?${new URLSearchParams({ ...Object.fromEntries(query), depth: more })}`} rel="nofollow" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-[#021022] hover:brightness-110">
                   Keep hunting: add {DEPTHS[more].months - searched.length} more month{DEPTHS[more].months - searched.length > 1 ? "s" : ""} (up to {DEPTHS[more].months - searched.length} search{DEPTHS[more].months - searched.length > 1 ? "es" : ""})
                 </Link>
               )}

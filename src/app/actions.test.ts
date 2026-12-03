@@ -76,6 +76,7 @@ beforeEach(() => {
   mocks.refreshDuffelTotal.mockReset();
   mocks.checkSerpBooking.mockReset();
   mocks.listSerpReturns.mockReset();
+  vi.mocked(getSession).mockReset(); // rate limits key on the signed-in user, so a session left by one test would share its buckets
   freshIp();
 });
 

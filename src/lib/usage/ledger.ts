@@ -73,6 +73,15 @@ export function budgetFor(provider: string): { daily?: number; monthly?: number 
   return { daily: envLimit(`${p}_DAILY_BUDGET`, d.daily), monthly: envLimit(`${p}_MONTHLY_BUDGET`, d.monthly) };
 }
 
+/**
+ * Requests kept back for booking checks (`<PROVIDER>_CHECKOUT_RESERVE`, SerpApi default 4): discovery (searches, Explore,
+ * date grid, split checks) stops that many short of each budget, so a traveller about to book can still be re-checked.
+ */
+export function checkoutReserve(provider: string): number {
+  return envLimit(`${provider.toUpperCase()}_CHECKOUT_RESERVE`, provider === "serpapi" ? 4 : 0) ?? 0;
+}
+export type RequestPurpose = "discovery" | "checkout";
+
 export const utcDay = (d: Date) => d.toISOString().slice(0, 10);
 export const utcMonth = (d: Date) => d.toISOString().slice(0, 7);
 /** Real outbound requests: not shared, not refused by our own budget. */
@@ -149,14 +158,18 @@ export class UsageLedger {
   }
 
   /** Throws if sending one more request would exceed today's or this month's budget. Reserves a slot otherwise. */
-  async reserve(provider: string, now = new Date()): Promise<() => void> {
+  async reserve(provider: string, now = new Date(), purpose: RequestPurpose = "discovery"): Promise<() => void> {
     const { daily, monthly } = budgetFor(provider);
     if (daily === undefined && monthly === undefined) return () => {};
     await this.load();
     const pending = this.pending.get(provider) ?? 0;
     const s = this.summary(now).find((x) => x.provider === provider);
-    if (daily !== undefined && (s?.today ?? 0) + pending >= daily) throw new BudgetError(`daily budget of ${daily} requests reached`);
-    if (monthly !== undefined && (s?.month ?? 0) + pending >= monthly) throw new BudgetError(`monthly budget of ${monthly} requests reached`);
+    // The reserve never takes more than a quarter of a budget, so a small budget still leaves room to search.
+    const held = (limit: number) => (purpose === "checkout" ? 0 : Math.min(checkoutReserve(provider), Math.floor(limit / 4)));
+    const over = (used: number, limit: number) => used + pending >= limit - held(limit);
+    const label = (limit: number) => (held(limit) ? ` (the last ${held(limit)} are kept for booking checks)` : "");
+    if (daily !== undefined && over(s?.today ?? 0, daily)) throw new BudgetError(`daily budget of ${daily} requests reached${label(daily)}`);
+    if (monthly !== undefined && over(s?.month ?? 0, monthly)) throw new BudgetError(`monthly budget of ${monthly} requests reached${label(monthly)}`);
     this.pending.set(provider, pending + 1);
     let released = false;
     return () => {

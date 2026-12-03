@@ -16,6 +16,7 @@ import { compareSplit, oneWayInputs, type SplitResult } from "@/lib/deals/split-
 import { runSearch } from "@/lib/providers";
 import { ProviderError } from "@/lib/providers/types";
 import { rateLimit } from "@/lib/rate-limit";
+import { visitorKey } from "@/lib/visitor";
 import { parseSearch, searchToParams } from "@/lib/search/schema";
 import { DEMO_PERSONAS } from "@/lib/store/demo-db";
 import { AuthzError, UUID_RE } from "@/lib/store/policy";
@@ -35,10 +36,8 @@ export interface ActionState {
 const uuid = z.string().regex(UUID_RE);
 const optGroup = z.preprocess((v) => (v === "" || v == null ? null : v), uuid.nullable());
 
-async function clientKey(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
-}
+/** Rate-limit identity (signed-in user, else the trusted client address): see src/lib/visitor.ts. */
+const clientKey = visitorKey;
 
 /** Runs a mutation as the signed-in user and converts failures into safe, user-facing messages. */
 async function withStore(fn: (store: DataStore, userId: string) => Promise<ActionState | void>): Promise<ActionState> {
@@ -571,7 +570,7 @@ export async function checkDateCells(query: string, cells: { depart: string; ret
   });
   if (!todo.length) return out;
   // Per visitor (signed-in user id when available), plus a site-wide ceiling so no single caller can drain the shared provider budget.
-  const who = (await getSession())?.user.id ?? (await clientKey());
+  const who = await clientKey();
   if (!rateLimit(`date-check:${who}`, 6, 60 * 60_000).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
   if (!rateLimit("date-check:all", 30, 60 * 60_000).ok) return { ...out, error: "Date checks are busy right now. Please try again later." };
   // Validate each pair with the normal search rules (past dates, return after departure, booking horizon).

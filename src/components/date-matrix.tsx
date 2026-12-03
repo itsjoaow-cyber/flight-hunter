@@ -123,7 +123,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
     const inner = <span className={`grid min-h-12 min-w-16 place-items-center rounded-lg border px-1 leading-tight ${cls} ${isOrig ? "outline outline-2 outline-offset-1 outline-accent" : ""}`}>{body}</span>;
     return (
       <td key={key} className="p-0.5">
-        {o && !o.none ? <Link href={href(c)} rel="nofollow" aria-label={`${aria}. Show these flights`} className="block hover:brightness-125">{inner}</Link> : <span role="img" aria-label={aria}>{inner}</span>}
+        {o && !o.none ? <Link prefetch={false} href={href(c)} rel="nofollow" aria-label={`${aria}. Show these flights`} className="block hover:brightness-125">{inner}</Link> : <span role="img" aria-label={aria}>{inner}</span>}
       </td>
     );
   }
@@ -190,7 +190,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
             <p className="rounded-xl border border-success/40 bg-success/10 px-3 py-2" role="status">
               <strong>{describeShift(best.cell)}</strong> and save <strong>{formatMoney(best.amount, best.obs.currency)}</strong> ({best.percent}%) for your party
               {best.cell.ret && nights(best.cell) !== nights(original) ? `, a ${nights(best.cell)}-night trip instead of ${nights(original)}` : ""}.{" "}
-              <Link href={href(best.cell)} rel="nofollow" className="font-semibold text-accent-strong underline">Show these flights</Link>
+              <Link prefetch={false} href={href(best.cell)} rel="nofollow" className="font-semibold text-accent-strong underline">Show these flights</Link>
               <span className="block text-xs text-muted">
                 {best.obs.dataKind !== "live" && <strong>{DATA_KIND_HEADING[best.obs.dataKind]}, not live prices. </strong>}
                 Seen {timeAgo(best.obs.observedAt)} in a search; prices change, so it is re-checked when you open it.

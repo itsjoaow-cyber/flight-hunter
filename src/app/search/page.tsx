@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { after } from "next/server";
 import { createAlert, saveSearch } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
@@ -21,6 +20,7 @@ import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema
 import { formatDate, formatMoney } from "@/lib/format";
 import { MARKET_LABELS } from "@/lib/types";
 import { recordMatchingChecks } from "@/lib/tracking";
+import { visitorKey } from "@/lib/visitor";
 import { DateMatrix } from "@/components/date-matrix";
 import { MAX_FLEX, cellKey, matrixCells, parseFlex, presetFlex, type Observation } from "@/lib/deals/date-matrix";
 import { getObservation, obsKey } from "@/lib/observations";
@@ -68,8 +68,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     );
 
   const input_ = parsed.value;
-  const h = await headers();
-  const who = session?.user.id ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  const who = await visitorKey();
   const limit = rateLimit(`search:${who}`, 20, 60_000);
   const query = searchToParams(input_).toString();
   const loginHref = `/login?next=${encodeURIComponent(`/search?${query}`)}`;

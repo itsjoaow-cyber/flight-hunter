@@ -1,5 +1,5 @@
 import type { Deal, SearchInput } from "@/lib/types";
-import { BudgetError, redactForLog, redactPath, stripCredentials, usageLedger } from "@/lib/usage/ledger";
+import { BudgetError, redactForLog, redactPath, stripCredentials, usageLedger, type RequestPurpose } from "@/lib/usage/ledger";
 
 export type ProviderErrorKind = "timeout" | "rate_limited" | "auth" | "unavailable" | "bad_request";
 
@@ -29,6 +29,13 @@ export function googleFlightsUrl(origin: string, destination: string, depart: st
 }
 
 const inflight = new Map<string, Promise<Response>>();
+
+/** Booking checks re-price one chosen trip (SerpApi departure/booking tokens, a Duffel offer refresh) and may use the checkout reserve. */
+export function purposeOf(u: URL): RequestPurpose {
+  if (u.searchParams.has("booking_token") || u.searchParams.has("departure_token")) return "checkout";
+  if (/^\/air\/offers\/off_/.test(u.pathname)) return "checkout";
+  return "discovery";
+}
 
 /**
  * The only way providers call out. Enforces the provider's usage budget, records every request in
@@ -62,7 +69,7 @@ export function providerFetch(url: string, init: RequestInit, providerName: stri
   const sent = (async () => {
     let release: () => void;
     try {
-      release = await ledger.reserve(provider);
+      release = await ledger.reserve(provider, new Date(), purposeOf(parsed));
     } catch (e) {
       if (!(e instanceof BudgetError)) {
         console.error("provider usage ledger unavailable", e);

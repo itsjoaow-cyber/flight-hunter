@@ -156,7 +156,7 @@ export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; hr
         <Freshness deal={deal} />
         <div className="flex flex-wrap items-center gap-2">
           {href && (
-            <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-accent-strong underline-offset-2 hover:underline">
+            <Link prefetch={false} href={href} className="inline-flex min-h-11 items-center font-semibold text-accent-strong underline-offset-2 hover:underline">
               Details
             </Link>
           )}

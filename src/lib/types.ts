@@ -72,6 +72,12 @@ export type DataKind = "live" | "cached" | "test" | "sample";
  */
 export type PriceEvidence = "current_quote" | "observed_price" | "unverified";
 
+/**
+ * Scope of the displayed amount. "all_in" is reserved for a party total that explicitly
+ * includes mandatory charges and the baggage requested for this comparison.
+ */
+export type PriceCoverage = "all_in" | "fare_only" | "unknown";
+
 /** Evidence about whether connecting legs are covered by one protected itinerary. */
 export type ConnectionProtection = "protected" | "self_transfer" | "unknown";
 
@@ -82,6 +88,8 @@ export interface Deal {
   dataKind: DataKind;
   /** What the provider actually proves about the displayed amount. Older stored deals may omit this and are unverified. */
   priceEvidence?: PriceEvidence;
+  /** Price scope proved by the provider. Absence is unknown; a generic total field is not all-in evidence. */
+  priceCoverage?: PriceCoverage;
   /** Provider-supplied connection protection. Absence is unknown, never inferred from a search filter. */
   connectionProtection?: ConnectionProtection;
   /** Actual airports flown (never a metro code): outbound first departure / last arrival. */

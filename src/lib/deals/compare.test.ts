@@ -4,7 +4,7 @@ import { connectionProtectionLabel, groupComparable, hasCurrentQuote, hasPriceEv
 
 const mk = (id: string, price: number, extra: Partial<Deal> = {}) => ({
   deal: {
-    id, provider: "t", providerName: "T", dataKind: "live", priceEvidence: "current_quote", origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08",
+    id, provider: "t", providerName: "T", dataKind: "live", priceEvidence: "current_quote", priceCoverage: "fare_only", origin: "JFK", destination: "AUA", departDate: "2027-03-05", returnDate: "2027-03-08",
     priceTotal: price, priceIsEstimate: false, currency: "USD", adults: 2, cabin: "economy", stops: 0, fetchedAt: "2026-12-01T00:00:00Z",
     bookingUrl: "", bookingLabel: "x", ...extra,
   } as Deal,
@@ -26,10 +26,26 @@ describe("groupComparable", () => {
       ],
       byPrice,
     );
-    expect(groups.map((g) => g.key)).toEqual(["live|EUR", "live|USD", "cached|USD", "test|USD", "sample|USD"]);
+    expect(groups.map((g) => g.key)).toEqual(["live|EUR|fare_only", "live|USD|fare_only", "cached|USD|fare_only", "test|USD|fare_only", "sample|USD|fare_only"]);
     expect(groups[1].items.map((i) => i.deal.id)).toEqual(["live-lo", "live-hi"]);
     // The cheaper sandbox and sample fares never rank above a live offer.
     expect(groups.flatMap((g) => g.items.map((i) => i.deal.id)).indexOf("sandbox")).toBeGreaterThan(2);
+  });
+
+  it("separates all-in, fare-only and unknown amounts before ranking", () => {
+    const groups = groupComparable(
+      [
+        mk("unknown", 50, { priceCoverage: undefined }),
+        mk("fare", 100, { priceCoverage: "fare_only" }),
+        mk("all-in", 300, { priceCoverage: "all_in" }),
+      ],
+      byPrice,
+    );
+    expect(groups.map((g) => [g.priceCoverage, g.items[0].deal.id])).toEqual([
+      ["all_in", "all-in"],
+      ["fare_only", "fare"],
+      ["unknown", "unknown"],
+    ]);
   });
 
   it("does not let an unverified lead suppress trusted-provider fallback", () => {

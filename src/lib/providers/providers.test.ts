@@ -13,7 +13,7 @@ const input: SearchInput = {
 };
 
 const mk = (id: string, price: number, extra: Partial<Deal> = {}): Deal => ({
-  id, provider: "t", providerName: "T", dataKind: "live", priceEvidence: "current_quote", origin: "LIS", destination: "BCN", departDate: "2027-01-10", returnDate: "2027-01-14",
+  id, provider: "t", providerName: "T", dataKind: "live", priceEvidence: "current_quote", priceCoverage: "fare_only", origin: "LIS", destination: "BCN", departDate: "2027-01-10", returnDate: "2027-01-14",
   priceTotal: price, priceIsEstimate: false, currency: "EUR", adults: 1, cabin: "economy", stops: 0, fetchedAt: new Date().toISOString(),
   bookingUrl: "https://example.com", bookingLabel: "x", ...extra,
 });
@@ -65,7 +65,7 @@ describe("Duffel mapping", () => {
       },
       { origin: "LIS", destination: "BCN", depart: "2027-01-10", ret: "2027-01-14", input, fetchedAt: "2027-01-01T00:00:00Z" },
     );
-    expect(d).toMatchObject({ priceTotal: 245.1, currency: "GBP", stops: 1, durationMinutes: 270, dataKind: "test", carrier: "Duffel Airways", priceIsEstimate: false, connectionProtection: "unknown", bookingUrl: "", bookingLabel: "Airline checkout unavailable" });
+    expect(d).toMatchObject({ priceTotal: 245.1, currency: "GBP", stops: 1, durationMinutes: 270, dataKind: "test", carrier: "Duffel Airways", priceIsEstimate: false, priceCoverage: "fare_only", connectionProtection: "unknown", bookingUrl: "", bookingLabel: "Airline checkout unavailable" });
   });
 
   it("reports the actual airports flown, not the metro code searched", () => {
@@ -156,7 +156,7 @@ describe("Duffel offer recheck", () => {
 describe("Travelpayouts airport mapping", () => {
   const row = { origin: "NYC", destination: "PAR", price: 300, departure_at: "2027-01-10T10:00:00+00:00", return_at: "2027-01-14T10:00:00+00:00" };
   it("uses the actual airports, and drops rows that don't name them", () => {
-    expect(mapTpRow({ ...row, origin_airport: "EWR", destination_airport: "ORY" }, input, "EUR", "x")).toMatchObject({ origin: "EWR", destination: "ORY", priceTotal: 600, priceIsEstimate: true, connectionProtection: "unknown" });
+    expect(mapTpRow({ ...row, origin_airport: "EWR", destination_airport: "ORY" }, input, "EUR", "x")).toMatchObject({ origin: "EWR", destination: "ORY", priceTotal: 600, priceIsEstimate: true, priceCoverage: "fare_only", connectionProtection: "unknown" });
     expect(mapTpRow(row, input, "EUR", "x")).toBeNull();
   });
 

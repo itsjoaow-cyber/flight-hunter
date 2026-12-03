@@ -53,6 +53,7 @@ export function mapTpRow(row: TpRow, input: SearchInput, currency: string, fetch
     providerName: "Travelpayouts (Aviasales data)",
     dataKind: "cached",
     priceEvidence: "observed_price",
+    priceCoverage: "fare_only",
     connectionProtection: "unknown",
     origin: row.origin_airport,
     destination: row.destination_airport,

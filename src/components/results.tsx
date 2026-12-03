@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
-import { DATA_KIND_HEADING, groupComparable, hasPriceEvidence, hasProtectedConnectionEvidence } from "@/lib/deals/compare";
+import { DATA_KIND_HEADING, PRICE_COVERAGE_LABEL, groupComparable, hasPriceEvidence, hasProtectedConnectionEvidence, priceCoverageOf } from "@/lib/deals/compare";
 import { priceRibbonFor } from "@/lib/deals/ribbon";
 import { VALUE_CURRENCIES, VALUE_PER_EXTRA_HOUR, VALUE_PER_STOP, valueScores } from "@/lib/deals/value";
 import { formatDuration, formatMoney } from "@/lib/format";
@@ -50,13 +50,14 @@ function SaveControls({ token, groups }: { token: string; groups: GroupSummary[]
 function Highlights({ items, onPick, active }: { items: SignedDeal[]; onPick: (k: "price" | "nonstop" | "duration") => void; active: string }) {
   const top = groupComparable(items, (a, b) => a.priceTotal - b.priceTotal)[0];
   if (!top) return null;
-  const deals = top.items.map((i) => i.deal).filter((d) => hasPriceEvidence(d) && hasProtectedConnectionEvidence(d));
+  const deals = top.items.map((i) => i.deal).filter((d) => hasPriceEvidence(d) && hasProtectedConnectionEvidence(d) && priceCoverageOf(d) !== "unknown");
   if (deals.length < 2) return null;
   const cheapest = deals[0];
   const nonstop = deals.find((d) => d.stops === 0);
   const fastest = [...deals].filter((d) => d.durationMinutes).sort((a, b) => a.durationMinutes! - b.durationMinutes!)[0];
+  const priceKind = top.priceCoverage === "all_in" ? "all-in total" : "fare price";
   const tiles = [
-    { k: "price" as const, title: "Cheapest", deal: cheapest, note: "lowest among airlines checked" },
+    { k: "price" as const, title: top.priceCoverage === "all_in" ? "Cheapest all-in" : "Cheapest fare", deal: cheapest, note: `lowest ${priceKind} among checked results` },
     { k: "nonstop" as const, title: "Cheapest nonstop", deal: nonstop, note: nonstop ? nonstop.carrier ?? "" : "none found" },
     { k: "duration" as const, title: "Fastest", deal: fastest, note: fastest ? formatDuration(fastest.durationMinutes) ?? "" : "" },
   ].filter((t) => t.deal || t.k === "nonstop");
@@ -227,7 +228,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
         shown.map((group, groupIndex) => (
           <section key={group.key} aria-labelledby={`h-${group.key}`} className="grid gap-3">
             <h2 id={`h-${group.key}`} className={shown.length > 1 ? "text-sm font-semibold text-muted" : "sr-only"}>
-              {DATA_KIND_HEADING[group.dataKind]} · {group.currency}
+              {DATA_KIND_HEADING[group.dataKind]} · {group.currency} · {PRICE_COVERAGE_LABEL[group.priceCoverage]}
               {shown.length > 1 && <span className="font-normal"> ({group.items.length}, compared only with each other)</span>}
             </h2>
             <ul className="grid gap-3 lg:grid-cols-2">

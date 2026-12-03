@@ -1,4 +1,4 @@
-import { hasPriceEvidence, hasProtectedConnectionEvidence } from "./compare";
+import { hasPriceEvidence, hasProtectedConnectionEvidence, priceCoverageOf } from "./compare";
 import type { Deal } from "@/lib/types";
 
 export interface PriceRibbonContext {
@@ -22,9 +22,11 @@ export function priceRibbonFor(deal: Deal, context: PriceRibbonContext): string 
     context.itemIndex !== 0 ||
     context.groupSize <= 1 ||
     !hasPriceEvidence(deal) ||
-    !hasProtectedConnectionEvidence(deal)
+    !hasProtectedConnectionEvidence(deal) ||
+    priceCoverageOf(deal) === "unknown"
   ) {
     return undefined;
   }
-  return context.shownCount < context.totalCount ? "Lowest of these results" : "Lowest price found";
+  const noun = priceCoverageOf(deal) === "all_in" ? "all-in total" : "fare price";
+  return context.shownCount < context.totalCount ? `Lowest ${noun} of these results` : `Lowest ${noun} found`;
 }

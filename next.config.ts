@@ -20,6 +20,9 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Destination photos (src/data/destination-photos.json) are fetched, resized and cached by our own image optimizer,
+  // so pages load them from /_next/image and the CSP stays img-src 'self'.
+  images: { remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com", pathname: "/photo-*" }, { protocol: "https", hostname: "images.unsplash.com", pathname: "/flagged/photo-*" }] },
   // Tailwind v4 runs as a Turbopack loader (no postcss.config); removing this leaves the app unstyled.
   turbopack: {
     rules: {

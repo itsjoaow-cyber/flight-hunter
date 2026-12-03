@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { photoFor } from "@/lib/destinations/photos";
 import { formatDate, formatDuration, formatMoney } from "@/lib/format";
 import type { ExploreLead } from "@/lib/providers/serpapi";
 import { REGIONS, REGION_CODES, type Region } from "@/lib/types";
@@ -117,7 +116,7 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
 
 /** One Explore destination: photo, party price, dates and a link to a normal live search for those dates. */
 export function LeadCard({ l, href, adults, hero, children }: { l: ExploreLead; href: string; adults: number; hero?: boolean; children?: React.ReactNode }) {
-  const photo = photoFor(l.destination);
+  const photo = l.photo;
   return (
     <li className={`grid overflow-hidden rounded-3xl border bg-surface shadow-lg shadow-black/20 ${hero ? "border-accent/50 sm:grid-cols-[1.4fr_1fr]" : "border-line"}`}>
       <div className={`relative bg-soft ${hero ? "aspect-[16/9] sm:aspect-auto sm:min-h-72" : "aspect-[16/9]"}`}>

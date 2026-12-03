@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { airports } from "@/lib/airports/server";
 import { MAX_DAYS_AHEAD, datePairs } from "@/lib/search/schema";
+import type { DataPhoto } from "@/lib/destinations/photo-types";
 import { REGIONS, type Cabin, type Deal, type Market, type SearchInput } from "@/lib/types";
 import { ProviderError, providerFetch, type FlightProvider } from "./types";
 
@@ -323,6 +324,8 @@ export interface ExploreLead {
   airline?: string;
   /** When we fetched it from Google (cache time), so the age can be shown. */
   seenAt?: string;
+  /** Attached on the server by withPhotos() (src/lib/destinations/photos.ts). */
+  photo?: DataPhoto;
 }
 interface SerpExploreDestination {
   name?: string;

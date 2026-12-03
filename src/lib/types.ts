@@ -204,6 +204,8 @@ export interface PriceAlert {
   maxPrice: number;
   currency: string;
   lastPrice: number | null;
+  /** Coverage of the most recently checked price. Missing legacy values are unknown. */
+  lastPriceCoverage?: PriceCoverage;
   lastCheckedAt: string | null;
   triggeredAt: string | null;
   createdAt: string;
@@ -219,6 +221,8 @@ export interface PriceObservation {
   priceTotal: number;
   currency: string;
   dataKind: DataKind;
+  /** Missing legacy values are treated as unknown. */
+  priceCoverage?: PriceCoverage;
   provider: string;
   adults: number;
   departDate: string;
@@ -234,10 +238,12 @@ export interface PriceNotification {
   priceTotal: number;
   currency: string;
   dataKind: DataKind;
+  /** Missing legacy values are treated as unknown. */
+  priceCoverage?: PriceCoverage;
   createdAt: string;
   readAt: string | null;
 }
-export type NewNotification = Pick<PriceNotification, "alertId" | "priceTotal" | "currency" | "dataKind">;
+export type NewNotification = Pick<PriceNotification, "alertId" | "priceTotal" | "currency" | "dataKind" | "priceCoverage">;
 
 /** Destination regions for "anywhere" discovery (Google Travel Explore area ids). */
 export const REGIONS = {

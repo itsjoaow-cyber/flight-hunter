@@ -6,7 +6,8 @@ import { DealCard } from "@/components/deal-card";
 import { PriceHistory } from "@/components/price-history";
 import { Badge, Card, EmptyState, PageHeader, btn } from "@/components/ui";
 import { requireSession } from "@/lib/auth/session";
-import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";\nimport { formatMoney, timeAgo } from "@/lib/format";
+import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";
+import { formatMoney, timeAgo } from "@/lib/format";
 import { describeSearch, searchToParams } from "@/lib/search/schema";
 import { MAX_CHECKS_PER_CLICK, isRealKind, trackingCoverage } from "@/lib/tracking";
 

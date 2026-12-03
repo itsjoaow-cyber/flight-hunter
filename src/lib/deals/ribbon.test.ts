@@ -9,6 +9,7 @@ const deal = (id: string, priceTotal: number, extra: Partial<Deal> = {}): Deal =
   providerName: "Fixture",
   dataKind: "live",
   priceEvidence: "current_quote",
+  priceCoverage: "fare_only",
   origin: "JFK",
   destination: "AUA",
   departDate: "2027-03-05",
@@ -36,7 +37,7 @@ describe("priceRibbonFor", () => {
       groupSize: 2,
       shownCount: 2,
       totalCount: 2,
-    })).toBe("Lowest price found");
+    })).toBe("Lowest fare price found");
   });
 
   it("does not label unknown or self-transfer connections as a trusted lowest price", () => {
@@ -69,6 +70,19 @@ describe("priceRibbonFor", () => {
     }))).toEqual([undefined, undefined]);
   });
 
+  it("reserves all-in wording for explicitly all-in totals and rejects unknown scope", () => {
+    const context = {
+      sortByPrice: true,
+      groupIndex: 0,
+      itemIndex: 0,
+      groupSize: 2,
+      shownCount: 2,
+      totalCount: 2,
+    };
+    expect(priceRibbonFor(deal("all-in", 350, { priceCoverage: "all_in" }), context)).toBe("Lowest all-in total found");
+    expect(priceRibbonFor(deal("unknown", 100, { priceCoverage: undefined }), context)).toBeUndefined();
+  });
+
   it("uses the filtered-results wording only for an eligible fare", () => {
     expect(priceRibbonFor(deal("protected", 300), {
       sortByPrice: true,
@@ -77,6 +91,6 @@ describe("priceRibbonFor", () => {
       groupSize: 2,
       shownCount: 2,
       totalCount: 3,
-    })).toBe("Lowest of these results");
+    })).toBe("Lowest fare price of these results");
   });
 });

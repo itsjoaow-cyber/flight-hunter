@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { checkDateCells } from "@/app/actions";
-import { DATA_KIND_HEADING } from "@/lib/deals/compare";
+import { DATA_KIND_HEADING, PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";
 import { DATE_CHECK_BATCH, bestSaving, cellKey, comparable, describeShift, matrixAxes, matrixCells, nights, presetFlex, prioritize, MAX_FLEX, type Cell, type Flex, type Observation } from "@/lib/deals/date-matrix";
 import { formatMoney, timeAgo } from "@/lib/format";
 import { btn, input } from "./ui";
@@ -106,19 +106,24 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
       cls = "border-line bg-soft text-muted";
       aria = `${label}: no flights found`;
     } else {
+      const oCoverage = o.priceCoverage ?? "unknown";
+      const baseCoverage = base && !base.none ? (base.priceCoverage ?? "unknown") : undefined;
       const diff = comparable(o, base) && !isOrig ? o.price - base!.price : null;
       const cheapest = comparable(o, base) && o.price === lowest;
       cls = diff == null ? "border-line bg-soft text-ink" : diff < 0 ? "border-success/40 bg-success/15 text-emerald-300" : diff > 0 ? "border-amber-500/30 bg-amber-500/10 text-amber-300" : "border-line bg-soft text-ink";
       if (cheapest) cls += " ring-2 ring-success";
       const otherKind = base && !base.none && o.dataKind !== base.dataKind;
+      const otherCoverage = baseCoverage !== undefined && oCoverage !== baseCoverage;
+      const scopeLabel = oCoverage === "all_in" ? "all-in" : oCoverage === "fare_only" ? "fare · bags extra" : "scope unknown";
       body = (
         <>
           {otherKind && <span className="text-[9px] uppercase opacity-80">{o.dataKind}</span>}
+          <span className="text-[9px] uppercase opacity-80">{scopeLabel}</span>
           <span className="text-xs font-bold">{short(o.price, o.currency)}</span>
           {diff != null && diff !== 0 && <span className="text-[10px] opacity-90">{diff < 0 ? "−" : "+"}{short(Math.abs(diff), o.currency)}</span>}
         </>
       );
-      aria = `${label}: ${formatMoney(o.price, o.currency)}${otherKind ? ` (${o.dataKind} price, not compared)` : ""}${diff ? `, ${short(Math.abs(diff), o.currency)} ${diff < 0 ? "cheaper" : "more"} than your dates` : ""}${cheapest ? ", cheapest checked" : ""}, seen ${timeAgo(o.observedAt)}`;
+      aria = `${label}: ${formatMoney(o.price, o.currency)}, ${PRICE_COVERAGE_LABEL[oCoverage]}${otherKind ? ` (${o.dataKind} price, not compared)` : ""}${otherCoverage ? " (different price coverage, not compared)" : ""}${oCoverage === "unknown" ? " (no savings comparison)" : ""}${diff ? `, ${short(Math.abs(diff), o.currency)} ${diff < 0 ? "cheaper" : "more"} than your dates` : ""}${cheapest ? ", cheapest comparable price checked" : ""}, seen ${timeAgo(o.observedAt)}`;
     }
     const inner = <span className={`grid min-h-12 min-w-16 place-items-center rounded-lg border px-1 leading-tight ${cls} ${isOrig ? "outline outline-2 outline-offset-1 outline-accent" : ""}`}>{body}</span>;
     return (
@@ -130,6 +135,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
 
   const byKey = new Map(cells.map((c) => [cellKey(c), c]));
   const kind = base && !base.none ? base.dataKind : undefined;
+  const matrixCoverage = base && !base.none ? (base.priceCoverage ?? "unknown") : undefined;
 
   return (
     <section aria-labelledby="dm-h" className="rounded-2xl border border-line bg-surface text-sm" data-testid="date-matrix">
@@ -188,7 +194,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
 
           {best ? (
             <p className="rounded-xl border border-success/40 bg-success/10 px-3 py-2" role="status">
-              <strong>{describeShift(best.cell)}</strong> and save <strong>{formatMoney(best.amount, best.obs.currency)}</strong> ({best.percent}%) for your party
+              <strong>{describeShift(best.cell)}</strong> and save <strong>{formatMoney(best.amount, best.obs.currency)}</strong> ({best.percent}%) on comparable <strong>{PRICE_COVERAGE_LABEL[best.obs.priceCoverage ?? "unknown"].toLowerCase()}</strong> for your party
               {best.cell.ret && nights(best.cell) !== nights(original) ? `, a ${nights(best.cell)}-night trip instead of ${nights(original)}` : ""}.{" "}
               <Link prefetch={false} href={href(best.cell)} rel="nofollow" className="font-semibold text-accent-strong underline">Show these flights</Link>
               <span className="block text-xs text-muted">
@@ -247,7 +253,8 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
           </div>
           {error && <p role="alert" className="text-amber-700 dark:text-amber-400">{error}</p>}
           <p className="text-xs text-muted">
-            {kind ? `${DATA_KIND_HEADING[kind]}` : "Prices"}, quoted totals for your party, before bags. Outlined: your dates. Green is cheaper and amber pricier than your dates; ringed is the cheapest checked.
+            {kind ? `${DATA_KIND_HEADING[kind]}` : "Prices"}{matrixCoverage ? ` · ${PRICE_COVERAGE_LABEL[matrixCoverage]}` : ""}. Fare-only prices may exclude bags; unknown coverage does not confirm charges or bags and never receives a savings claim.
+            Outlined: your dates. Green is cheaper and amber pricier than your dates; ringed is the cheapest comparable price checked.
             &ldquo;—&rdquo; not checked yet, &ldquo;n/a&rdquo; could not be checked, &ldquo;none&rdquo; no flights found, &ldquo;·&rdquo; return before departure. Prices are kept for up to 12 hours and labelled with their age; nothing is estimated.
           </p>
         </div>

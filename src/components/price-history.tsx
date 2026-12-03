@@ -1,5 +1,5 @@
-import { formatDate, formatMoney, timeAgo } from "@/lib/format";
-import { summarizeHistory } from "@/lib/tracking";
+import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";\nimport { formatDate, formatMoney, timeAgo } from "@/lib/format";
+import { summarizeHistory, trackingCoverage } from "@/lib/tracking";
 import type { DataKind, PriceObservation } from "@/lib/types";
 import { Badge } from "./ui";
 
@@ -54,7 +54,7 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
         <Badge tone={kind.tone}>{kind.label}</Badge>
       </div>
       {h.series.length < observations.length && (
-        <p className="text-muted">Trend and lowest use only {h.latest.currency} {kind.label.toLowerCase()}; other checks are listed below but not compared.</p>
+        <p className="text-muted">Trend and lowest use only {h.latest.currency} {kind.label.toLowerCase()} with {PRICE_COVERAGE_LABEL[coverage].toLowerCase()}; other checks are listed below but not compared.</p>
       )}
       <details>
         <summary className="cursor-pointer text-muted hover:text-ink">Last {recent.length} {recent.length === 1 ? "check" : "checks"}</summary>
@@ -67,7 +67,7 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
                 {o.returnDate ? ` – ${formatDate(o.returnDate)}` : ""} · {o.adults} {o.adults > 1 ? "adults" : "adult"}
               </span>
               <span className="font-medium">
-                {formatMoney(o.priceTotal, o.currency)} <span className="font-normal text-muted">({o.dataKind})</span>
+                {formatMoney(o.priceTotal, o.currency)} <span className="font-normal text-muted">({o.dataKind} · {PRICE_COVERAGE_LABEL[trackingCoverage(o)].toLowerCase()})</span>
               </span>
             </li>
           ))}

@@ -149,7 +149,7 @@ describe("roles and invites", () => {
 
 describe("price tracking", () => {
   const obs = (targetType: "alert" | "search", targetId: string, priceTotal = 30) => ({
-    targetType, targetId, priceTotal, currency: "EUR", dataKind: "sample" as const, provider: "demo", adults: 1, departDate: "2027-01-10", returnDate: null,
+    targetType, targetId, priceTotal, currency: "EUR", dataKind: "sample" as const, priceCoverage: "fare_only" as const, provider: "demo", adults: 1, departDate: "2027-01-10", returnDate: null,
   });
 
   it("observations attach only to the user's own alert or private search, and stay owner-only", async () => {
@@ -185,6 +185,8 @@ describe("price tracking", () => {
     const al = await a.createAlert("x", params, 40);
     await denied(b.createNotification({ alertId: al.id, priceTotal: 20, currency: "EUR", dataKind: "sample" }));
     const n = await a.createNotification({ alertId: al.id, priceTotal: 20, currency: "EUR", dataKind: "sample" });
+    expect(n.priceCoverage).toBe("unknown");
+    expect((await a.listNotifications())[0].priceCoverage).toBe("unknown");
     expect(await b.listNotifications()).toEqual([]);
     await denied(b.markNotificationsRead(n.id));
     await b.markNotificationsRead(); // "all" touches only B's own (none)

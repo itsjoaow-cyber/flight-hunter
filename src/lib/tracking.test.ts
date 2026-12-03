@@ -31,6 +31,13 @@ describe("summarizeHistory", () => {
     expect(h.lowest).toBe(90);
   });
 
+  it("does not produce a trend or real change for legacy unknown scope", () => {
+    const h = summarizeHistory([ob(40, { priceCoverage: undefined }), ob(60, { priceCoverage: undefined })])!;
+    expect(h.series).toHaveLength(1);
+    expect(h.change).toBeNull();
+    expect(h.real).toBe(false);
+  });
+
   it("marks sample and sandbox history as not real", () => {
     expect(summarizeHistory([ob(40, { dataKind: "sample" }), ob(60, { dataKind: "sample" })])!.real).toBe(false);
     expect(summarizeHistory([ob(40, { dataKind: "test" })])!.real).toBe(false);

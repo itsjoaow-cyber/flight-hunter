@@ -68,7 +68,7 @@ describe("shouldNotify", () => {
 
 describe("cheapest scope policy", () => {
   it("chooses evidence scope before numeric price", () => {
-    expect(cheapest([deal(20, { priceCoverage: "unknown" }), deal(40, { priceCoverage: "fare_only" }), deal(80, { priceCoverage: "all_in" })], "EUR")?.priceTotal).toBe(80);
+    expect(cheapest([deal(20, { priceCoverage: "unknown" }), deal(40, { priceCoverage: "fare_only" }), deal(80, { priceCoverage: "all_in", dataKind: "cached" })], "EUR")?.priceTotal).toBe(80);
     expect(cheapest([deal(20, { priceCoverage: "unknown" }), deal(40, { priceCoverage: "fare_only" })], "EUR")?.priceTotal).toBe(40);
   });
 });
@@ -101,6 +101,18 @@ describe("recordCheck", () => {
     expect((await store.listObservations(alert.id)).map((o) => o.priceTotal)).toEqual([40, 47, 45, 60]);
     expect((await store.listNotifications()).map((n) => n.priceTotal)).toEqual([40, 45]);
     expect((await store.listAlerts())[0].lastPrice).toBeNull();
+  });
+
+  it("deduplicates against the newest matching scope even when another scope intervenes", async () => {
+    const store = new MemoryStore(emptyDb(), U);
+    const alert = await store.createAlert("x", params, 100);
+    await recordCheck(store, { kind: "alert", alert }, [deal(40, { priceCoverage: "fare_only" })]);
+    await recordCheck(store, { kind: "alert", alert }, [deal(80, { priceCoverage: "all_in" })]);
+    await recordCheck(store, { kind: "alert", alert }, [deal(40, { priceCoverage: "fare_only" })]);
+    expect((await store.listObservations(alert.id)).map((x) => [x.priceTotal, x.priceCoverage])).toEqual([
+      [80, "all_in"],
+      [40, "fare_only"],
+    ]);
   });
 
   it("logs a matching signed-in search against saved searches and alerts with the same parameters", async () => {

@@ -19,7 +19,8 @@ export function obsKey(input: Pick<SearchInput, "origin" | "destinations" | "adu
 }
 
 /** Called for complete exact-date, single-destination searches after airport/nonstop filtering (before the budget filter). */
-export function recordObservation(input: SearchInput, deals: Deal[], demo: boolean, now = new Date()): void {
+export function recordObservation(input: SearchInput, deals: Deal[], demo: boolean, sources: string[], now = new Date()): void {
+  const searched = [...sources].sort().join(",");
   if (input.dateMode !== "exact" || input.destinations.length !== 1 || input.destinations[0] === "ANY") return;
   const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined) && !d.priceIsEstimate);
   let obs: Observation | null = null;
@@ -28,11 +29,11 @@ export function recordObservation(input: SearchInput, deals: Deal[], demo: boole
     if (!same.length) continue;
     const best = same.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
     // Cached sources report when they saw the price; that, not our fetch time, is its age.
-    obs = { price: best.priceTotal, currency: best.currency, dataKind: kind, observedAt: best.observedAt ?? best.fetchedAt };
+    obs = { price: best.priceTotal, currency: best.currency, dataKind: kind, observedAt: best.observedAt ?? best.fetchedAt, sources: searched };
     break;
   }
   // "No flights" only for a complete search (the caller skips partial ones) that returned nothing at all.
-  if (!obs && !deals.length) obs = { price: 0, currency: input.currency, dataKind: demo ? "sample" : "live", observedAt: now.toISOString(), none: true };
+  if (!obs && !deals.length) obs = { price: 0, currency: input.currency, dataKind: demo ? "sample" : "live", observedAt: now.toISOString(), none: true, sources: searched };
   if (!obs) return;
   const key = obsKey(input, input.departDate!, input.returnDate);
   store.delete(key); // re-insert so the oldest entries are evicted first

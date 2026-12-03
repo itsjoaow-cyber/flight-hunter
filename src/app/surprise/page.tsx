@@ -7,7 +7,7 @@ import { airports } from "@/lib/airports/server";
 import { formatDate, formatMoney } from "@/lib/format";
 import { exploreSerp, serpapiProvider, type ExploreLead } from "@/lib/providers/serpapi";
 import { rateLimit } from "@/lib/rate-limit";
-import { DEPTHS, LENGTHS, huntInputs, nextDepth, parseSurprise, rankByPrice } from "@/lib/surprise";
+import { DEPTHS, LENGTHS, huntInputs, sampleLeads, nextDepth, parseSurprise, rankByPrice } from "@/lib/surprise";
 import type { SearchInput } from "@/lib/types";
 import { budgetFor, usageLedger } from "@/lib/usage/ledger";
 import { limitVisitor } from "@/lib/visitor";
@@ -17,15 +17,6 @@ export const metadata: Metadata = {
   description: "Anywhere in the world. Let the price decide: the cheapest destinations from your airport, ranked by price alone.",
   robots: { index: false, follow: false },
 };
-
-// Demo mode only (no live source configured): clearly labelled sample destinations so the page can be tried.
-const SAMPLE = (start: string, adults: number, currency: string): ExploreLead[] =>
-  ([["PHX", "Phoenix", "United States", 79], ["MIA", "Miami", "United States", 98], ["IST", "Istanbul", "Türkiye", 289], ["LIS", "Lisbon", "Portugal", 315], ["GRU", "São Paulo", "Brazil", 329], ["CUN", "Cancún", "Mexico", 341]] as const).map(
-    ([destination, name, country, price], i) => {
-      const d = new Date(Date.parse(`${start}T00:00:00Z`) + (3 + i) * 86_400_000);
-      return { destination, name, country, departDate: d.toISOString().slice(0, 10), returnDate: new Date(d.getTime() + 4 * 86_400_000).toISOString().slice(0, 10), price: price * adults, currency, stops: i % 2, durationMinutes: 180 + i * 90, airline: "Sample Air" };
-    },
-  );
 
 /** Runs the month searches (each cached 30 min) and reports how many were new paid requests vs reused. */
 async function hunt(searched: SearchInput[]) {
@@ -51,7 +42,7 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
     const limit = [await limitVisitor("search", 20, 60_000), ...(await Promise.all(searched.map(() => limitVisitor("surprise", 8, 60 * 60_000)))), ...searched.map(() => rateLimit("surprise:all", 30, 60 * 60_000))].find((l) => !l.ok) ?? { ok: true, retryAfterS: 0 };
     const { lists, errors, fresh, reused } = !limit.ok
       ? { lists: [] as ExploreLead[][], errors: [] as string[], fresh: 0, reused: 0 }
-      : live ? await hunt(searched) : { lists: [SAMPLE(p.months[0].start, p.adults, p.currency)], errors: [], fresh: 0, reused: 0 };
+      : live ? await hunt(searched) : { lists: [sampleLeads(p)], errors: [], fresh: 0, reused: 0 };
     const leads = rankByPrice(lists);
     const usage = live ? (await usageLedger().load().then(() => usageLedger().summary().find((s) => s.provider === "serpapi")).catch(() => undefined)) : undefined;
     const { daily } = budgetFor("serpapi");

@@ -36,6 +36,7 @@ describe("date matrix", () => {
       "2027-12-11/2027-12-18": o(200, { currency: "EUR" }), // other currency
       "2027-12-10/2027-12-18": o(100, { dataKind: "sample" }), // other data kind
       "2027-12-11/2027-12-17": o(0, { none: true }),
+      "2027-12-09/2027-12-18": o(90, { sources: "duffel" }), // cheaper, but searched by a different set of sources
     };
     expect(bestSaving(cells, obs, orig)).toMatchObject({ amount: 150, percent: 30, cell: { dOff: -1, rOff: 0 } });
     expect(bestSaving(cells, { [cellKey(orig)]: o(500) }, orig)).toBeNull();

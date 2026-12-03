@@ -101,7 +101,8 @@ export function parseSearch(input: Record<string, unknown>, now = new Date(), pl
 
   const checkDay = (d: string, field: string) => {
     const t = toTime(d);
-    if (Number.isNaN(t)) errors[field] = "Invalid date";
+    // Date.parse rolls impossible days over ("2027-02-30" → March 2), so the day must survive a round trip.
+    if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) errors[field] = "Invalid date";
     else if (t < today) errors[field] = "Date is in the past";
     else if (t > latest) errors[field] = `Airlines rarely sell more than ${MAX_DAYS_AHEAD} days ahead`;
     return t;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExploreLead } from "@/lib/providers/serpapi";
-import { huntInputs, nextDepth, parseSurprise, rankByPrice } from "./surprise";
+import { LENGTHS, huntInputs, nextDepth, parseSurprise, rankByPrice, sampleLeads } from "./surprise";
 
 const known = (c: string) => ["NYC", "JFK"].includes(c);
 const now = new Date("2026-12-02T15:00:00Z");
@@ -44,5 +44,17 @@ describe("Surprise Me", () => {
       [lead("MIA", 98), lead("PHX", 120), lead("GRU", 329, "Brazil"), lead("IST", 250, "Türkiye")],
     ]);
     expect(r.map((l) => `${l.destination}:${l.price}`)).toEqual(["PHX:79", "MIA:98", "IST:250", "LIS:315", "GRU:329"]);
+  });
+
+  it("demo sample trips stay inside the selected trip length", () => {
+    for (const length of Object.keys(LENGTHS) as (keyof typeof LENGTHS)[]) {
+      const { min, max } = LENGTHS[length];
+      for (const l of sampleLeads({ ...plan({ origin: "NYC", length }), adults: 2 })) {
+        const nights = (Date.parse(l.returnDate!) - Date.parse(l.departDate)) / 86_400_000;
+        expect(nights, `${length} ${l.destination}`).toBeGreaterThanOrEqual(min);
+        expect(nights).toBeLessThanOrEqual(max);
+      }
+    }
+    expect(sampleLeads({ ...plan({ origin: "NYC" }), oneWay: true })[0].returnDate).toBeUndefined();
   });
 });

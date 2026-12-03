@@ -28,6 +28,8 @@ export interface Observation {
   observedAt: string;
   /** True when the search ran and returned no matching flights. */
   none?: boolean;
+  /** Sorted ids of the sources that searched this date pair: prices are only compared with the same coverage. */
+  sources?: string;
 }
 
 const DAY = 86_400_000;
@@ -82,7 +84,7 @@ export function prioritize(cells: Cell[]): Cell[] {
 
 /** Cells that can be compared with the original: a real price in the same currency and data kind. */
 export function comparable(o: Observation | undefined, base: Observation | undefined): o is Observation {
-  return !!o && !o.none && !!base && !base.none && o.currency === base.currency && o.dataKind === base.dataKind;
+  return !!o && !o.none && !!base && !base.none && o.currency === base.currency && o.dataKind === base.dataKind && o.sources === base.sources;
 }
 
 const dayWord = (n: number) => `${Math.abs(n)} day${Math.abs(n) === 1 ? "" : "s"}`;

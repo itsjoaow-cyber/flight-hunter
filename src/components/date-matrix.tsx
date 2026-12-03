@@ -247,7 +247,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
           </div>
           {error && <p role="alert" className="text-amber-700 dark:text-amber-400">{error}</p>}
           <p className="text-xs text-muted">
-            {kind ? `${DATA_KIND_HEADING[kind]}` : "Prices"}, total for your party incl. taxes, before bags. Outlined: your dates. Green is cheaper and amber pricier than your dates; ringed is the cheapest checked.
+            {kind ? `${DATA_KIND_HEADING[kind]}` : "Prices"}, quoted totals for your party, before bags. Outlined: your dates. Green is cheaper and amber pricier than your dates; ringed is the cheapest checked.
             &ldquo;—&rdquo; not checked yet, &ldquo;n/a&rdquo; could not be checked, &ldquo;none&rdquo; no flights found, &ldquo;·&rdquo; return before departure. Prices are kept for up to 12 hours and labelled with their age; nothing is estimated.
           </p>
         </div>

@@ -105,3 +105,20 @@ export function rankByPrice(lists: ExploreLead[][]): ExploreLead[] {
   }
   return [...best.values()].sort((a, b) => a.price - b.price || a.destination.localeCompare(b.destination));
 }
+
+/**
+ * Demo mode only (no live source configured): clearly labelled sample destinations so the page can be tried.
+ * Trips follow the selected length, so the demo shows what the real filter does.
+ */
+export function sampleLeads(p: Pick<SurprisePlan, "months" | "adults" | "currency" | "oneWay" | "length">): ExploreLead[] {
+  const { min, max } = LENGTHS[p.length];
+  const rows = [["PHX", "Phoenix", "United States", 79], ["MIA", "Miami", "United States", 98], ["IST", "Istanbul", "Türkiye", 289], ["LIS", "Lisbon", "Portugal", 315], ["GRU", "São Paulo", "Brazil", 329], ["CUN", "Cancún", "Mexico", 341]] as const;
+  return rows.map(([destination, name, country, price], i) => {
+    const d = Date.parse(`${p.months[0].start}T00:00:00Z`) + (3 + i) * DAY;
+    const nights = Math.min(max, min + (i % 3));
+    return {
+      destination, name, country, departDate: iso(d), returnDate: p.oneWay ? undefined : iso(d + nights * DAY),
+      price: price * p.adults, currency: p.currency, stops: i % 2, durationMinutes: 180 + i * 90, airline: "Sample Air",
+    };
+  });
+}

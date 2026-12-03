@@ -1,5 +1,5 @@
 import type { Deal } from "@/lib/types";
-import { isCurrentQuote } from "./compare";
+import { hasPriceEvidence } from "./compare";
 
 export const MIN_SAMPLE = 5;
 export const NOTABLE_THRESHOLD = 0.15;

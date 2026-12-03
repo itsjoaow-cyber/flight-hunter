@@ -1,7 +1,27 @@
-import type { DataKind, Deal, PriceEvidence } from "@/lib/types";
+import type { ConnectionProtection, DataKind, Deal, PriceEvidence } from "@/lib/types";
 
 export const DATA_KIND_ORDER: DataKind[] = ["live", "cached", "test", "sample"];
 export const PRICE_EVIDENCE_ORDER: PriceEvidence[] = ["current_quote", "observed_price", "unverified"];
+
+export function connectionProtectionOf(deal: Deal): ConnectionProtection {
+  return deal.connectionProtection ?? "unknown";
+}
+
+export function hasProtectedConnectionEvidence(deal: Deal): boolean {
+  return deal.stops === 0 || connectionProtectionOf(deal) === "protected";
+}
+
+export function connectionProtectionLabel(deal: Deal): string | null {
+  if (deal.stops === 0) return null;
+  if (connectionProtectionOf(deal) === "protected") return "Protected connection";
+  if (connectionProtectionOf(deal) === "self_transfer") return "Self-transfer · separate tickets";
+  return "Connection protection unknown";
+}
+
+function connectionRisk(deal: Deal): number {
+  if (deal.stops === 0 || connectionProtectionOf(deal) === "protected") return 0;
+  return connectionProtectionOf(deal) === "unknown" ? 1 : 2;
+}
 
 export function priceEvidenceOf(deal: Deal): PriceEvidence {
   return deal.priceEvidence ?? "unverified";
@@ -57,7 +77,7 @@ export function groupComparable<T extends { deal: Deal }>(items: T[], compare: (
       ...g,
       items: [...g.items].sort((a, b) => {
         const evidence = PRICE_EVIDENCE_ORDER.indexOf(priceEvidenceOf(a.deal)) - PRICE_EVIDENCE_ORDER.indexOf(priceEvidenceOf(b.deal));
-        return evidence || compare(a.deal, b.deal);
+        return evidence || connectionRisk(a.deal) - connectionRisk(b.deal) || compare(a.deal, b.deal);
       }),
     }));
 }

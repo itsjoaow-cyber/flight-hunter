@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type {
-  Deal, Group, GroupDetail, NewNotification, NewObservation, PriceAlert, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
+  Deal, Group, GroupDetail, NewNotification, NewObservation, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
 } from "@/lib/types";
 import { AuthzError, assertId, can } from "./policy";
 import type { DataStore } from "./types";
@@ -228,6 +228,7 @@ export class MemoryStore implements DataStore {
       maxPrice,
       currency: params.currency,
       lastPrice: null,
+      lastPriceCoverage: undefined,
       lastCheckedAt: null,
       triggeredAt: null,
       createdAt: now(),
@@ -243,11 +244,12 @@ export class MemoryStore implements DataStore {
     return a;
   }
 
-  async recordAlertCheck(id: string, lowest: number | null) {
+  async recordAlertCheck(id: string, lowest: number | null, priceCoverage: PriceCoverage = "unknown") {
     const a = this.ownAlert(id);
     a.lastPrice = lowest;
+    a.lastPriceCoverage = lowest == null ? undefined : priceCoverage;
     a.lastCheckedAt = now();
-    if (lowest != null && lowest <= a.maxPrice) a.triggeredAt = a.lastCheckedAt;
+    if (lowest != null && priceCoverage !== "unknown" && lowest <= a.maxPrice) a.triggeredAt = a.lastCheckedAt;
     return a;
   }
 

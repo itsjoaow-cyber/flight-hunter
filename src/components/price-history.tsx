@@ -1,4 +1,5 @@
-import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";\nimport { formatDate, formatMoney, timeAgo } from "@/lib/format";
+import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";
+import { formatDate, formatMoney, timeAgo } from "@/lib/format";
 import { summarizeHistory, trackingCoverage } from "@/lib/tracking";
 import type { DataKind, PriceObservation } from "@/lib/types";
 import { Badge } from "./ui";

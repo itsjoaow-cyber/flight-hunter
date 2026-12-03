@@ -11,6 +11,11 @@ export function isCurrentQuote(deal: Deal): boolean {
   return priceEvidenceOf(deal) === "current_quote";
 }
 
+/** Confirmed current, observed, sandbox or sample amounts may compare only inside their honest data-kind group. */
+export function hasPriceEvidence(deal: Deal): boolean {
+  return priceEvidenceOf(deal) !== "unverified";
+}
+
 /** Public-fare fallback may stop only after at least one provider-confirmed current quote. */
 export function hasCurrentQuote(deals: Deal[]): boolean {
   return deals.some(isCurrentQuote);

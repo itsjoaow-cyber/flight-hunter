@@ -72,6 +72,9 @@ export type DataKind = "live" | "cached" | "test" | "sample";
  */
 export type PriceEvidence = "current_quote" | "observed_price" | "unverified";
 
+/** Evidence about whether connecting legs are covered by one protected itinerary. */
+export type ConnectionProtection = "protected" | "self_transfer" | "unknown";
+
 export interface Deal {
   id: string;
   provider: string;
@@ -79,6 +82,8 @@ export interface Deal {
   dataKind: DataKind;
   /** What the provider actually proves about the displayed amount. Older stored deals may omit this and are unverified. */
   priceEvidence?: PriceEvidence;
+  /** Provider-supplied connection protection. Absence is unknown, never inferred from a search filter. */
+  connectionProtection?: ConnectionProtection;
   /** Actual airports flown (never a metro code): outbound first departure / last arrival. */
   origin: string;
   destination: string;

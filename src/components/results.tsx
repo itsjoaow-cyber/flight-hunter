@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
-import { DATA_KIND_HEADING, groupComparable } from "@/lib/deals/compare";
+import { DATA_KIND_HEADING, groupComparable, isCurrentQuote } from "@/lib/deals/compare";
 import { VALUE_CURRENCIES, VALUE_PER_EXTRA_HOUR, VALUE_PER_STOP, valueScores } from "@/lib/deals/value";
 import { formatDuration, formatMoney } from "@/lib/format";
 import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/types";
@@ -48,8 +48,9 @@ function SaveControls({ token, groups }: { token: string; groups: GroupSummary[]
 /** Headline answers for the most trustworthy comparable group (same data kind and currency). */
 function Highlights({ items, onPick, active }: { items: SignedDeal[]; onPick: (k: "price" | "nonstop" | "duration") => void; active: string }) {
   const top = groupComparable(items, (a, b) => a.priceTotal - b.priceTotal)[0];
-  if (!top || top.items.length < 2) return null;
-  const deals = top.items.map((i) => i.deal);
+  if (!top) return null;
+  const deals = top.items.map((i) => i.deal).filter(isCurrentQuote);
+  if (deals.length < 2) return null;
   const cheapest = deals[0];
   const nonstop = deals.find((d) => d.stops === 0);
   const fastest = [...deals].filter((d) => d.durationMinutes).sort((a, b) => a.durationMinutes! - b.durationMinutes!)[0];
@@ -88,7 +89,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
   const [route, setRoute] = useState("all");
   // Calendar and airport comparison only use the most trustworthy comparable group (same data kind + currency).
   const top = useMemo(() => groupComparable(items, (a, b) => a.priceTotal - b.priceTotal)[0], [items]);
-  const topDeals = useMemo(() => top?.items.map((i) => i.deal) ?? [], [top]);
+  const topDeals = useMemo(() => top?.items.map((i) => i.deal).filter(isCurrentQuote) ?? [], [top]);
 
   const providers = useMemo(() => [...new Set(items.map((i) => i.deal.providerName))], [items]);
   const dests = useMemo(() => [...new Set(items.map((i) => i.deal.destination))].sort(), [items]);
@@ -233,7 +234,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
                 <li key={deal.id}>
                   <DealCard
                     deal={deal}
-                    ribbon={sort === "price" && i === 0 && group === shown[0] && group.items.length > 1 ? (shownCount < items.length ? "Lowest of these results" : "Lowest price found") : undefined}
+                    ribbon={sort === "price" && i === 0 && group === shown[0] && group.items.length > 1 && isCurrentQuote(deal) ? (shownCount < items.length ? "Lowest of these results" : "Lowest price found") : undefined}
                     aside={
                       deal.provider === "serpapi" && deal.dataKind === "live" ? (
                         <div className="grid gap-2">

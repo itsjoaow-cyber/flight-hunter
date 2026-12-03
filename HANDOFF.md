@@ -15,7 +15,7 @@ This section supersedes older status, “work in progress,” branch, port, and 
 
 ### Verified baseline
 
-Latest merged feature evidence from PR #55: production dependency audit reported no production vulnerabilities; lint and TypeScript passed; **211 unit tests**, the production build, and **15/15 Playwright browser tests** passed. Treat future branch-local counts as branch evidence until merged and rechecked.
+Current `main` application code was rechecked on this documentation branch in CI run 127: the production dependency audit reported no production vulnerabilities; lint and TypeScript passed; **212 unit tests**, the production build, and **15/15 Playwright browser tests** passed. The branch changes only this document. Treat future branch-local counts as branch evidence until merged and rechecked.
 
 ### Researched or draft — not live
 

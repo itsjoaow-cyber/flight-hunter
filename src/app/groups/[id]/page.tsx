@@ -90,7 +90,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                         <p className="truncate text-sm text-muted">{describeSearch(s.params)}</p>
                       </div>
                       <div className="flex shrink-0 gap-2">
-                        <Link href={`/search?${searchToParams(s.params)}`} className={btn.secondary}>
+                        <Link prefetch={false} href={`/search?${searchToParams(s.params)}`} className={btn.secondary}>
                           Run
                         </Link>
                         {can.deleteItem(s, user.id, role) && (

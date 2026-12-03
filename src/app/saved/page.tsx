@@ -108,7 +108,7 @@ export default async function SavedPage() {
                     <ActionForm action={checkSearch} hidden={{ id: s.id }}>
                       <Submit variant="secondary">Check now</Submit>
                     </ActionForm>
-                    <Link href={`/search?${searchToParams(s.params)}`} className={btn.secondary}>
+                    <Link prefetch={false} href={`/search?${searchToParams(s.params)}`} className={btn.secondary}>
                       Run again
                     </Link>
                     <ActionForm action={deleteSearch} hidden={{ id: s.id }} confirm="Delete this saved search and its price history?">

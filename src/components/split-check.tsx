@@ -18,7 +18,7 @@ function Leg({ title, leg, currency, href }: { title: string; leg: SplitLeg; cur
       </div>
       <div className="shrink-0 text-right">
         <p className="font-display text-lg font-bold">{formatMoney(leg.price, currency)}</p>
-        <Link href={href} className="text-xs font-semibold text-accent-strong hover:underline">Check this ticket</Link>
+        <Link prefetch={false} href={href} className="text-xs font-semibold text-accent-strong hover:underline">Check this ticket</Link>
       </div>
     </li>
   );

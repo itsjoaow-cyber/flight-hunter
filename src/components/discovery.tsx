@@ -61,9 +61,9 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
       </div>
 
       <nav aria-label="Regions" className="chip-row -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Link href={withParams({ region: undefined })} rel="nofollow" aria-current={!region ? "page" : undefined} className={chip(!region)}>Anywhere</Link>
+        <Link prefetch={false} href={withParams({ region: undefined })} rel="nofollow" aria-current={!region ? "page" : undefined} className={chip(!region)}>Anywhere</Link>
         {REGION_CODES.map((r) => (
-          <Link key={r} href={withParams({ region: r })} rel="nofollow" aria-current={region === r ? "page" : undefined} className={chip(region === r)}>{REGIONS[r].label}</Link>
+          <Link prefetch={false} key={r} href={withParams({ region: r })} rel="nofollow" aria-current={region === r ? "page" : undefined} className={chip(region === r)}>{REGIONS[r].label}</Link>
         ))}
       </nav>
 
@@ -72,7 +72,7 @@ export function Discovery({ leads, homeCountry, searchBase, query, region, adult
           <div role="group" aria-label="Trip length" className="flex flex-wrap gap-2">
             {LENGTHS.map((t) => {
               const on = params.get("tripMin") === String(t.min) && params.get("tripMax") === String(t.max);
-              return <Link key={t.label} rel="nofollow" href={withParams({ tripMin: String(t.min), tripMax: String(t.max) })} aria-current={on ? "true" : undefined} className={chip(on)}>{t.label}</Link>;
+              return <Link prefetch={false} key={t.label} rel="nofollow" href={withParams({ tripMin: String(t.min), tripMax: String(t.max) })} aria-current={on ? "true" : undefined} className={chip(on)}>{t.label}</Link>;
             })}
           </div>
         )}
@@ -151,7 +151,7 @@ export function LeadCard({ l, href, adults, hero, children }: { l: ExploreLead; 
         <p className="text-xs text-muted">
           {[l.stops === 0 ? "Nonstop" : l.stops ? `${l.stops} stop${l.stops > 1 ? "s" : ""}` : null, formatDuration(l.durationMinutes), l.airline].filter(Boolean).join(" · ")}
         </p>
-        <Link href={href} rel="nofollow" aria-label={`Check live fares to ${l.name}`} className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
+        <Link prefetch={false} href={href} rel="nofollow" aria-label={`Check live fares to ${l.name}`} className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft">
           <Icon name="search" className="size-4" /> Check live fares
         </Link>
       </div>

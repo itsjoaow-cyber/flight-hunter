@@ -24,13 +24,13 @@ export function recordObservation(input: SearchInput, deals: Deal[], demo: boole
   if (input.dateMode !== "exact" || input.destinations.length !== 1 || input.destinations[0] === "ANY") return;
   const matching = deals.filter((d) => d.departDate === input.departDate && (d.returnDate ?? undefined) === (input.returnDate ?? undefined) && !d.priceIsEstimate && hasPriceEvidence(d));
   let obs: Observation | null = null;
-  for (const kind of DATA_KIND_ORDER) {
-    const sameKind = matching.filter((d) => d.dataKind === kind && d.currency === input.currency);
-    if (!sameKind.length) continue;
-    for (const priceCoverage of PRICE_COVERAGE_ORDER) {
-      const sameScope = sameKind.filter((d) => priceCoverageOf(d) === priceCoverage);
-      if (!sameScope.length) continue;
-      const best = sameScope.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
+  for (const priceCoverage of PRICE_COVERAGE_ORDER) {
+    const sameScope = matching.filter((d) => priceCoverageOf(d) === priceCoverage && d.currency === input.currency);
+    if (!sameScope.length) continue;
+    for (const kind of DATA_KIND_ORDER) {
+      const comparable = sameScope.filter((d) => d.dataKind === kind);
+      if (!comparable.length) continue;
+      const best = comparable.reduce((a, b) => (b.priceTotal < a.priceTotal ? b : a));
       // Cached sources report when they saw the price; that, not our fetch time, is its age.
       obs = {
         price: best.priceTotal,

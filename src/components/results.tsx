@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
 import { DATA_KIND_HEADING, groupComparable, hasPriceEvidence, hasProtectedConnectionEvidence } from "@/lib/deals/compare";
+import { priceRibbonFor } from "@/lib/deals/ribbon";
 import { VALUE_CURRENCIES, VALUE_PER_EXTRA_HOUR, VALUE_PER_STOP, valueScores } from "@/lib/deals/value";
 import { formatDuration, formatMoney } from "@/lib/format";
 import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/types";
@@ -223,7 +224,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           <button type="button" onClick={reset} className="font-semibold text-accent-strong hover:underline">Clear filters</button> to see all {items.length} fares.
         </EmptyState>
       ) : (
-        shown.map((group) => (
+        shown.map((group, groupIndex) => (
           <section key={group.key} aria-labelledby={`h-${group.key}`} className="grid gap-3">
             <h2 id={`h-${group.key}`} className={shown.length > 1 ? "text-sm font-semibold text-muted" : "sr-only"}>
               {DATA_KIND_HEADING[group.dataKind]} · {group.currency}
@@ -234,7 +235,14 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
                 <li key={deal.id}>
                   <DealCard
                     deal={deal}
-                    ribbon={sort === "price" && i === 0 && group === shown[0] && group.items.length > 1 && hasPriceEvidence(deal) && hasProtectedConnectionEvidence(deal) ? (shownCount < items.length ? "Lowest of these results" : "Lowest price found") : undefined}
+                    ribbon={priceRibbonFor(deal, {
+                      sortByPrice: sort === "price",
+                      groupIndex,
+                      itemIndex: i,
+                      groupSize: group.items.length,
+                      shownCount,
+                      totalCount: items.length,
+                    })}
                     aside={
                       deal.provider === "serpapi" && deal.dataKind === "live" ? (
                         <div className="grid gap-2">

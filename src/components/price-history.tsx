@@ -1,5 +1,6 @@
+import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";
 import { formatDate, formatMoney, timeAgo } from "@/lib/format";
-import { summarizeHistory } from "@/lib/tracking";
+import { summarizeHistory, trackingCoverage } from "@/lib/tracking";
 import type { DataKind, PriceObservation } from "@/lib/types";
 import { Badge } from "./ui";
 
@@ -39,6 +40,8 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
   const h = summarizeHistory(observations);
   if (!h) return <p className="text-xs text-muted">No price history yet. Each check is recorded here.</p>;
   const kind = KIND_LABEL[h.latest.dataKind];
+  const coverage = trackingCoverage(h.latest);
+  const coverageTone = coverage === "all_in" ? "green" : coverage === "fare_only" ? "blue" : "amber";
   const recent = observations.slice(0, 8);
   return (
     <div className="grid gap-2 rounded-xl border border-line/70 bg-soft/40 p-3 text-xs">
@@ -47,14 +50,17 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
         <span>
           Latest <strong className="text-sm text-ink">{formatMoney(h.latest.priceTotal, h.latest.currency)}</strong>
         </span>
-        <span>
-          Lowest seen <strong className="text-ink">{formatMoney(h.lowest, h.latest.currency)}</strong>
-        </span>
-        <Change change={h.change} real={h.real} currency={h.latest.currency} />
+        {coverage !== "unknown" && (
+          <span>
+            Lowest seen <strong className="text-ink">{formatMoney(h.lowest, h.latest.currency)}</strong>
+          </span>
+        )}
+        {coverage === "unknown" ? <span className="text-muted">No trend or savings claim without confirmed price coverage</span> : <Change change={h.change} real={h.real} currency={h.latest.currency} />}
         <Badge tone={kind.tone}>{kind.label}</Badge>
+        <Badge tone={coverageTone}>{PRICE_COVERAGE_LABEL[coverage]}</Badge>
       </div>
       {h.series.length < observations.length && (
-        <p className="text-muted">Trend and lowest use only {h.latest.currency} {kind.label.toLowerCase()}; other checks are listed below but not compared.</p>
+        <p className="text-muted">Trend and lowest use only {h.latest.currency} {kind.label.toLowerCase()} with {PRICE_COVERAGE_LABEL[coverage].toLowerCase()}; other checks are listed below but not compared.</p>
       )}
       <details>
         <summary className="cursor-pointer text-muted hover:text-ink">Last {recent.length} {recent.length === 1 ? "check" : "checks"}</summary>
@@ -67,7 +73,7 @@ export function PriceHistory({ observations }: { observations: PriceObservation[
                 {o.returnDate ? ` – ${formatDate(o.returnDate)}` : ""} · {o.adults} {o.adults > 1 ? "adults" : "adult"}
               </span>
               <span className="font-medium">
-                {formatMoney(o.priceTotal, o.currency)} <span className="font-normal text-muted">({o.dataKind})</span>
+                {formatMoney(o.priceTotal, o.currency)} <span className="font-normal text-muted">({o.dataKind} · {PRICE_COVERAGE_LABEL[trackingCoverage(o)].toLowerCase()})</span>
               </span>
             </li>
           ))}

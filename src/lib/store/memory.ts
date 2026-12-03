@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type {
-  Deal, Group, GroupDetail, NewNotification, NewObservation, PriceAlert, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
+  Deal, Group, GroupDetail, NewNotification, NewObservation, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
 } from "@/lib/types";
 import { AuthzError, assertId, can } from "./policy";
 import type { DataStore } from "./types";
@@ -228,6 +228,7 @@ export class MemoryStore implements DataStore {
       maxPrice,
       currency: params.currency,
       lastPrice: null,
+      lastPriceCoverage: undefined,
       lastCheckedAt: null,
       triggeredAt: null,
       createdAt: now(),
@@ -243,11 +244,12 @@ export class MemoryStore implements DataStore {
     return a;
   }
 
-  async recordAlertCheck(id: string, lowest: number | null) {
+  async recordAlertCheck(id: string, lowest: number | null, priceCoverage: PriceCoverage = "unknown") {
     const a = this.ownAlert(id);
     a.lastPrice = lowest;
+    a.lastPriceCoverage = lowest == null ? undefined : priceCoverage;
     a.lastCheckedAt = now();
-    if (lowest != null && lowest <= a.maxPrice) a.triggeredAt = a.lastCheckedAt;
+    if (lowest != null && priceCoverage !== "unknown" && lowest <= a.maxPrice) a.triggeredAt = a.lastCheckedAt;
     return a;
   }
 
@@ -264,24 +266,32 @@ export class MemoryStore implements DataStore {
     const target = o.targetType === "alert" ? this.db.alerts.get(o.targetId) : this.db.searches.get(o.targetId);
     const owned = target && { ownerId: target.ownerId, groupId: "groupId" in target ? target.groupId : null };
     if (!owned || !can.track(owned, this.userId)) throw new AuthzError("not_found");
-    const row: PriceObservation = { ...o, id: randomUUID(), ownerId: this.userId, observedAt: now() };
+    const row: PriceObservation = { ...o, priceCoverage: o.priceCoverage ?? "unknown", id: randomUUID(), ownerId: this.userId, observedAt: now() };
     this.db.observations.push(row);
     return row;
   }
 
   async listObservations(targetId: string, limit = 30) {
-    return this.db.observations.filter((o) => o.targetId === targetId && can.ownRow(o, this.userId)).reverse().slice(0, limit);
+    return this.db.observations
+      .filter((o) => o.targetId === targetId && can.ownRow(o, this.userId))
+      .reverse()
+      .slice(0, limit)
+      .map((o) => ({ ...o, priceCoverage: o.priceCoverage ?? "unknown" }));
   }
 
   async createNotification(n: NewNotification) {
     this.ownAlert(n.alertId);
-    const row: PriceNotification = { ...n, id: randomUUID(), ownerId: this.userId, createdAt: now(), readAt: null };
+    const row: PriceNotification = { ...n, priceCoverage: n.priceCoverage ?? "unknown", id: randomUUID(), ownerId: this.userId, createdAt: now(), readAt: null };
     this.db.notifications.push(row);
     return row;
   }
 
   async listNotifications(alertId?: string) {
-    return this.db.notifications.filter((n) => can.ownRow(n, this.userId) && (!alertId || n.alertId === alertId)).reverse().slice(0, 50);
+    return this.db.notifications
+      .filter((n) => can.ownRow(n, this.userId) && (!alertId || n.alertId === alertId))
+      .reverse()
+      .slice(0, 50)
+      .map((n) => ({ ...n, priceCoverage: n.priceCoverage ?? "unknown" }));
   }
 
   async markNotificationsRead(id?: string) {

@@ -47,6 +47,7 @@ function makeDeal(overrides: Partial<Deal> = {}): Deal {
     provider: "duffel",
     providerName: "Duffel",
     dataKind: "test",
+    priceCoverage: "fare_only",
     origin: "EWR",
     destination: "LAX",
     departDate: "2026-12-29",

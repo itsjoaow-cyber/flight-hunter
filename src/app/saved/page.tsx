@@ -6,9 +6,11 @@ import { DealCard } from "@/components/deal-card";
 import { PriceHistory } from "@/components/price-history";
 import { Badge, Card, EmptyState, PageHeader, btn } from "@/components/ui";
 import { requireSession } from "@/lib/auth/session";
+import { PRICE_COVERAGE_LABEL } from "@/lib/deals/compare";
 import { formatMoney, timeAgo } from "@/lib/format";
+import { notificationPriceMessage } from "@/lib/price-coverage-copy";
 import { describeSearch, searchToParams } from "@/lib/search/schema";
-import { MAX_CHECKS_PER_CLICK, isRealKind } from "@/lib/tracking";
+import { MAX_CHECKS_PER_CLICK, isRealKind, trackingCoverage } from "@/lib/tracking";
 
 export const metadata: Metadata = { title: "Saved" };
 
@@ -40,12 +42,14 @@ export default async function SavedPage() {
           <ul className="grid gap-2">
             {unread.map((n) => {
               const a = alertById.get(n.alertId);
+              const coverage = trackingCoverage(n);
               return (
                 <li key={n.id}>
                   <Card className="flex flex-col gap-2 border-accent/40 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
-                        {formatMoney(n.priceTotal, n.currency)} found{a ? `, under your ${formatMoney(a.maxPrice, a.currency)} target` : ""}
+                        {notificationPriceMessage(n, a ? { maxPrice: a.maxPrice, currency: a.currency } : undefined)}
+                        <Badge tone={coverage === "all_in" ? "green" : coverage === "fare_only" ? "blue" : "amber"}>{PRICE_COVERAGE_LABEL[coverage]}</Badge>
                         {!isRealKind(n.dataKind) && <Badge tone="amber">{n.dataKind === "sample" ? "Sample data, not a real fare" : "Sandbox, not a real fare"}</Badge>}
                       </p>
                       <p className="truncate text-sm text-muted" suppressHydrationWarning>
@@ -153,12 +157,12 @@ export default async function SavedPage() {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       Under {formatMoney(a.maxPrice, a.currency)}
-                      {a.triggeredAt && <Badge tone="green">Target hit {timeAgo(a.triggeredAt)}</Badge>}
+                      {a.triggeredAt && a.lastPriceCoverage && a.lastPriceCoverage !== "unknown" && <Badge tone="green">Target hit {timeAgo(a.triggeredAt)}</Badge>}
                     </p>
                     <p className="truncate text-sm text-muted">{describeSearch(a.params)}</p>
                     <p className="text-xs text-muted" suppressHydrationWarning>
                       {a.lastCheckedAt
-                        ? `Last checked ${timeAgo(a.lastCheckedAt)}: ${a.lastPrice != null ? `lowest ${formatMoney(a.lastPrice, a.currency)}` : "no fares in this currency"}`
+                        ? `Last checked ${timeAgo(a.lastCheckedAt)}: ${a.lastPrice != null ? `lowest ${PRICE_COVERAGE_LABEL[a.lastPriceCoverage ?? "unknown"].toLowerCase()} ${formatMoney(a.lastPrice, a.currency)}` : "no fares in this currency"}`
                         : "Not checked yet"}
                     </p>
                   </div>

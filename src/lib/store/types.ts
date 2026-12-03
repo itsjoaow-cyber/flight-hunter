@@ -1,5 +1,5 @@
 import type {
-  Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
+  Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
 } from "@/lib/types";
 
 /** Data access for one signed-in user. Every method enforces that user's permissions. */
@@ -24,7 +24,7 @@ export interface DataStore {
 
   listAlerts(): Promise<PriceAlert[]>;
   createAlert(name: string, params: SearchInput, maxPrice: number): Promise<PriceAlert>;
-  recordAlertCheck(id: string, lowest: number | null): Promise<PriceAlert>;
+  recordAlertCheck(id: string, lowest: number | null, priceCoverage?: PriceCoverage): Promise<PriceAlert>;
   deleteAlert(id: string): Promise<void>;
 
   /** Price history: only on the user's own alerts and private saved searches. Newest first. */

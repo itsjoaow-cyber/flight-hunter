@@ -24,7 +24,7 @@ Current `main` passed lint and TypeScript, **228 unit tests**, the production bu
 - PRs #48 and #49 were closed without merge. Their stale/synthetic provider evidence does not establish licensed inventory, live authentication, exact-itinerary coverage, or seller-confirmed checkout.
 - **Ignav:** its official public material requires an API key and describes 1,000 one-time free requests followed by $2 per 1,000; search results may be reused for 30 minutes. Its booking links may lead to airlines or OTAs, and its sourcing/licensing remains unresolved. It is not enabled.
 - **LetsFG:** its official public material requires an API key and a connected Revolut payment method; the documented allowance is 200 searches after booking, then 500 searches for $5. PR #48's keyless sandbox result was synthetic only. It is not enabled.
-- Ignav, LetsFG, Skyscanner, live Duffel, hotels, cars, alerts, and other future modules are not enabled unless their own current section explicitly records approved access and real verification. No paid account, purchase, or production deployment is authorized by this document.
+- Ignav, LetsFG, Skyscanner, live Duffel, hotels, cars, background alert delivery, and other future modules are not enabled unless their own current section explicitly records approved access and real verification. No paid account, purchase, or production deployment is authorized by this document.
 
 ### Owner/deployment blockers
 

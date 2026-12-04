@@ -40,7 +40,7 @@ export async function SiteHeader() {
           </p>
         )}
         <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2">
-          <Link href="/" className="mr-auto flex min-h-11 items-center" aria-label="NIP Hunter home">
+          <Link href="/" className="mr-auto flex min-h-11 items-center">
             <Logo className="h-9 w-auto sm:h-10" />
           </Link>
           <ul className="flex items-center gap-1 max-md:hidden">

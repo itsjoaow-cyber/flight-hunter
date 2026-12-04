@@ -43,13 +43,15 @@ A claim must name the owner, affected files, acceptance criteria, and timestamp 
 | [PR #66](https://github.com/itsjoaow-cyber/flight-hunter/pull/66) | Fare-only/all-in/unknown price coverage contract |
 | [PR #69](https://github.com/itsjoaow-cyber/flight-hunter/pull/69) | Reconciled authoritative handoff |
 | [PR #70](https://github.com/itsjoaow-cyber/flight-hunter/pull/70) | Price coverage preserved through tracking and flexible dates; merged commit passed lint, TypeScript, 235 unit tests, production build, 15/15 browser tests, and production audit with zero vulnerabilities |
+| [Issue #73](https://github.com/itsjoaow-cyber/flight-hunter/issues/73) / [PR #76](https://github.com/itsjoaow-cyber/flight-hunter/pull/76) | Split-ticket and notable-price claims isolated by current evidence, explicit price coverage, connection risk, route/date, party, cabin, currency, and market; negative regressions and truthful scope copy; Team A |
+| [Issue #74](https://github.com/itsjoaow-cyber/flight-hunter/issues/74) / [PR #75](https://github.com/itsjoaow-cyber/flight-hunter/pull/75) | Weekend Hunter (`/weekends`): deterministic U.S. federal-holiday long-weekend and weekend planner opening exact-date anywhere searches, with no planner provider calls or prices; Team B. Head `de30e15` passed [CI run 188](https://github.com/itsjoaow-cyber/flight-hunter/actions/runs/47258701417): audit with zero vulnerabilities, lint, TypeScript, 245 unit tests, production build, 16/16 browser tests |
 | [Issue #71](https://github.com/itsjoaow-cyber/flight-hunter/issues/71) / [PR #72](https://github.com/itsjoaow-cyber/flight-hunter/pull/72) | Shared memory and claim protocol; claimed by Team A at 2026-12-03 22:04 EST and completed by this atomic documentation change |
 
 `supabase test db` was not run for PR #70 because the required owner-controlled Supabase/Docker environment was unavailable. That is an explicit gap, not a pass.
 
 ## Prioritized executable work
 
-1. **Booking and savings evidence:** require compatible price coverage and connection-protection evidence in split-ticket and notable-price comparisons; add negative regression tests.
+1. **Booking and savings evidence:** add per-direction protection only when provider evidence supports it; preserve the new comparison boundaries in every future savings strategy.
 2. **Provider reliability:** evaluate and implement one disabled-by-default authorized adapter at a time; preserve exact itinerary, party, cabin, currency, market, freshness, price scope, and seller-handoff boundaries.
 3. **Private-beta infrastructure:** execute RLS tests in an authorized environment; define shared rate-limit/budget state, production configuration, health/rollback, and tenant-isolation evidence.
 4. **Experience and discovery:** reversible responsive/accessibility improvements with rendered evidence; keep unsupported modules hidden or explicitly unavailable.

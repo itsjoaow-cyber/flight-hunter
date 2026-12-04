@@ -1,9 +1,9 @@
 # NIP Hunter engineering roadmap
 
-**Version:** 2026-12-03  
+**Version:** 2026-12-04  
 **Repository baseline:** `main` at `f85af85310e8f4bedb61ea80fbb4f0b47fdd1afb` (PR #70)
 
-This is the shared coordination index for Team A and Team B. It stays short. Code, migrations, CI, provider responses, and linked evidence documents are authoritative; this page is not proof that a feature is live.
+This is the shared coordination index for Teams A, B, and C. It stays short. Code, migrations, CI, provider responses, and linked evidence documents are authoritative; this page is not proof that a feature is live.
 
 ## Source-of-truth order
 
@@ -18,12 +18,23 @@ If a summary conflicts with code or evidence, correct the summary in a focused P
 
 ## Team lanes
 
-| Team | Primary lane | Shared obligations |
-| --- | --- | --- |
-| Team A | Product roadmap, public fare providers, booking reliability, backend, infrastructure, release readiness | Security, tests, evidence integrity, review |
-| Team B | UI/UX, NIP Intelligence, discovery, hotels/cars, group travel | Security, tests, evidence integrity, review |
+Owner restructure, 2026-12-04 ([issue #77](https://github.com/itsjoaow-cyber/flight-hunter/issues/77)). Each team runs autonomously on its own schedule and does not depend on another team being available.
 
-Lanes are flexible, not ownership locks. Never take over another team's active PR branch. Pick a nonoverlapping task or coordinate in the claim issue.
+| Team | Agent and schedule | Primary lane | Branch prefix |
+| --- | --- | --- | --- |
+| Team A | OpenAI; every four hours at :45 | Critical engineering, architecture, security, targeted reviews | `team-a/` |
+| Team B | Claude Opus; hourly at :15 | Flight engine, backend, provider integrations, pricing accuracy, savings engine, booking reliability, backend performance and caching | `team-b/` |
+| Team C | Claude Sonnet; hourly at :35 | Frontend, UI/UX, mobile experience, accessibility, customer-facing improvements | `team-c/` |
+
+Shared obligations for every team: security, tests, evidence integrity, review, and the handoff protocol in `AGENTS.md`. A harness-assigned branch (for example `claude/...`) is acceptable when the claim issue names it.
+
+**Product priorities:** (1) reliable live public flight fares; (2) multiple legitimate, affordable flight API integrations; (3) accurate fare comparison and verification; (4) reliable direct booking and checkout handoffs; (5) backend performance, caching, and production readiness.
+
+**Suspended or deferred:** NOX and unrelated projects are suspended. Hotels, car rentals, and AI assistants are deferred until the core flight product is launch-ready.
+
+**Resource rules:** one focused task per session; read incremental changes, not the whole repository; avoid unnecessary subagents and duplicate reviews; check active claims first and never overlap another team's (or your own previous, still-active session's) work; exit when no meaningful unclaimed task exists; stop when acceptance criteria are met; never buy usage or services. Backend work that needs UI changes should keep the UI edit minimal and leave design/polish to Team C via a linked issue.
+
+Lanes are flexible, not ownership locks. Claims made before the restructure stay with their original owner until closed. Never take over another team's active PR branch. Pick a nonoverlapping task or coordinate in the claim issue.
 
 ## Active claims
 
@@ -31,7 +42,7 @@ Lanes are flexible, not ownership locks. Never take over another team's active P
 | --- | --- | --- | --- | --- | --- |
 | — | — | No active claim at this snapshot | — | — | — |
 
-A claim must name the owner, affected files, acceptance criteria, and timestamp before editing. Use a `team-a/` or `team-b/` branch. Claims expire when their issue closes; refresh an unchanged claim after 24 hours or mark it blocked. A stale claim is not permission to overwrite work—inspect branches and PRs first. Move completed evidence to the table below and close the issue. Use issue comments for parallel status; avoid concurrent edits to this file.
+A claim must name the owner, affected files, acceptance criteria, and timestamp before editing. Use a `team-a/`, `team-b/`, or `team-c/` branch. Claims expire when their issue closes; refresh an unchanged claim after 24 hours or mark it blocked. A stale claim is not permission to overwrite work—inspect branches and PRs first. Move completed evidence to the table below and close the issue. Use issue comments for parallel status; avoid concurrent edits to this file.
 
 ## Verified completed milestones
 
@@ -53,8 +64,8 @@ A claim must name the owner, affected files, acceptance criteria, and timestamp 
 1. **Booking and savings evidence:** require compatible price coverage and connection-protection evidence in split-ticket and notable-price comparisons; add negative regression tests.
 2. **Provider reliability:** evaluate and implement one disabled-by-default authorized adapter at a time; preserve exact itinerary, party, cabin, currency, market, freshness, price scope, and seller-handoff boundaries.
 3. **Private-beta infrastructure:** execute RLS tests in an authorized environment; define shared rate-limit/budget state, production configuration, health/rollback, and tenant-isolation evidence.
-4. **Experience and discovery:** reversible responsive/accessibility improvements with rendered evidence; keep unsupported modules hidden or explicitly unavailable.
-5. **NIP Intelligence, hotels, and cars:** provider-independent contracts and deterministic budgets first; enable only with authorized, verified inventory.
+4. **Experience and discovery (Team C):** reversible responsive/accessibility improvements with rendered evidence; keep unsupported modules hidden or explicitly unavailable.
+5. **Deferred — NIP Intelligence/AI assistants, hotels, and cars:** no new work until the core flight product is launch-ready.
 
 ## Blockers and owner decisions
 

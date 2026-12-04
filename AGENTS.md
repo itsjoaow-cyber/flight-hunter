@@ -21,7 +21,14 @@ Start with these concise, canonical documents. Code, CI, and provider responses 
 - [`docs/inventory-sources.md`](docs/inventory-sources.md): provider access, licensing, cost, and activation boundaries.
 - This file's architecture rules are the architecture entrypoint; follow linked domain docs before changing those areas.
 
-Before editing, inspect open issues, PRs, recent branches, and the active-claims table. Claim a bounded scope in a GitHub issue with owner, affected files, acceptance criteria, and an America/New_York timestamp. Use a separate `team-a/` or `team-b/` branch and avoid active claims. Claims are advisory, not locks; choose nonoverlapping work when ownership is ambiguous. Close or refresh stale claims instead of silently taking them over.
+Before editing, inspect open issues, PRs, recent branches, and the active-claims table. Claim a bounded scope in a GitHub issue with owner, affected files, acceptance criteria, and an America/New_York timestamp. Use a separate `team-a/`, `team-b/`, or `team-c/` branch and avoid active claims. Claims are advisory, not locks; choose nonoverlapping work when ownership is ambiguous. Close or refresh stale claims instead of silently taking them over.
+
+## Teams (owner restructure, 2026-12-04)
+- **Team A (OpenAI, every 4h at :45):** critical engineering, architecture, security, targeted reviews.
+- **Team B (Claude Opus, hourly at :15):** flight engine, backend, provider integrations, pricing accuracy, savings engine, booking reliability, backend performance/caching.
+- **Team C (Claude Sonnet, hourly at :35):** frontend, UI/UX, mobile, accessibility, customer-facing improvements.
+
+Priorities, suspensions/deferrals, and resource rules are in [`docs/roadmap.md`](docs/roadmap.md#team-lanes). One focused task per session; exit if no meaningful unclaimed work exists.
 
 ## Handoff protocol (mandatory)
 1. At session start: read this file and `HANDOFF.md`, then run `git status`. Never overwrite or revert uncommitted work you didn't make; ask or work around it.

@@ -53,18 +53,16 @@ describe("compareSplit", () => {
   it("never compares fare-only, all-in, or unknown price scopes", () => {
     expect(compareSplit(rt, [deal(250, { priceCoverage: "all_in" })], [back(300)]).total).toBeUndefined();
     expect(compareSplit(rt, [deal(250)], [back(300, { priceCoverage: "unknown" })]).total).toBeUndefined();
-    expect(compareSplit({ ...rt, priceCoverage: "unknown" }, [deal(250)], [back(300)])).toMatchObject({
-      total: undefined,
-      why: "This round-trip price coverage is unknown",
-    });
+    const unknown = compareSplit({ ...rt, priceCoverage: "unknown" }, [deal(250)], [back(300)]);
+    expect(unknown.total).toBeUndefined();
+    expect(unknown.why).toBe("This round-trip price coverage is unknown");
   });
 
   it("requires current quotes even when dataKind says live", () => {
     expect(compareSplit(rt, [deal(250, { priceEvidence: "unverified" })], [back(300)]).total).toBeUndefined();
-    expect(compareSplit({ ...rt, priceEvidence: "observed_price" }, [deal(250)], [back(300)])).toMatchObject({
-      total: undefined,
-      why: "This round-trip price is not a current quote",
-    });
+    const observed = compareSplit({ ...rt, priceEvidence: "observed_price" }, [deal(250)], [back(300)]);
+    expect(observed.total).toBeUndefined();
+    expect(observed.why).toBe("This round-trip price is not a current quote");
   });
 
   it("keeps protected, self-transfer, unknown, and nonstop risk scopes separate", () => {

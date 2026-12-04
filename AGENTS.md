@@ -10,6 +10,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Flight Hunter: agent guide (Claude Code + Codex)
 
+## Engineering memory entrypoint
+
+Start with these concise, canonical documents. Code, CI, and provider responses are evidence; summaries are navigation, not proof.
+
+- [`docs/roadmap.md`](docs/roadmap.md): current priorities, team lanes, active claims, blockers, and completion evidence.
+- [`HANDOFF.md`](HANDOFF.md): authoritative current product state plus chronological engineering history.
+- [`docs/AUDIT-2026-12.md`](docs/AUDIT-2026-12.md): security, release-readiness, and remediation evidence.
+- [`docs/inventory-sources.md`](docs/inventory-sources.md): provider access, licensing, cost, and activation boundaries.
+- This file's architecture rules are the architecture entrypoint; follow linked domain docs before changing those areas.
+
+Before editing, inspect open issues, PRs, recent branches, and the active-claims table. Claim a bounded scope in a GitHub issue with owner, affected files, acceptance criteria, and an America/New_York timestamp. Use a separate `team-a/` or `team-b/` branch and avoid active claims. Claims are advisory, not locks; choose nonoverlapping work when ownership is ambiguous. Close or refresh stale claims instead of silently taking them over.
+
 ## Handoff protocol (mandatory)
 1. At session start: read this file and `HANDOFF.md`, then run `git status`. Never overwrite or revert uncommitted work you didn't make; ask or work around it.
 2. Before stopping: update `HANDOFF.md` with what you implemented, files changed, decisions/assumptions, commands run with **actual** results, known issues, and exact next steps. Never claim a test/command passed unless you ran it.

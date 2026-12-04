@@ -160,15 +160,20 @@ describe("shared budget (Supabase counter)", () => {
       from: () => {
         throw new Error("budget checks must not read provider_usage");
       },
-      rpc: async (name: string, args: { p_daily_limit: number | null; p_monthly_limit: number | null }) => {
-        calls.push({ name, ...args });
-        if (fail) return { data: null, error: { message: fail } };
-        if (args.p_daily_limit !== null && used.day >= args.p_daily_limit) return { data: [{ allowed: false, period: "day", used: used.day }], error: null };
-        if (args.p_monthly_limit !== null && used.month >= args.p_monthly_limit) return { data: [{ allowed: false, period: "month", used: used.month }], error: null };
-        used.day++;
-        used.month++;
-        return { data: [{ allowed: true, period: null, used: used.day }], error: null };
-      },
+      rpc: (name: string, args: { p_daily_limit: number | null; p_monthly_limit: number | null }) => ({
+        // Same shape as supabase-js: rpc(...).abortSignal(signal) is the awaited builder.
+        abortSignal: async (signal: AbortSignal) => {
+          calls.push({ name, ...args });
+          if (fail === "hang") return new Promise((resolve) => signal.addEventListener("abort", () => resolve({ data: null, error: { message: "AbortError: aborted" } })));
+          if (fail === "ignore-abort") return new Promise(() => {});
+          if (fail) return { data: null, error: { message: fail } };
+          if (args.p_daily_limit !== null && used.day >= args.p_daily_limit) return { data: [{ allowed: false, period: "day", used: used.day }], error: null };
+          if (args.p_monthly_limit !== null && used.month >= args.p_monthly_limit) return { data: [{ allowed: false, period: "month", used: used.month }], error: null };
+          used.day++;
+          used.month++;
+          return { data: [{ allowed: true, period: null, used: used.day }], error: null };
+        },
+      }),
     };
     return { client: client as never, used, calls };
   }
@@ -216,5 +221,15 @@ describe("shared budget (Supabase counter)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(providerFetch(serpUrl("down"), {}, "SerpApi")).rejects.toMatchObject({ kind: "unavailable" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("bounds a slow budget check and fails closed, even if the abort is ignored", async () => {
+    vi.stubEnv("SERPAPI_DAILY_BUDGET", "10");
+    for (const mode of ["hang", "ignore-abort"]) {
+      const l = new UsageLedger({ client: fakeDb(mode).client, timeoutMs: 20 });
+      const started = Date.now();
+      await expect(l.reserve("serpapi")).rejects.toThrow(/provider budget check failed/);
+      expect(Date.now() - started).toBeLessThan(1_000);
+    }
   });
 });

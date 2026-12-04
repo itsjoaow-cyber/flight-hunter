@@ -90,6 +90,8 @@ const isSpend = (e: UsageEvent) => !e.deduped && e.outcome !== "budget";
 const TABLE = "provider_usage";
 type BudgetClient = Pick<ReturnType<typeof createClient>, "from" | "rpc">;
 const RETAIN_DAYS = 40;
+/** Upper bound on one shared budget check; on timeout the provider is not queried (fail closed). */
+const BUDGET_TIMEOUT_MS = 2_000;
 const REFRESH_MS = 60_000;
 
 export class UsageLedger {
@@ -100,8 +102,8 @@ export class UsageLedger {
   /** Requests sent but not yet recorded, so concurrent callers can't overshoot a budget. */
   private pending = new Map<string, number>();
 
-  /** `client` is for tests: a stand-in for the service-role Supabase client. */
-  constructor(private opts: { dir?: string; serviceKey?: string; url?: string; client?: BudgetClient } = {}) {
+  /** `client` and `timeoutMs` are for tests: a stand-in for the service-role Supabase client and its budget-check timeout. */
+  constructor(private opts: { dir?: string; serviceKey?: string; url?: string; client?: BudgetClient; timeoutMs?: number } = {}) {
     this.client = opts.client;
   }
 
@@ -173,11 +175,22 @@ export class UsageLedger {
     if (db) {
       // Shared state: one atomic, row-locked counter per provider per UTC day and month, so instances can't overshoot together.
       // The slot is spent once granted (errors count as spend, as in summary), so there is nothing to release.
-      const { data, error } = await db.rpc("provider_budget_reserve", {
-        p_provider: provider,
-        p_daily_limit: daily === undefined ? null : daily - held(daily),
-        p_monthly_limit: monthly === undefined ? null : monthly - held(monthly),
-      } as never);
+      // Bounded: the request is aborted after the timeout, and the race guarantees the bound even if the abort is ignored.
+      // Either way the result is an error, so the provider is not queried.
+      const timeoutMs = this.opts.timeoutMs ?? BUDGET_TIMEOUT_MS;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const { data, error } = await Promise.race([
+        db
+          .rpc("provider_budget_reserve", {
+            p_provider: provider,
+            p_daily_limit: daily === undefined ? null : daily - held(daily),
+            p_monthly_limit: monthly === undefined ? null : monthly - held(monthly),
+          } as never)
+          .abortSignal(AbortSignal.timeout(timeoutMs)),
+        new Promise<{ data: null; error: { message: string } }>((resolve) => {
+          timer = setTimeout(() => resolve({ data: null, error: { message: `timed out after ${timeoutMs} ms` } }), timeoutMs);
+        }),
+      ]).finally(() => clearTimeout(timer));
       const row = (Array.isArray(data) ? data[0] : data) as { allowed?: unknown; period?: unknown } | null;
       if (error || typeof row?.allowed !== "boolean") throw new Error(`provider budget check failed: ${error?.message ?? "unexpected response"}`);
       if (!row.allowed && row.period === "month" && monthly !== undefined) throw new BudgetError(`monthly budget of ${monthly} requests reached${label(monthly)}`);

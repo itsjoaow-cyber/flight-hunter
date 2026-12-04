@@ -13,12 +13,18 @@ create table public.provider_budget (
 alter table public.provider_budget enable row level security;
 revoke all on public.provider_budget from anon, authenticated;
 
+-- The reserve function counts this provider's logged spend for the current day and month on every call.
+create index provider_usage_provider_at_idx on public.provider_usage (provider, at);
+
 -- Reserves one outbound request if it fits both limits, and counts it. A null limit means no limit.
 -- The caller passes limits that already exclude the checkout reserve for discovery requests.
--- Counter rows are created on first use from the existing provider_usage spend (not shared, not
--- refused by budget), so a deploy mid-month keeps what was already spent. Rows are locked in a
--- fixed order (day, then month), so concurrent calls serialize without deadlocks.
+-- Rows are locked in a fixed order (day, then month), so concurrent calls serialize without deadlocks.
 -- The database clock defines the UTC day and month for every instance.
+-- Catch-up: the counter never drops below the spend logged in provider_usage for the period (not
+-- shared, not refused by budget). That seeds it on first use, so a deploy mid-month keeps what was
+-- already spent, and it also counts requests from instances that log usage but don't reserve here,
+-- such as old code still serving during a rolling deploy. Their requests count once they are logged
+-- (after the response), so overlap can overshoot by at most the requests old instances have in flight.
 create function public.provider_budget_reserve(p_provider text, p_daily_limit integer, p_monthly_limit integer)
 returns table (allowed boolean, period text, used integer)
 language plpgsql
@@ -40,20 +46,20 @@ begin
   end if;
 
   insert into public.provider_budget (provider, period, period_start, used)
-  select p_provider, 'day', v_day, count(*)::integer from public.provider_usage u
-  where u.provider = p_provider and not u.deduped and u.outcome <> 'budget'
-    and u.at >= (v_day::timestamp at time zone 'utc')
-  on conflict do nothing;
-  insert into public.provider_budget (provider, period, period_start, used)
-  select p_provider, 'month', v_month, count(*)::integer from public.provider_usage u
-  where u.provider = p_provider and not u.deduped and u.outcome <> 'budget'
-    and u.at >= (v_month::timestamp at time zone 'utc')
+  values (p_provider, 'day', v_day, 0), (p_provider, 'month', v_month, 0)
   on conflict do nothing;
 
   select b.used into v_day_used from public.provider_budget b
   where b.provider = p_provider and b.period = 'day' and b.period_start = v_day for update;
   select b.used into v_month_used from public.provider_budget b
   where b.provider = p_provider and b.period = 'month' and b.period_start = v_month for update;
+
+  select greatest(v_day_used, count(*) filter (where u.at >= (v_day::timestamp at time zone 'utc'))::integer),
+         greatest(v_month_used, count(*)::integer)
+    into v_day_used, v_month_used
+  from public.provider_usage u
+  where u.provider = p_provider and not u.deduped and u.outcome <> 'budget'
+    and u.at >= (v_month::timestamp at time zone 'utc');
 
   if p_daily_limit is not null and v_day_used >= p_daily_limit then
     return query select false, 'day'::text, v_day_used;
@@ -64,7 +70,7 @@ begin
     return;
   end if;
 
-  update public.provider_budget b set used = b.used + 1
+  update public.provider_budget b set used = case b.period when 'day' then v_day_used else v_month_used end + 1
   where b.provider = p_provider and ((b.period = 'day' and b.period_start = v_day) or (b.period = 'month' and b.period_start = v_month));
 
   -- Budgets only look at the current day and month. Prune occasionally instead of on every call.

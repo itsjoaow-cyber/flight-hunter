@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { rateLimit, rateLimitLocal, sharedKey } from "./rate-limit";
+
+type Reply = { data: unknown; error: { message: string } | null } | Error;
+
+/** Minimal stand-in for supabase.rpc(...).abortSignal(...), recording each call. */
+function fakeClient(replies: Reply[]) {
+  const calls: { fn: string; args: Record<string, unknown> }[] = [];
+  const client = {
+    rpc(fn: string, args: Record<string, unknown>) {
+      calls.push({ fn, args });
+      const r = replies.shift() ?? { data: null, error: { message: "no reply" } };
+      return { abortSignal: () => (r instanceof Error ? Promise.reject(r) : Promise.resolve(r)) };
+    },
+  };
+  return { client: client as unknown as SupabaseClient, calls };
+}
+
+const SECRET = "s".repeat(32);
+afterEach(() => vi.restoreAllMocks());
+
+describe("rateLimitLocal", () => {
+  it("blocks after the limit and resets after the window", () => {
+    const k = `t-${Math.random()}`;
+    for (let i = 0; i < 2; i++) expect(rateLimitLocal(k, 2, 1000, 0).ok).toBe(true);
+    expect(rateLimitLocal(k, 2, 1000, 400)).toEqual({ ok: false, retryAfterS: 1 });
+    expect(rateLimitLocal(k, 2, 1000, 1000).ok).toBe(true);
+  });
+});
+
+describe("sharedKey", () => {
+  it("keeps the limiter name but stores no address or user id", () => {
+    const k = sharedKey("search:ip:203.0.113.9", SECRET);
+    expect(k.startsWith("search:")).toBe(true);
+    expect(k).not.toContain("203.0.113.9");
+    expect(k.length).toBeLessThanOrEqual(120);
+    expect(sharedKey("search:ip:203.0.113.9", SECRET)).toBe(k);
+    expect(sharedKey("search:ip:203.0.113.10", SECRET)).not.toBe(k);
+    expect(sharedKey("search:ip:203.0.113.9", "t".repeat(32))).not.toBe(k);
+  });
+});
+
+describe("rateLimit (shared store)", () => {
+  it("uses the database count and reset time when the shared store answers", async () => {
+    const { client, calls } = fakeClient([
+      { data: [{ hits: 3, retry_after_ms: 40_000 }], error: null },
+      { data: [{ hits: 4, retry_after_ms: 39_001 }], error: null },
+    ]);
+    expect(await rateLimit("alert:u1", 3, 60_000, client)).toEqual({ ok: true, retryAfterS: 0 });
+    expect(await rateLimit("alert:u1", 3, 60_000, client)).toEqual({ ok: false, retryAfterS: 40 });
+    expect(calls).toHaveLength(2);
+    expect(calls[0].fn).toBe("rate_limit_hit");
+    expect(calls[0].args.p_window_ms).toBe(60_000);
+    expect(String(calls[0].args.p_key)).toMatch(/^alert:/);
+    expect(String(calls[0].args.p_key)).not.toContain("u1");
+  });
+
+  it("another instance's hits count: a fresh process sees the shared total, not its own zero", async () => {
+    const { client } = fakeClient([{ data: [{ hits: 21, retry_after_ms: 500 }], error: null }]);
+    expect(await rateLimit(`search:ip:${Math.random()}`, 20, 60_000, client)).toEqual({ ok: false, retryAfterS: 1 });
+  });
+
+  it("falls back to the per-instance bucket on errors, timeouts or malformed replies, never to no limit", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const key = `fallback:${Math.random()}`;
+    const { client } = fakeClient([
+      { data: null, error: { message: "permission denied" } },
+      new Error("The operation was aborted due to timeout"),
+      { data: [{ hits: "x" }], error: null },
+    ]);
+    expect((await rateLimit(key, 2, 60_000, client)).ok).toBe(true);
+    expect((await rateLimit(key, 2, 60_000, client)).ok).toBe(true);
+    expect((await rateLimit(key, 2, 60_000, client)).ok).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("without a shared store keeps the in-memory behaviour", async () => {
+    const key = `memory:${Math.random()}`;
+    expect((await rateLimit(key, 1, 60_000, null)).ok).toBe(true);
+    expect((await rateLimit(key, 1, 60_000, null)).ok).toBe(false);
+  });
+});

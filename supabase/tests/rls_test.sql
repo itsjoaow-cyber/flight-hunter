@@ -2,7 +2,7 @@
 -- NOT YET EXECUTED: written without a local Postgres available. See HANDOFF.md.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(28);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-4000-8000-00000000000a', 'a@test.local', '{"display_name":"A"}'),
@@ -52,6 +52,11 @@ select throws_ok($$ select count(*) from public.provider_usage $$, '42501', NULL
 select throws_ok(
   $$ insert into public.provider_usage (provider, kind, outcome) values ('serpapi', 'x', 'ok') $$,
   '42501', NULL, 'clients cannot write provider usage');
+select throws_ok($$ select count(*) from public.rate_limits $$, '42501', NULL, 'clients cannot read rate limits');
+select throws_ok(
+  $$ insert into public.rate_limits (key, window_start, hits) values ('search:x', now(), 1) $$,
+  '42501', NULL, 'clients cannot write rate limits');
+select throws_ok($$ select * from public.rate_limit_hit('search:x', 60000) $$, '42501', NULL, 'clients cannot spend or reset rate limits');
 
 -- Price tracking (20261201000001_price_tracking.sql): owner-only, own alert / private search only.
 select pg_temp.login('00000000-0000-4000-8000-00000000000a');

@@ -1,7 +1,7 @@
 # NIP Hunter engineering roadmap
 
 **Version:** 2026-12-04  
-**Repository baseline:** `main` at `f85af85310e8f4bedb61ea80fbb4f0b47fdd1afb` (PR #70)
+**Repository baseline:** use the current `main` commit and exact-head CI linked from each PR; this page is a coordination index, not a branch identity.
 
 This is the shared coordination index for Teams A, B, and C. It stays short. Code, migrations, CI, provider responses, and linked evidence documents are authoritative; this page is not proof that a feature is live.
 
@@ -52,7 +52,7 @@ Use a squash merge, then close the claim, move the evidence to the milestones ta
 
 | Owner | Issue | Scope and affected files | Acceptance criteria | Claimed (ET) | Status |
 | --- | --- | --- | --- | --- | --- |
-| Team B | [#86](https://github.com/itsjoaow-cyber/flight-hunter/issues/86) | Shared provider-budget counter: `supabase/migrations/20261204000001_provider_budget.sql`, `src/lib/usage/ledger.ts` (+test), `supabase/tests/provider_budget_test.sql` | Instances can't jointly exceed daily/monthly budgets; checkout reserve kept; fails closed; seeded from existing spend; clients denied | 2026-12-04 02:20 | PR open; needs independent review (quota/budget) |
+| — | — | No active claim at this snapshot | — | — | — |
 
 A claim must name the owner, affected files, acceptance criteria, and timestamp before editing. Use a `team-a/`, `team-b/`, or `team-c/` branch. Claims expire when their issue closes; refresh an unchanged claim after 24 hours or mark it blocked. A stale claim is not permission to overwrite work—inspect branches and PRs first. Move completed evidence to the table below and close the issue. Use issue comments for parallel status; avoid concurrent edits to this file.
 
@@ -68,12 +68,13 @@ A claim must name the owner, affected files, acceptance criteria, and timestamp 
 | [PR #70](https://github.com/itsjoaow-cyber/flight-hunter/pull/70) | Price coverage preserved through tracking and flexible dates; merged commit passed lint, TypeScript, 235 unit tests, production build, 15/15 browser tests, and production audit with zero vulnerabilities |
 | [Issue #74](https://github.com/itsjoaow-cyber/flight-hunter/issues/74) / [PR #75](https://github.com/itsjoaow-cyber/flight-hunter/pull/75) | Weekend Hunter (`/weekends`): deterministic U.S. federal-holiday long-weekend and weekend planner opening exact-date anywhere searches, with no planner provider calls or prices; Team B. Head `de30e15` passed [CI run 188](https://github.com/itsjoaow-cyber/flight-hunter/actions/runs/47258701417): audit with zero vulnerabilities, lint, TypeScript, 245 unit tests, production build, 16/16 browser tests |
 | [Issue #71](https://github.com/itsjoaow-cyber/flight-hunter/issues/71) / [PR #72](https://github.com/itsjoaow-cyber/flight-hunter/pull/72) | Shared memory and claim protocol; claimed by Team A at 2026-12-03 22:04 EST and completed by this atomic documentation change |
+| [Issue #73](https://github.com/itsjoaow-cyber/flight-hunter/issues/73) / [PR #92](https://github.com/itsjoaow-cyber/flight-hunter/pull/92) | Evidence-safe split-ticket and notable-fare comparisons: exact route/date/party/cabin/currency/market plus compatible freshness, price coverage, and connection-risk scope; Team A |
 
 `supabase test db` was not run for PR #70 because the required owner-controlled Supabase/Docker environment was unavailable. That is an explicit gap, not a pass.
 
 ## Prioritized executable work
 
-1. **Booking and savings evidence:** require compatible price coverage and connection-protection evidence in split-ticket and notable-price comparisons; add negative regression tests.
+1. **Booking and savings evidence:** preserve per-direction connection protection only when authorized provider evidence supports it; never infer protection from itinerary shape.
 2. **Provider reliability:** evaluate and implement one disabled-by-default authorized adapter at a time; preserve exact itinerary, party, cabin, currency, market, freshness, price scope, and seller-handoff boundaries.
 3. **Private-beta infrastructure:** execute RLS tests in an authorized environment; define shared rate-limit/budget state, production configuration, health/rollback, and tenant-isolation evidence.
 4. **Experience and discovery (Team C):** reversible responsive/accessibility improvements with rendered evidence; keep unsupported modules hidden or explicitly unavailable.

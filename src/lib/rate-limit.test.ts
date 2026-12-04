@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rateLimit, rateLimitLocal, sharedKey } from "./rate-limit";
 
@@ -21,6 +21,12 @@ function fakeClient(replies: Reply[]) {
 }
 
 const SECRET = "s".repeat(32);
+const g = globalThis as unknown as { __fhRateWarned?: boolean; __fhRateDb?: unknown };
+beforeEach(() => {
+  // Module state survives between tests; reset it so results don't depend on test order.
+  g.__fhRateWarned = false;
+  g.__fhRateDb = null;
+});
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -54,8 +60,8 @@ describe("rateLimit (shared store)", () => {
       { data: [{ hits: 3, retry_after_ms: 40_000 }], error: null },
       { data: [{ hits: 4, retry_after_ms: 39_001 }], error: null },
     ]);
-    expect(await rateLimit("alert:u1", 3, 60_000, client)).toEqual({ ok: true, retryAfterS: 0 });
-    expect(await rateLimit("alert:u1", 3, 60_000, client)).toEqual({ ok: false, retryAfterS: 40 });
+    expect(await rateLimit("alert:u1", 3, 60_000, { client })).toEqual({ ok: true, retryAfterS: 0 });
+    expect(await rateLimit("alert:u1", 3, 60_000, { client })).toEqual({ ok: false, retryAfterS: 40 });
     expect(calls).toHaveLength(2);
     expect(calls[0].fn).toBe("rate_limit_hit");
     expect(calls[0].args.p_window_ms).toBe(60_000);
@@ -65,7 +71,7 @@ describe("rateLimit (shared store)", () => {
 
   it("another instance's hits count: a fresh process sees the shared total, not its own zero", async () => {
     const { client } = fakeClient([{ data: [{ hits: 21, retry_after_ms: 500 }], error: null }]);
-    expect(await rateLimit(`search:ip:${Math.random()}`, 20, 60_000, client)).toEqual({ ok: false, retryAfterS: 1 });
+    expect(await rateLimit(`search:ip:${Math.random()}`, 20, 60_000, { client })).toEqual({ ok: false, retryAfterS: 1 });
   });
 
   it("falls back to the per-instance bucket on errors, timeouts or malformed replies, never to no limit", async () => {
@@ -76,16 +82,16 @@ describe("rateLimit (shared store)", () => {
       new Error("The operation was aborted due to timeout"),
       { data: [{ hits: "x" }], error: null },
     ]);
-    expect((await rateLimit(key, 2, 60_000, client)).ok).toBe(true);
-    expect((await rateLimit(key, 2, 60_000, client)).ok).toBe(true);
-    expect((await rateLimit(key, 2, 60_000, client)).ok).toBe(false);
+    expect((await rateLimit(key, 2, 60_000, { client })).ok).toBe(true);
+    expect((await rateLimit(key, 2, 60_000, { client })).ok).toBe(true);
+    expect((await rateLimit(key, 2, 60_000, { client })).ok).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("without a shared store keeps the in-memory behaviour", async () => {
     const key = `memory:${Math.random()}`;
-    expect((await rateLimit(key, 1, 60_000, null)).ok).toBe(true);
-    expect((await rateLimit(key, 1, 60_000, null)).ok).toBe(false);
+    expect((await rateLimit(key, 1, 60_000, { client: null })).ok).toBe(true);
+    expect((await rateLimit(key, 1, 60_000, { client: null })).ok).toBe(false);
   });
 
   it("falls back to the per-instance bucket when the shared client cannot be constructed", async () => {
@@ -116,5 +122,36 @@ describe("rateLimit (shared store)", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "key-b");
     await rateLimit(`cache:${Math.random()}`, 5, 60_000);
     expect(createClient).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails closed for site-wide and security buckets when the configured shared store fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const key = `booking-check:all:${Math.random()}`;
+    const { client } = fakeClient([{ data: null, error: { message: "connection refused" } }, new Error("The operation was aborted due to timeout"), { data: [{ hits: "x" }], error: null }]);
+    expect(await rateLimit(key, 60, 60 * 60_000, { client, failClosed: true })).toEqual({ ok: false, retryAfterS: 60 });
+    expect(await rateLimit(key, 60, 60 * 60_000, { client, failClosed: true })).toEqual({ ok: false, retryAfterS: 60 });
+    expect(await rateLimit(key, 60, 10_000, { client, failClosed: true })).toEqual({ ok: false, retryAfterS: 10 });
+    // Recovery: the next answer from the shared store is used again.
+    const ok = fakeClient([{ data: [{ hits: 1, retry_after_ms: 1000 }], error: null }]);
+    expect(await rateLimit(key, 60, 60 * 60_000, { client: ok.client, failClosed: true })).toEqual({ ok: true, retryAfterS: 0 });
+  });
+
+  it("fails closed when the configured shared client cannot be constructed", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "not a url");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+    createClient.mockImplementation(() => {
+      throw new Error("Invalid supabaseUrl");
+    });
+    expect((await rateLimit(`otp:ip:${Math.random()}`, 5, 15 * 60_000, { failClosed: true })).ok).toBe(false);
+  });
+
+  it("keeps fail-closed buckets on the in-memory limiter when no shared store is configured", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    const key = `date-check:all:${Math.random()}`;
+    expect((await rateLimit(key, 2, 60_000, { failClosed: true })).ok).toBe(true);
+    expect((await rateLimit(key, 2, 60_000, { client: null, failClosed: true })).ok).toBe(true);
+    expect((await rateLimit(key, 2, 60_000, { failClosed: true })).ok).toBe(false);
+    expect(createClient).not.toHaveBeenCalled();
   });
 });

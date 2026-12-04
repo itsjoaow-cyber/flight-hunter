@@ -18,6 +18,10 @@ export interface RateResult {
  *
  * Local: otherwise (demo, tests, single instance) an in-memory Map per process. It is also the fallback when the
  * shared store errors or is slow, so a database outage degrades to per-instance limits, never to no limit at all.
+ *
+ * Fail closed: site-wide spend ceilings and security buckets pass `failClosed`. For them a per-instance fallback
+ * would multiply the ceiling by the instance count, so when a configured shared store fails they refuse instead.
+ * Without a configured shared store (local mode) they use the in-memory bucket like everything else.
  */
 const g = globalThis as unknown as {
   __fhRate?: Map<string, { start: number; count: number }>;
@@ -66,11 +70,21 @@ function warnOnce(err: unknown) {
   console.warn("[rate-limit] shared store unavailable; limiting per server instance:", err instanceof Error ? err.message : String(err));
 }
 
+/** Retry hint when a fail-closed bucket refuses because the shared store is unavailable. */
+const FAIL_CLOSED_RETRY_S = 60;
+
+export interface RateLimitOptions {
+  /** Omitted = the configured shared store (if any); `null` = local only. */
+  client?: SupabaseClient | null;
+  /** Refuse (rather than fall back to the per-instance bucket) when a configured shared store fails. */
+  failClosed?: boolean;
+}
+
 /**
- * `client`: omitted = the configured shared store (if any); `null` = local only. The shared client is built inside
- * the try, so a construction failure (bad URL, SDK init error) also falls back to the local bucket instead of rejecting.
+ * The shared client is built inside the try, so a construction failure (bad URL, SDK init error) is handled like any
+ * other shared-store failure instead of rejecting the request.
  */
-export async function rateLimit(key: string, limit: number, windowMs: number, client?: SupabaseClient | null): Promise<RateResult> {
+export async function rateLimit(key: string, limit: number, windowMs: number, { client, failClosed = false }: RateLimitOptions = {}): Promise<RateResult> {
   try {
     const db = client === undefined ? sharedClient() : client;
     if (!db) return rateLimitLocal(key, limit, windowMs);
@@ -86,6 +100,7 @@ export async function rateLimit(key: string, limit: number, windowMs: number, cl
     return hits <= limit ? { ok: true, retryAfterS: 0 } : { ok: false, retryAfterS: Math.max(1, Math.ceil(retryMs / 1000)) };
   } catch (err) {
     warnOnce(err);
+    if (failClosed) return { ok: false, retryAfterS: Math.min(FAIL_CLOSED_RETRY_S, Math.max(1, Math.ceil(windowMs / 1000))) };
     return rateLimitLocal(key, limit, windowMs);
   }
 }

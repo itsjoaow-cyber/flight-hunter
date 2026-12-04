@@ -56,7 +56,7 @@ async function withStore(fn: (store: DataStore, userId: string) => Promise<Actio
 // ------------------------------------------------------------------ auth
 /** Booking checks may use the checkout reserve, so they also have a site-wide ceiling that no set of visitors can exceed. */
 async function bookingCheckAllowed(): Promise<boolean> {
-  return (await limitVisitor("booking-check", 20, 60 * 60_000)).ok && (await rateLimit("booking-check:all", 60, 60 * 60_000)).ok;
+  return (await limitVisitor("booking-check", 20, 60 * 60_000)).ok && (await rateLimit("booking-check:all", 60, 60 * 60_000, { failClosed: true })).ok;
 }
 
 export async function signInDemo(formData: FormData) {
@@ -84,7 +84,7 @@ export async function signInWithEmail(_: ActionState, formData: FormData): Promi
   const email = z.string().trim().email().max(254).safeParse(formData.get("email"));
   if (!email.success) return { error: "Enter a valid email address." };
   // Sign-in throttling is always per address: a session must not open a separate bucket for sending emails.
-  if (!(await rateLimit(`otp:ip:${clientIp(await headers())}`, 5, 15 * 60_000)).ok) return { error: "Too many attempts. Try again in a few minutes." };
+  if (!(await rateLimit(`otp:ip:${clientIp(await headers())}`, 5, 15 * 60_000, { failClosed: true })).ok) return { error: "Too many attempts. Try again in a few minutes." };
   const h = await headers();
   // In production the link target must come from config, never from the request's Host header.
   if (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_SITE_URL) {
@@ -586,7 +586,7 @@ export async function checkDateCells(query: string, cells: { depart: string; ret
   if (!todo.length) return out;
   // Per visitor (signed-in user id when available), plus a site-wide ceiling so no single caller can drain the shared provider budget.
   if (!(await limitVisitor("date-check", 6, 60 * 60_000)).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
-  if (!(await rateLimit("date-check:all", 30, 60 * 60_000)).ok) return { ...out, error: "Date checks are busy right now. Please try again later." };
+  if (!(await rateLimit("date-check:all", 30, 60 * 60_000, { failClosed: true })).ok) return { ...out, error: "Date checks are busy right now. Please try again later." };
   // Validate each pair with the normal search rules (past dates, return after departure, booking horizon).
   const inputs = todo.flatMap((c) => {
     const p = parseSearch({ ...raw, depart: c.depart, return: c.ret ?? "" }, new Date(), airports);

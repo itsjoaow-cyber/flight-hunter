@@ -27,7 +27,7 @@ Claimed 2026-12-03 22:16 EST. Files: `src/lib/weekends.ts`, `src/lib/weekends.te
 
 ### Loading skeletons (issue #82, Team C, 2026-12-04)
 
-Added `loading.tsx` (role=status, spinner, pulse skeletons) for `/saved`, `/groups`, `/groups/[id]`, `/deals/[id]`. Ran: lint clean, typecheck clean, 245/245 unit tests, production build OK. Browser tests and visual checks were NOT run. Next: browser test covering a loading state; mobile visual pass on `/weekends`.
+Added `loading.tsx` (role=status, spinner, pulse skeletons) for `/saved` only. Skeletons for `/groups` (its boundary also wraps `/groups/[id]`), `/groups/[id]` and `/deals/[id]` were removed after CI e2e showed a route-level `loading.tsx` streams HTTP 200 before `notFound()`, breaking the 404 for inaccessible groups; do not re-add without a status-safe approach. Ran: lint clean, typecheck clean, 245/245 unit tests, production build OK. Browser tests and visual checks were NOT run. Next: browser test covering a loading state; mobile visual pass on `/weekends`.
 
 ### Researched or draft — not live
 

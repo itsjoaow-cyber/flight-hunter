@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
+import { resetUsageLedger } from "@/lib/usage/ledger";
 import { mapExploreDestinations, BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
@@ -44,6 +45,9 @@ function stubSerp(...bodies: unknown[]) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  // The in-memory usage ledger is process-wide: without a reset, earlier tests spend the daily
+  // SerpApi budget and a later discovery search is refused (order-dependent failure under shuffle).
+  resetUsageLedger();
 });
 
 describe("SerpApi Google Flights", () => {

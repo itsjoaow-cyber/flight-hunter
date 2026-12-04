@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rateLimit, rateLimitLocal, sharedKey } from "./rate-limit";
 
+const createClient = vi.hoisted(() => vi.fn());
+vi.mock("@supabase/supabase-js", () => ({ createClient }));
+
 type Reply = { data: unknown; error: { message: string } | null } | Error;
 
 /** Minimal stand-in for supabase.rpc(...).abortSignal(...), recording each call. */
@@ -18,7 +21,11 @@ function fakeClient(replies: Reply[]) {
 }
 
 const SECRET = "s".repeat(32);
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  createClient.mockReset();
+});
 
 describe("rateLimitLocal", () => {
   it("blocks after the limit and resets after the window", () => {
@@ -79,5 +86,35 @@ describe("rateLimit (shared store)", () => {
     const key = `memory:${Math.random()}`;
     expect((await rateLimit(key, 1, 60_000, null)).ok).toBe(true);
     expect((await rateLimit(key, 1, 60_000, null)).ok).toBe(false);
+  });
+
+  it("falls back to the per-instance bucket when the shared client cannot be constructed", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "not a url");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+    createClient.mockImplementation(() => {
+      throw new Error("Invalid supabaseUrl");
+    });
+    const key = `init:${Math.random()}`;
+    await expect(rateLimit(key, 1, 60_000)).resolves.toEqual({ ok: true, retryAfterS: 0 });
+    expect((await rateLimit(key, 1, 60_000)).ok).toBe(false);
+    expect(createClient).toHaveBeenCalled();
+  });
+
+  it("rebuilds the cached client when the project URL or service key changes", async () => {
+    const reply = { data: [{ hits: 1, retry_after_ms: 1000 }], error: null };
+    createClient.mockImplementation(() => fakeClient([reply, reply, reply, reply]).client);
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "key-a");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://a.supabase.co");
+    await rateLimit(`cache:${Math.random()}`, 5, 60_000);
+    await rateLimit(`cache:${Math.random()}`, 5, 60_000);
+    expect(createClient).toHaveBeenCalledTimes(1);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://b.supabase.co");
+    await rateLimit(`cache:${Math.random()}`, 5, 60_000);
+    expect(createClient).toHaveBeenCalledTimes(2);
+    expect(createClient.mock.calls[1][0]).toBe("https://b.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "key-b");
+    await rateLimit(`cache:${Math.random()}`, 5, 60_000);
+    expect(createClient).toHaveBeenCalledTimes(3);
   });
 });

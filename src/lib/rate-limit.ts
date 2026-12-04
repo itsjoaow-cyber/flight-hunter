@@ -44,8 +44,11 @@ function sharedClient(): SupabaseClient | null {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const url = supabaseUrl();
   if (!serviceKey || !url) return null;
-  if (g.__fhRateDb?.key !== serviceKey) {
-    g.__fhRateDb = { key: serviceKey, client: createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) };
+  // Both URL and key identify the client, so an environment change never reuses a client for the wrong project.
+  const id = `${url}\n${serviceKey}`;
+  if (g.__fhRateDb?.key !== id) {
+    g.__fhRateDb = null; // if createClient throws, never keep the old project's client
+    g.__fhRateDb = { key: id, client: createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) };
   }
   return g.__fhRateDb.client;
 }
@@ -63,10 +66,15 @@ function warnOnce(err: unknown) {
   console.warn("[rate-limit] shared store unavailable; limiting per server instance:", err instanceof Error ? err.message : String(err));
 }
 
-export async function rateLimit(key: string, limit: number, windowMs: number, client = sharedClient()): Promise<RateResult> {
-  if (!client) return rateLimitLocal(key, limit, windowMs);
+/**
+ * `client`: omitted = the configured shared store (if any); `null` = local only. The shared client is built inside
+ * the try, so a construction failure (bad URL, SDK init error) also falls back to the local bucket instead of rejecting.
+ */
+export async function rateLimit(key: string, limit: number, windowMs: number, client?: SupabaseClient | null): Promise<RateResult> {
   try {
-    const { data, error } = await client
+    const db = client === undefined ? sharedClient() : client;
+    if (!db) return rateLimitLocal(key, limit, windowMs);
+    const { data, error } = await db
       .rpc("rate_limit_hit", { p_key: sharedKey(key), p_window_ms: Math.round(windowMs) })
       .abortSignal(AbortSignal.timeout(SHARED_TIMEOUT_MS));
     if (error) throw new Error(error.message);

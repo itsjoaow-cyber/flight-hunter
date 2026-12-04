@@ -387,7 +387,8 @@ describe("runSearch caching", () => {
     expect(two.deals.map((d) => d.id)).toEqual(["x"]);
   });
 
-  it("doesn't cache a total failure, so a retry asks the provider again", async () => {
+  it("doesn't cache a total failure, so a retry after the short backoff asks the provider again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     let fail = true;
     const a = counted("cd", () => {
       if (fail) throw new ProviderError("unavailable", "cd is temporarily unavailable");
@@ -398,7 +399,9 @@ describe("runSearch caching", () => {
     expect(first.deals).toEqual([]);
     expect(first.coverage[0].status).toBe("failed");
     fail = false;
+    vi.setSystemTime(Date.now() + 15_001);
     const second = await runSearch(q, [a.p]);
+    vi.useRealTimers();
     expect(a.search).toHaveBeenCalledTimes(2);
     expect(second.deals.map((d) => d.id)).toEqual(["ok"]);
   });

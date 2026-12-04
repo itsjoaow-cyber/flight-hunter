@@ -1,13 +1,16 @@
-import type { Deal, SearchInput } from "@/lib/types";
+import type { Deal, PriceCoverage, SearchInput } from "@/lib/types";
+import { connectionProtectionScopeOf, isCurrentQuote, priceCoverageOf } from "./compare";
 
 /** One leg priced as its own one-way ticket. */
 export interface SplitLeg { price: number; carrier?: string; flights: string[]; departDate: string; departTime?: string; origin: string; destination: string; stops: number }
 export interface SplitResult {
   roundTrip: number;
   currency: string;
+  /** Scope shared by every amount in a numeric comparison. Unknown scope never reaches a comparison. */
+  priceCoverage?: PriceCoverage;
   out?: SplitLeg;
   back?: SplitLeg;
-  /** Sum of the two one-way tickets, when both legs were found. */
+  /** Sum of the two one-way tickets, when both comparable legs were found. */
   total?: number;
   /** Round trip minus the two one-ways; positive means two one-ways are cheaper. */
   difference?: number;
@@ -31,19 +34,56 @@ export function oneWayInputs(d: Deal): [SearchInput, SearchInput] | null {
 const leg = (d: Deal): SplitLeg => ({ price: d.priceTotal, carrier: d.carrier, flights: d.flightNumbers ?? [], departDate: d.departDate, departTime: d.departTime, origin: d.origin, destination: d.destination, stops: d.stops });
 
 /**
- * Compares a round trip with the cheapest live one-way tickets for each leg (same currency, party,
- * cabin). Prices are search totals, not checked fares, so the caller must say so.
+ * Compares a current round-trip quote with current one-way quotes for each exact leg. Every amount
+ * must have the same explicit price coverage and connection-risk scope. These remain search quotes,
+ * not seller-confirmed checkout totals, so the caller must say so.
  */
 export function compareSplit(roundTrip: Deal, outs: Deal[], backs: Deal[]): SplitResult {
-  // Never compare against a worse trip: same currency, party and cabin, and no more stops than the round trip.
-  const same = (d: Deal) => d.dataKind === "live" && d.currency === roundTrip.currency && d.adults === roundTrip.adults && d.cabin === roundTrip.cabin && !d.returnDate && d.stops <= roundTrip.stops;
-  const cheapest = (list: Deal[]) => list.filter(same).sort((a, b) => a.priceTotal - b.priceTotal)[0];
+  const result: SplitResult = { roundTrip: roundTrip.priceTotal, currency: roundTrip.currency };
+  if (!isCurrentQuote(roundTrip)) return { ...result, why: "This round-trip price is not a current quote" };
+  const priceCoverage = priceCoverageOf(roundTrip);
+  if (priceCoverage === "unknown") return { ...result, why: "This round-trip price coverage is unknown" };
+
+  const risk = connectionProtectionScopeOf(roundTrip);
+  const sameEvidence = (d: Deal) =>
+    d.dataKind === "live" &&
+    isCurrentQuote(d) &&
+    priceCoverageOf(d) === priceCoverage &&
+    connectionProtectionScopeOf(d) === risk &&
+    d.currency === roundTrip.currency &&
+    d.adults === roundTrip.adults &&
+    d.cabin === roundTrip.cabin &&
+    !d.returnDate &&
+    d.stops <= roundTrip.stops;
+
+  const sameOutbound = (d: Deal) =>
+    sameEvidence(d) &&
+    d.origin === roundTrip.origin &&
+    d.destination === roundTrip.destination &&
+    d.departDate === roundTrip.departDate;
+  const sameReturn = (d: Deal) =>
+    sameEvidence(d) &&
+    d.origin === (roundTrip.returnOrigin ?? roundTrip.destination) &&
+    d.destination === (roundTrip.returnDestination ?? roundTrip.origin) &&
+    d.departDate === roundTrip.returnDate;
+  const cheapest = (list: Deal[], comparable: (d: Deal) => boolean) =>
+    list.filter(comparable).sort((a, b) => a.priceTotal - b.priceTotal)[0];
+
   // The round-trip price belongs to this card's outbound flights, so price those same flights one-way when offered.
   const key = (d: Deal) => (d.flightNumbers ?? []).join("+");
-  const matched = roundTrip.flightNumbers?.length ? outs.filter((d) => same(d) && key(d) === key(roundTrip)).sort((a, b) => a.priceTotal - b.priceTotal)[0] : undefined;
-  const [o, b] = [matched ?? cheapest(outs), cheapest(backs)];
-  const result: SplitResult = { roundTrip: roundTrip.priceTotal, currency: roundTrip.currency };
-  if (!o || !b) return { ...result, why: !o && !b ? "No one-way fares were found for either leg" : `No one-way fare was found for the ${!o ? "outbound" : "return"}` };
+  const matched = roundTrip.flightNumbers?.length
+    ? outs.filter((d) => sameOutbound(d) && key(d) === key(roundTrip)).sort((a, b) => a.priceTotal - b.priceTotal)[0]
+    : undefined;
+  const [o, b] = [matched ?? cheapest(outs, sameOutbound), cheapest(backs, sameReturn)];
+  const comparable = { ...result, priceCoverage };
+  if (!o || !b)
+    return {
+      ...comparable,
+      why: !o && !b
+        ? "No comparable one-way fares were found for either leg"
+        : `No comparable one-way fare was found for the ${!o ? "outbound" : "return"}`,
+    };
+
   const total = o.priceTotal + b.priceTotal;
-  return { ...result, out: leg(o), back: leg(b), total, difference: roundTrip.priceTotal - total, mixedAirlines: Boolean(o.carrier && b.carrier && o.carrier !== b.carrier), sameOutbound: Boolean(matched) };
+  return { ...comparable, out: leg(o), back: leg(b), total, difference: roundTrip.priceTotal - total, mixedAirlines: Boolean(o.carrier && b.carrier && o.carrier !== b.carrier), sameOutbound: Boolean(matched) };
 }

@@ -52,7 +52,7 @@ Use a squash merge, then close the claim, move the evidence to the milestones ta
 
 | Owner | Issue | Scope and affected files | Acceptance criteria | Claimed (ET) | Status |
 | --- | --- | --- | --- | --- | --- |
-| — | — | No active claim at this snapshot | — | — | — |
+| Team B | [#86](https://github.com/itsjoaow-cyber/flight-hunter/issues/86) | Shared provider-budget counter: `supabase/migrations/20261204000001_provider_budget.sql`, `src/lib/usage/ledger.ts` (+test), `supabase/tests/provider_budget_test.sql` | Instances can't jointly exceed daily/monthly budgets; checkout reserve kept; fails closed; seeded from existing spend; clients denied | 2026-12-04 02:20 | PR open; needs independent review (quota/budget) |
 
 A claim must name the owner, affected files, acceptance criteria, and timestamp before editing. Use a `team-a/`, `team-b/`, or `team-c/` branch. Claims expire when their issue closes; refresh an unchanged claim after 24 hours or mark it blocked. A stale claim is not permission to overwrite work—inspect branches and PRs first. Move completed evidence to the table below and close the issue. Use issue comments for parallel status; avoid concurrent edits to this file.
 

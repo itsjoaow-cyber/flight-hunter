@@ -150,3 +150,71 @@ describe("ledger persistence", () => {
     expect(again.summary()[0].month).toBe(1);
   });
 });
+
+describe("shared budget (Supabase counter)", () => {
+  /** Stand-in for provider_budget_reserve: one counter shared by every "instance", same contract as the SQL. */
+  function fakeDb(fail?: string) {
+    const used = { day: 0, month: 0 };
+    const calls: Record<string, unknown>[] = [];
+    const client = {
+      from: () => {
+        throw new Error("budget checks must not read provider_usage");
+      },
+      rpc: async (name: string, args: { p_daily_limit: number | null; p_monthly_limit: number | null }) => {
+        calls.push({ name, ...args });
+        if (fail) return { data: null, error: { message: fail } };
+        if (args.p_daily_limit !== null && used.day >= args.p_daily_limit) return { data: [{ allowed: false, period: "day", used: used.day }], error: null };
+        if (args.p_monthly_limit !== null && used.month >= args.p_monthly_limit) return { data: [{ allowed: false, period: "month", used: used.month }], error: null };
+        used.day++;
+        used.month++;
+        return { data: [{ allowed: true, period: null, used: used.day }], error: null };
+      },
+    };
+    return { client: client as never, used, calls };
+  }
+
+  it("enforces one budget across several server instances", async () => {
+    vi.stubEnv("SERPAPI_DAILY_BUDGET", "3"); // nothing held back for a budget this small
+    const db = fakeDb();
+    const a = new UsageLedger({ client: db.client });
+    const b = new UsageLedger({ client: db.client });
+    const results = await Promise.allSettled([a, b, a, b, a].map((l) => l.reserve("serpapi")));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { message: "daily budget of 3 requests reached" } });
+    expect(db.used.day).toBe(3);
+  });
+
+  it("holds the checkout reserve back from discovery only", async () => {
+    vi.stubEnv("SERPAPI_DAILY_BUDGET", "8");
+    vi.stubEnv("SERPAPI_MONTHLY_BUDGET", "100");
+    const db = fakeDb();
+    const l = new UsageLedger({ client: db.client });
+    await l.reserve("serpapi");
+    await l.reserve("serpapi", new Date(), "checkout");
+    expect(db.calls[0]).toMatchObject({ name: "provider_budget_reserve", p_provider: "serpapi", p_daily_limit: 6, p_monthly_limit: 96 });
+    expect(db.calls[1]).toMatchObject({ p_daily_limit: 8, p_monthly_limit: 100 });
+    db.used.day = 6;
+    await expect(l.reserve("serpapi")).rejects.toMatchObject({ message: "daily budget of 8 requests reached (the last 2 are kept for booking checks)" });
+    await l.reserve("serpapi", new Date(), "checkout");
+  });
+
+  it("names the monthly budget and skips providers without one", async () => {
+    vi.stubEnv("SERPAPI_DAILY_BUDGET", "");
+    vi.stubEnv("SERPAPI_MONTHLY_BUDGET", "2");
+    const db = fakeDb();
+    const l = new UsageLedger({ client: db.client });
+    db.used.month = 2;
+    await expect(l.reserve("serpapi", new Date(), "checkout")).rejects.toMatchObject({ message: "monthly budget of 2 requests reached" });
+    await l.reserve("duffel");
+    expect(db.calls).toHaveLength(1);
+  });
+
+  it("fails closed when the shared counter can't be reached", async () => {
+    const db = fakeDb("function provider_budget_reserve does not exist");
+    (globalThis as unknown as { __fhUsage?: UsageLedger }).__fhUsage = new UsageLedger({ client: db.client });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({}));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(providerFetch(serpUrl("down"), {}, "SerpApi")).rejects.toMatchObject({ kind: "unavailable" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

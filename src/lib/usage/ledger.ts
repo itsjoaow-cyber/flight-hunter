@@ -88,6 +88,7 @@ export const utcMonth = (d: Date) => d.toISOString().slice(0, 7);
 const isSpend = (e: UsageEvent) => !e.deduped && e.outcome !== "budget";
 
 const TABLE = "provider_usage";
+type BudgetClient = Pick<ReturnType<typeof createClient>, "from" | "rpc">;
 const RETAIN_DAYS = 40;
 const REFRESH_MS = 60_000;
 
@@ -99,17 +100,21 @@ export class UsageLedger {
   /** Requests sent but not yet recorded, so concurrent callers can't overshoot a budget. */
   private pending = new Map<string, number>();
 
-  constructor(private opts: { dir?: string; serviceKey?: string; url?: string } = {}) {}
+  /** `client` is for tests: a stand-in for the service-role Supabase client. */
+  constructor(private opts: { dir?: string; serviceKey?: string; url?: string; client?: BudgetClient } = {}) {
+    this.client = opts.client;
+  }
 
   private get file() {
     return this.opts.dir ? path.join(this.opts.dir, "provider-usage.jsonl") : undefined;
   }
 
-  private client?: ReturnType<typeof createClient>;
+  private client?: BudgetClient;
   private warned = false;
   private db() {
     const { url, serviceKey } = this.opts;
-    if (url && serviceKey) this.client ??= createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (this.client) return this.client;
+    if (url && serviceKey) this.client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     else if (process.env.NODE_ENV === "production" && !this.warned) {
       this.warned = true;
       // On serverless hosts the .data file is read-only or per instance, so budgets would reset on every cold start.
@@ -121,7 +126,7 @@ export class UsageLedger {
   /** Loads recent history once; with Supabase, refreshes so several server instances share counts. */
   load(): Promise<void> {
     const db = this.db();
-    // shortcut: with several instances counts converge every REFRESH_MS, so a burst can overshoot slightly; use a DB-side counter if that matters.
+    // With several instances these counts converge every REFRESH_MS. They feed the admin view; budgets use the DB counter (reserve).
     if (this.loaded && !(db && Date.now() - this.loadedAt > REFRESH_MS)) return this.loaded;
     this.loadedAt = Date.now();
     const since = new Date(Date.now() - RETAIN_DAYS * 86_400_000).toISOString();
@@ -161,13 +166,29 @@ export class UsageLedger {
   async reserve(provider: string, now = new Date(), purpose: RequestPurpose = "discovery"): Promise<() => void> {
     const { daily, monthly } = budgetFor(provider);
     if (daily === undefined && monthly === undefined) return () => {};
+    // The reserve never takes more than a quarter of a budget, so a small budget still leaves room to search.
+    const held = (limit: number) => (purpose === "checkout" ? 0 : Math.min(checkoutReserve(provider), Math.floor(limit / 4)));
+    const label = (limit: number) => (held(limit) ? ` (the last ${held(limit)} are kept for booking checks)` : "");
+    const db = this.db();
+    if (db) {
+      // Shared state: one atomic, row-locked counter per provider per UTC day and month, so instances can't overshoot together.
+      // The slot is spent once granted (errors count as spend, as in summary), so there is nothing to release.
+      const { data, error } = await db.rpc("provider_budget_reserve", {
+        p_provider: provider,
+        p_daily_limit: daily === undefined ? null : daily - held(daily),
+        p_monthly_limit: monthly === undefined ? null : monthly - held(monthly),
+      } as never);
+      const row = (Array.isArray(data) ? data[0] : data) as { allowed?: unknown; period?: unknown } | null;
+      if (error || typeof row?.allowed !== "boolean") throw new Error(`provider budget check failed: ${error?.message ?? "unexpected response"}`);
+      if (!row.allowed && row.period === "month" && monthly !== undefined) throw new BudgetError(`monthly budget of ${monthly} requests reached${label(monthly)}`);
+      if (!row.allowed && daily !== undefined) throw new BudgetError(`daily budget of ${daily} requests reached${label(daily)}`);
+      if (!row.allowed) throw new BudgetError("request budget reached");
+      return () => {};
+    }
     await this.load();
     const pending = this.pending.get(provider) ?? 0;
     const s = this.summary(now).find((x) => x.provider === provider);
-    // The reserve never takes more than a quarter of a budget, so a small budget still leaves room to search.
-    const held = (limit: number) => (purpose === "checkout" ? 0 : Math.min(checkoutReserve(provider), Math.floor(limit / 4)));
     const over = (used: number, limit: number) => used + pending >= limit - held(limit);
-    const label = (limit: number) => (held(limit) ? ` (the last ${held(limit)} are kept for booking checks)` : "");
     if (daily !== undefined && over(s?.today ?? 0, daily)) throw new BudgetError(`daily budget of ${daily} requests reached${label(daily)}`);
     if (monthly !== undefined && over(s?.month ?? 0, monthly)) throw new BudgetError(`monthly budget of ${monthly} requests reached${label(monthly)}`);
     this.pending.set(provider, pending + 1);

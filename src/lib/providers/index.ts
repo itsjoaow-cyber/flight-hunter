@@ -61,29 +61,29 @@ interface Fetched {
 }
 
 // shortcut: per-process cache, so each server instance caches separately; move to a shared KV if traffic grows.
-// Holds the in-flight promise so concurrent identical searches share one set of provider calls.
-const g = globalThis as unknown as { __fhFetchCache?: Map<string, { at: number; value: Promise<Fetched> }> };
-const cache = (g.__fhFetchCache ??= new Map());
+// Cached per provider, not per provider set: when one source fails and another succeeds, the next
+// search reuses the good result and retries only the failed source, instead of replaying the partial
+// failure for the whole TTL. Failures are never cached. Holds the in-flight promise so concurrent
+// identical searches share one call per provider.
+const g = globalThis as unknown as { __fhProviderCache?: Map<string, { at: number; value: Promise<Deal[]> }> };
+const cache = (g.__fhProviderCache ??= new Map());
 
 /** Only fields providers actually receive; maxPrice/compareMarket/region are applied (or used) outside the fetch. Key order doesn't matter. */
-function fetchKey(input: SearchInput, providers: FlightProvider[]): string {
+function fetchKey(input: SearchInput, provider: FlightProvider): string {
   const sent = { ...input, maxPrice: undefined, compareMarket: undefined, region: undefined };
-  return JSON.stringify([sent, providers.map((p) => p.id)], Object.keys(sent).sort());
+  return JSON.stringify([sent, provider.id], Object.keys(sent).sort());
 }
 
-function cachedFetch(input: SearchInput, providers: FlightProvider[]): Promise<Fetched> {
-  const key = fetchKey(input, providers);
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+function cachedProviderSearch(input: SearchInput, provider: FlightProvider): Promise<Deal[]> {
+  const key = fetchKey(input, provider);
   const now = Date.now();
+  const hit = cache.get(key);
+  if (hit && now - hit.at < CACHE_TTL_MS) return hit.value;
   for (const [k, v] of cache) if (now - v.at >= CACHE_TTL_MS) cache.delete(k); // keeps the map from growing forever
-  const entry = { at: now, value: fetchDeals(input, providers) };
+  // Promise.resolve().then also turns a synchronous throw into a rejection.
+  const entry = { at: now, value: Promise.resolve().then(() => provider.search(input, AbortSignal.timeout(PROVIDER_TIMEOUT_MS))) };
   cache.set(key, entry);
-  const drop = () => void (cache.get(key) === entry && cache.delete(key));
-  // Don't cache total failures, so a retry actually retries.
-  entry.value.then((f) => {
-    if (!f.deals.length && f.failed.size) drop();
-  }, drop);
+  entry.value.catch(() => void (cache.get(key) === entry && cache.delete(key)));
   return entry.value;
 }
 
@@ -107,7 +107,7 @@ async function fetchDeals(input: SearchInput, providers: FlightProvider[]): Prom
   if (!runnable.length)
     notices.push({ provider: "NIP Hunter", level: "warning", message: "No configured provider supports this combination. Try specific destinations or economy." });
 
-  const settled = await Promise.allSettled(runnable.map((p) => p.search(input, AbortSignal.timeout(PROVIDER_TIMEOUT_MS))));
+  const settled = await Promise.allSettled(runnable.map((p) => cachedProviderSearch(input, p)));
   const deals: Deal[] = [];
   settled.forEach((r, i) => {
     const p = runnable[i];
@@ -128,7 +128,7 @@ async function fetchDeals(input: SearchInput, providers: FlightProvider[]): Prom
 
 export async function runSearch(input: SearchInput, all: FlightProvider[] = REAL_PROVIDERS): Promise<SearchOutcome> {
   const { providers, demo } = activeProviders(all);
-  const fetched = await cachedFetch(input, providers);
+  const fetched = await fetchDeals(input, providers);
   const { runnable, skipped, failed } = fetched;
   const notices = [...fetched.notices];
   let deals = fetched.deals;

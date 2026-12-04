@@ -128,6 +128,16 @@ test.describe("security", () => {
     const robots = await (await request.get("/robots.txt")).text();
     for (const p of ["/search", "/surprise", "/admin/"]) expect(robots).toContain(`Disallow: ${p}`);
   });
+
+  test("health endpoint reports readiness without caching", async ({ request }) => {
+    // The test server is a private demo server (ALLOW_DEMO_AUTH=1, no providers): serving, but in a reduced mode.
+    const res = await request.get("/api/health");
+    expect(res.status()).toBe(200);
+    expect(res.headers()["cache-control"]).toContain("no-store");
+    const body = await res.json();
+    expect(body.status).toBe("degraded");
+    expect(body.checks.find((c: { name: string }) => c.name === "providers")).toMatchObject({ level: "warn" });
+  });
 });
 
 test.describe("Weekend Hunter", () => {

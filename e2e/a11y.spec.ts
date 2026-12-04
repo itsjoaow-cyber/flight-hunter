@@ -10,6 +10,11 @@ const pages: [string, string][] = [
   ["surprise me", "/surprise"],
   ["weekend hunter", "/weekends"],
   ["privacy", "/privacy"],
+  ["login", "/login"],
+  ["public deals", "/public-deals"],
+  ["saved", "/saved"],
+  ["groups", "/groups"],
+  ["join group", "/groups/join"],
   ["not found", "/this-page-does-not-exist"],
 ];
 

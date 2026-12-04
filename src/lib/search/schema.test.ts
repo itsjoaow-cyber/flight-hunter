@@ -24,6 +24,13 @@ describe("parseSearch", () => {
     expect(v.market).toBe("us");
   });
 
+  it("uses plain-language messages for missing origin or destination", () => {
+    const e = errs({ depart: "2026-12-10", return: "2026-12-14" });
+    expect(e.origin).toBe("Choose your departure airport or city");
+    expect(e.to).toBe("Add a destination or choose Anywhere");
+    expect(JSON.stringify(e)).not.toMatch(/expected string|undefined/);
+  });
+
   it("supports anywhere", () => {
     expect(ok({ origin: "LIS", to: "anywhere", depart: "2026-12-10", oneWay: "1" }).destinations).toEqual(["ANY"]);
   });

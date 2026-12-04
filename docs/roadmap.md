@@ -11,7 +11,7 @@ This is the shared coordination index for Teams A, B, and C. It stays short. Cod
 2. Required CI results and reproducible test output for the exact commit.
 3. Current official provider documentation and authorized live responses.
 4. [Security and release audit](AUDIT-2026-12.md) and [provider evidence](inventory-sources.md).
-5. [HANDOFF](../HANDOFF.md) for current-state summary and chronological history.
+5. [HANDOFF](../HANDOFF.md) for the current-state summary and [per-task handoffs](handoffs/README.md) for recent work.
 6. Issues, PR descriptions, and this roadmap for coordination only.
 
 If a summary conflicts with code or evidence, correct the summary in a focused PR.
@@ -46,7 +46,7 @@ Agents merge their own eligible PRs to `main` without routine owner approval. A 
 4. **Independent review is mandatory** (by Team A or a reviewer that did not write the patch) for changes to authentication, authorization (`policy.ts`, RLS migrations), secrets/env handling, provider activation, quota/budget limits, or checkout/booking handoff logic. Docs-only and test-only PRs do not need it.
 5. Nothing needs an owner decision: paid provider activation, billing, production deployment, data deletion, or an irreversible rebrand.
 
-Use a squash merge, then close the claim, move the evidence to the milestones table, and record the merge in `HANDOFF.md`. If a merge is blocked, record the exact technical or permission error in `HANDOFF.md` and move on to other nonoverlapping work. Do not poll while waiting for approval. GitHub branch protection cannot be read or enforced on the current plan (API 403), so this policy is the enforced rule.
+Use a squash merge, then close the claim with a comment linking the merged commit and CI run; the milestones table and `HANDOFF.md` summary are refreshed in the next reconciliation PR. If a merge is blocked by conflicts or failing CI on your own PR, fix it (see `AGENTS.md`, Review queue and conflicts). If it is blocked on review, record the status in your PR's handoff file and an issue comment, then work on unblocking the queue before new work. Do not poll while waiting. GitHub branch protection cannot be read or enforced on the current plan (API 403), so this policy is the enforced rule.
 
 ## Active claims
 
@@ -54,7 +54,7 @@ Use a squash merge, then close the claim, move the evidence to the milestones ta
 | --- | --- | --- | --- | --- | --- |
 | — | — | No active claim at this snapshot | — | — | — |
 
-A claim must name the owner, affected files, acceptance criteria, and timestamp before editing. Use a `team-a/`, `team-b/`, or `team-c/` branch. Claims expire when their issue closes; refresh an unchanged claim after 24 hours or mark it blocked. A stale claim is not permission to overwrite work—inspect branches and PRs first. Move completed evidence to the table below and close the issue. Use issue comments for parallel status; avoid concurrent edits to this file.
+A claim must name the owner, affected files, acceptance criteria, and timestamp before editing. Use a `team-a/`, `team-b/`, or `team-c/` branch. Claims expire when their issue closes; refresh an unchanged claim after 24 hours or mark it blocked. A stale claim is not permission to overwrite work—inspect branches and PRs first. Feature PRs do not edit this table; the claim issue is the live claim, and this table is refreshed in reconciliation PRs. Use issue comments for parallel status.
 
 ## Verified completed milestones
 
@@ -89,4 +89,4 @@ A claim must name the owner, affected files, acceptance criteria, and timestamp 
 
 ## Archive rule
 
-Do not accumulate session diaries here. Keep only active claims, current priorities, blockers, and verified milestones. Preserve detailed historical work in `HANDOFF.md`; close completed claims and link their PR/commit evidence.
+Do not accumulate session diaries here. Keep only active claims, current priorities, blockers, and verified milestones. Detailed work records go in per-task files under `docs/handoffs/`; close completed claims and link their PR/commit evidence.

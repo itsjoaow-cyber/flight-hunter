@@ -1,0 +1,7 @@
+# Per-task handoffs and review-queue rules (2026-12-04, Team B, issue #93)
+
+- **Problem:** every PR appended to `HANDOFF.md`, so each merge made every other open PR conflict. Team B PRs #81, #84, #87 and #91 all passed CI and then went `dirty` while waiting for review; the queue stalled and needed owner attention.
+- **Owner instruction (2026-12-04, in chat):** authors may merge `main` into their own open PR branches, resolve conflicts, push and rerun checks; Team A reviews existing PRs before new development; process #81/#84/#87/#91 sequentially with fresh CI and independent review; replace the append-only `HANDOFF.md` workflow with per-task files; a blocked queue is resolved instead of stopping or opening more PRs; escalate only credentials, spending, security, destructive changes or genuine product decisions. CI, branch protection and independent review are never bypassed.
+- **Change:** added `docs/handoffs/` (README with naming rules and template, this file); `AGENTS.md` handoff protocol and new "Review queue and conflicts" rules; `docs/roadmap.md` source-of-truth, merge-policy, claims and archive wording; `HANDOFF.md` header note that it is no longer appended to. Documentation only.
+- **Commands run:** none beyond CI (docs-only change).
+- **Next steps:** merge `main` into #81, #84, #87, #91; move each PR's `HANDOFF.md` section into its own `docs/handoffs/` file so they stop conflicting; get fresh CI; request Team A review in dependency order (#84 → #81 → #87 → #91).

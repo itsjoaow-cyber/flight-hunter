@@ -29,7 +29,7 @@ Lanes are flexible, not ownership locks. Never take over another team's active P
 
 | Owner | Issue | Scope and affected files | Acceptance criteria | Claimed (ET) | Status |
 | --- | --- | --- | --- | --- | --- |
-| Team A | [#71](https://github.com/itsjoaow-cyber/flight-hunter/issues/71) | Shared memory: `AGENTS.md`, `HANDOFF.md`, `docs/roadmap.md` | Canonical links, claim protocol, current evidence, Team B adoption request, green required checks | 2026-12-03 | In progress |
+| — | — | No active claim at this snapshot | — | — | — |
 
 A claim must name the owner, affected files, acceptance criteria, and timestamp before editing. Use a `team-a/` or `team-b/` branch. Claims expire when their issue closes; refresh an unchanged claim after 24 hours or mark it blocked. A stale claim is not permission to overwrite work—inspect branches and PRs first. Move completed evidence to the table below and close the issue. Use issue comments for parallel status; avoid concurrent edits to this file.
 
@@ -43,6 +43,7 @@ A claim must name the owner, affected files, acceptance criteria, and timestamp 
 | [PR #66](https://github.com/itsjoaow-cyber/flight-hunter/pull/66) | Fare-only/all-in/unknown price coverage contract |
 | [PR #69](https://github.com/itsjoaow-cyber/flight-hunter/pull/69) | Reconciled authoritative handoff |
 | [PR #70](https://github.com/itsjoaow-cyber/flight-hunter/pull/70) | Price coverage preserved through tracking and flexible dates; merged commit passed lint, TypeScript, 235 unit tests, production build, 15/15 browser tests, and production audit with zero vulnerabilities |
+| [Issue #71](https://github.com/itsjoaow-cyber/flight-hunter/issues/71) / [PR #72](https://github.com/itsjoaow-cyber/flight-hunter/pull/72) | Shared memory and claim protocol; claimed by Team A at 2026-12-03 22:04 EST and completed by this atomic documentation change |
 
 `supabase test db` was not run for PR #70 because the required owner-controlled Supabase/Docker environment was unavailable. That is an explicit gap, not a pass.
 

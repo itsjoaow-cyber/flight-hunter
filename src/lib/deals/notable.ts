@@ -12,8 +12,8 @@ function median(xs: number[]): number {
 
 /**
  * Flags fares that are clearly below comparable fares *in the same result set*.
- * Comparable = same route, trip type, currency, data kind, cabin, price evidence, price coverage,
- * and connection-risk scope. With fewer than MIN_SAMPLE comparable fares there is no trustworthy
+ * Comparable = same route, trip type, currency, market, party size, data kind, cabin, price evidence,
+ * price coverage, and connection-risk scope. With fewer than MIN_SAMPLE comparable fares there is no trustworthy
  * baseline, so no claim is made at all. This is not a historical-price claim and the UI must say so.
  */
 export function annotateNotable(deals: Deal[]): Deal[] {
@@ -25,6 +25,8 @@ export function annotateNotable(deals: Deal[]): Deal[] {
       d.destination,
       d.returnDate ? "rt" : "ow",
       d.currency,
+      d.market ?? "us",
+      d.adults,
       d.dataKind,
       d.cabin,
       priceEvidenceOf(d),
@@ -44,7 +46,7 @@ export function annotateNotable(deals: Deal[]): Deal[] {
           percentBelow: Math.round(below * 100),
           baselineMedian: Math.round(m),
           sampleSize: g.length,
-          basis: `${g.length} ${d.returnDate ? "round-trip" : "one-way"} ${d.origin}→${d.destination} fares with matching price and connection evidence returned by this search`,
+          basis: `${g.length} ${d.returnDate ? "round-trip" : "one-way"} ${d.origin}→${d.destination} fares for ${d.adults} traveller${d.adults === 1 ? "" : "s"} with matching market, price, and connection evidence returned by this search`,
         });
     }
   }

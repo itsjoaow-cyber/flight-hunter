@@ -6,6 +6,13 @@ export function connectionProtectionOf(deal: Deal): ConnectionProtection {
   return deal.connectionProtection ?? "unknown";
 }
 
+export type ConnectionProtectionScope = "nonstop" | ConnectionProtection;
+
+/** Comparable connection risk: nonstop needs no protection; connecting trips require explicit provider evidence. */
+export function connectionProtectionScopeOf(deal: Deal): ConnectionProtectionScope {
+  return deal.stops === 0 ? "nonstop" : connectionProtectionOf(deal);
+}
+
 export function hasProtectedConnectionEvidence(deal: Deal): boolean {
   return deal.stops === 0 || connectionProtectionOf(deal) === "protected";
 }

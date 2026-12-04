@@ -52,6 +52,35 @@ describe("notable fares", () => {
     const mixed = [mk("a", 50), mk("b", 100, { currency: "USD" }), mk("c", 100, { dataKind: "cached" }), mk("d", 100), mk("e", 100)];
     expect(annotateNotable(mixed).some((d) => d.notable)).toBe(false);
   });
+
+  it("never mixes price coverage in a notable-fare baseline", () => {
+    const out = annotateNotable([
+      mk("fare-a", 100), mk("fare-b", 100), mk("fare-c", 100), mk("fare-d", 100), mk("fare-e", 100),
+      mk("all-in-lead", 10, { priceCoverage: "all_in" }),
+      mk("unknown-lead", 5, { priceCoverage: "unknown" }),
+    ]);
+    expect(out.every((d) => !d.notable)).toBe(true);
+  });
+
+  it("never mixes connection-risk scopes in a notable-fare baseline", () => {
+    const protectedFare = (id: string, price: number) =>
+      mk(id, price, { stops: 1, connectionProtection: "protected" });
+    const out = annotateNotable([
+      protectedFare("a", 100), protectedFare("b", 100), protectedFare("c", 100),
+      protectedFare("d", 100), protectedFare("e", 100),
+      mk("unknown-lead", 10, { stops: 1, connectionProtection: "unknown" }),
+      mk("self-transfer-lead", 5, { stops: 1, connectionProtection: "self_transfer" }),
+    ]);
+    expect(out.every((d) => !d.notable)).toBe(true);
+  });
+
+  it("never mixes current quotes and observed prices in a notable-fare baseline", () => {
+    const out = annotateNotable([
+      mk("a", 100), mk("b", 100), mk("c", 100), mk("d", 100), mk("e", 100),
+      mk("observed-lead", 10, { priceEvidence: "observed_price" }),
+    ]);
+    expect(out.every((d) => !d.notable)).toBe(true);
+  });
 });
 
 describe("Duffel mapping", () => {

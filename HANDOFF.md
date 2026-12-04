@@ -14,11 +14,17 @@ This section supersedes older status, “work in progress,” branch, port, and 
 - **Surprise Me:** merged price-first worldwide discovery with quota-aware hunt depth, provider/month coverage, explicit demo labels, price ordering, supported trip-length buckets, and handoff into exact search. Explore prices are recently observed discovery leads. Taxes, fees, baggage, fare rules, availability, and final payable totals are unconfirmed until the exact itinerary is freshly checked.
 - **Stabilization:** production demo-auth safeguards, same-origin return-path validation, stable production secret requirements, log redaction, trusted visitor identity, provider-budget checkout reserve, crawler/prefetch protection, impossible-date validation, equal-source date comparisons, corrected price wording, and Playwright desktop/mobile coverage.
 - **Tracking evidence:** PR #70 (`f85af85`) preserves `all_in`, `fare_only`, and `unknown` coverage through price history, alerts, notifications, and flexible-date memory, and prevents cross-scope savings and target claims.
+- **Savings evidence:** issue #73 / PR #76 requires exact route/date/party/cabin/currency/market, current quotes, matching explicit price coverage, and matching connection-risk scope before comparing a round trip with two one-way fares. Notable-price baselines now also separate party, market, price evidence, price coverage, and connection risk. Unknown price coverage cannot produce a split-ticket savings claim.
+- **Weekend Hunter:** issue #74 / PR #75 adds `/weekends`, a deterministic planner for upcoming U.S. federal-holiday long weekends (observed-day rules computed) and the next six ordinary weekends. Each one shows the best exact trip windows for 0, 1 or 2 weekdays off; the counts include travel days. With an airport selected, each window opens the existing exact-date `to=ANY` search, one user-initiated cached request. The planner makes no provider calls and shows no prices. Other countries' holidays and employer calendars are not covered.
 - **Presentation:** NIP Hunter brand system is active. Surprise Me destination cards now resolve to a place-relevant licensed photo with attribution or an explicit global fallback.
 
 ### Verified baseline
 
-Current `main` passed lint and TypeScript, **235 unit tests**, the production build, **15/15 Playwright browser tests on a clean rerun**, and a production dependency audit with zero vulnerabilities. The first browser run had one unrelated account-permission test pass on retry; the clean rerun passed all 15 without retry. Treat future branch-local counts as branch evidence until merged and rechecked.
+The PR #76 merge candidate passed the production dependency audit with zero vulnerabilities, lint, TypeScript, **252 unit tests** in 30 files, the production build, and **16/16 Playwright browser tests** (desktop and mobile). PR #75's previous baseline was 245 unit and 16 browser tests. Exact head and CI-run evidence are recorded on PR #76; treat future branch-local counts as branch evidence until merged and rechecked.
+
+### Weekend Hunter delivery record (issue #74, PR #75, Team B)
+
+Claimed 2026-12-03 22:16 EST. Files: `src/lib/weekends.ts`, `src/lib/weekends.test.ts`, `src/app/weekends/page.tsx`, `src/components/weekends.tsx`, `src/app/page.tsx`, `e2e/core.spec.ts`, `e2e/mobile.spec.ts`. Evidence: CI run 188 (above). Before CI, the branch also passed `npm run check`, 16/16 Playwright locally (using the container's preinstalled Chromium through an uncommitted `executablePath` override), and `npm audit --omit=dev`. Desktop 1280px and Pixel 7 renders were reviewed. Team A review on PR #75 asked for post-merge documentation and bounded coverage copy, and both are applied. Not run: `supabase test db` (no data-access change). Next: market-specific holiday calendars; a multi-weekend hunt only with an explicit per-hunt request budget like Surprise Me depth.
 
 ### Researched or draft — not live
 
@@ -36,7 +42,7 @@ Current `main` passed lint and TypeScript, **235 unit tests**, the production bu
 
 ### Next safe priorities
 
-1. Close the remaining downstream evidence gaps in split-ticket and notable-price comparisons; do not compare different price coverage or protection scopes.
+1. Extend per-direction connection evidence only when authorized providers supply it; do not infer return-leg protection from aggregate fields.
 2. Evaluate future providers one at a time against current official authentication, licensing, coverage, price-scope, connection-protection, itinerary, expiry, and seller-handoff requirements.
 3. Run Supabase RLS tests and complete production host/shared-state prerequisites when owner-controlled infrastructure is available.
 4. Improve the established design with rendered responsive/accessibility evidence while keeping unavailable modules hidden or clearly labeled.

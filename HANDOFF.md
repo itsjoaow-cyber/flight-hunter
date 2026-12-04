@@ -2,7 +2,7 @@
 
 ## Start here — authoritative current state (2026-12-03)
 
-This section supersedes older status, “work in progress,” branch, port, and next-step statements below. The remainder is retained as a chronological engineering record.
+This section supersedes older status, “work in progress,” branch, port, and next-step statements below. The remainder is retained as a chronological engineering record. Use [`docs/roadmap.md`](docs/roadmap.md) for current task claims, team lanes, blockers, and next executable work.
 
 ### Merged on `main`
 
@@ -13,11 +13,12 @@ This section supersedes older status, “work in progress,” branch, port, and 
 - **Skyscanner boundary:** researched only. Live Prices access requires partnership approval and credentials; it is not enabled and no inventory or checkout from Skyscanner is claimed.
 - **Surprise Me:** merged price-first worldwide discovery with quota-aware hunt depth, provider/month coverage, explicit demo labels, price ordering, supported trip-length buckets, and handoff into exact search. Explore prices are recently observed discovery leads. Taxes, fees, baggage, fare rules, availability, and final payable totals are unconfirmed until the exact itinerary is freshly checked.
 - **Stabilization:** production demo-auth safeguards, same-origin return-path validation, stable production secret requirements, log redaction, trusted visitor identity, provider-budget checkout reserve, crawler/prefetch protection, impossible-date validation, equal-source date comparisons, corrected price wording, and Playwright desktop/mobile coverage.
+- **Tracking evidence:** PR #70 (`f85af85`) preserves `all_in`, `fare_only`, and `unknown` coverage through price history, alerts, notifications, and flexible-date memory, and prevents cross-scope savings and target claims.
 - **Presentation:** NIP Hunter brand system is active. Surprise Me destination cards now resolve to a place-relevant licensed photo with attribution or an explicit global fallback.
 
 ### Verified baseline
 
-Current `main` passed lint and TypeScript, **228 unit tests**, the production build, **15/15 Playwright browser tests on a clean rerun**, and a production dependency audit with zero vulnerabilities. The first browser run had one unrelated account-permission test pass on retry; the clean rerun passed all 15 without retry. Treat future branch-local counts as branch evidence until merged and rechecked.
+Current `main` passed lint and TypeScript, **235 unit tests**, the production build, **15/15 Playwright browser tests on a clean rerun**, and a production dependency audit with zero vulnerabilities. The first browser run had one unrelated account-permission test pass on retry; the clean rerun passed all 15 without retry. Treat future branch-local counts as branch evidence until merged and rechecked.
 
 ### Researched or draft — not live
 
@@ -31,14 +32,14 @@ Current `main` passed lint and TypeScript, **228 unit tests**, the production bu
 - Run Supabase RLS tests against a real configured database; they have not been executed.
 - Define the production host, trusted client-address header, `APP_SECRET`, `NEXT_PUBLIC_SITE_URL`, and shared rate-limit/budget state before multi-instance deployment.
 - Provider activation, billing, and any live smoke-test budget require owner approval.
-- The cinematic NIP Hunter redesign remains on a separate feature branch and **must not merge without João approving an actual preview and screenshots**. NIP Hunter is a working brand pending trademark and domain clearance.
+- Routine reversible design improvements may proceed with rendered desktop/mobile, accessibility, and regression evidence. A major rebrand or irreversible change still requires owner approval. NIP Hunter remains a working brand pending trademark and domain clearance.
 
 ### Next safe priorities
 
-1. Keep provider-independent evidence contracts and tests moving while live access is pending.
+1. Close the remaining downstream evidence gaps in split-ticket and notable-price comparisons; do not compare different price coverage or protection scopes.
 2. Evaluate future providers one at a time against current official authentication, licensing, coverage, price-scope, connection-protection, itinerary, expiry, and seller-handoff requirements.
 3. Run Supabase RLS tests and complete production host/shared-state prerequisites when owner-controlled infrastructure is available.
-4. Preserve the redesign approval gate and keep unavailable modules hidden or clearly labeled.
+4. Improve the established design with rendered responsive/accessibility evidence while keeping unavailable modules hidden or clearly labeled.
 
 ---
 

@@ -1,5 +1,5 @@
 import type { Deal } from "@/lib/types";
-import { hasPriceEvidence } from "./compare";
+import { connectionProtectionScopeOf, hasPriceEvidence, priceCoverageOf, priceEvidenceOf } from "./compare";
 
 export const MIN_SAMPLE = 5;
 export const NOTABLE_THRESHOLD = 0.15;
@@ -12,15 +12,25 @@ function median(xs: number[]): number {
 
 /**
  * Flags fares that are clearly below comparable fares *in the same result set*.
- * Comparable = same route, trip type, currency and data kind. With fewer than MIN_SAMPLE
- * comparable fares there is no trustworthy baseline, so no claim is made at all.
- * This is not a historical-price claim and the UI must say so.
+ * Comparable = same route, trip type, currency, data kind, cabin, price evidence, price coverage,
+ * and connection-risk scope. With fewer than MIN_SAMPLE comparable fares there is no trustworthy
+ * baseline, so no claim is made at all. This is not a historical-price claim and the UI must say so.
  */
 export function annotateNotable(deals: Deal[]): Deal[] {
   const groups = new Map<string, Deal[]>();
   for (const d of deals) {
     if (!hasPriceEvidence(d)) continue;
-    const k = [d.origin, d.destination, d.returnDate ? "rt" : "ow", d.currency, d.dataKind, d.cabin].join("|");
+    const k = [
+      d.origin,
+      d.destination,
+      d.returnDate ? "rt" : "ow",
+      d.currency,
+      d.dataKind,
+      d.cabin,
+      priceEvidenceOf(d),
+      priceCoverageOf(d),
+      connectionProtectionScopeOf(d),
+    ].join("|");
     groups.set(k, [...(groups.get(k) ?? []), d]);
   }
   const notable = new Map<string, Deal["notable"]>();
@@ -34,7 +44,7 @@ export function annotateNotable(deals: Deal[]): Deal[] {
           percentBelow: Math.round(below * 100),
           baselineMedian: Math.round(m),
           sampleSize: g.length,
-          basis: `${g.length} ${d.returnDate ? "round-trip" : "one-way"} ${d.origin}→${d.destination} fares returned by this search`,
+          basis: `${g.length} ${d.returnDate ? "round-trip" : "one-way"} ${d.origin}→${d.destination} fares with matching price and connection evidence returned by this search`,
         });
     }
   }

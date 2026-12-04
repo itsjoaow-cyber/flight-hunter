@@ -430,3 +430,9 @@ Owner instruction: Team A = OpenAI (architecture, security, targeted reviews; ev
 - Commands run: `npm run check` (passed), `npm test` 245/245. Browser-verified with temporary throwing routes (removed, not committed): root and `/search` boundaries render at 1080px and 375px, Try again re-runs the segment, Edit search links to `/`. CI run on head 1e84b7f green. Not run: screen-reader or automated a11y tooling.
 - Standing owner authorization (2026-12-04): Team C may squash-merge its own low-risk PRs under the roadmap merge policy, must follow the claim protocol before starting work, continues the backlog without asking permission, and escalates only blockers, security, spending, destructive or major architectural decisions.
 - Next Team C priority: add `loading.tsx` for `/weekends`, `/saved`, `/groups` if missing, and a rendered mobile check of error/unavailable-provider states.
+
+## Evidence-safe savings comparisons (2026-12-04, Team A)
+- Issue #73 / PR #92 requires live current quotes with the same explicit price-coverage, connection-risk, market, party, cabin, currency, route, and date scope before split-ticket savings are calculated. Notable-fare medians now use the same evidence boundaries.
+- Fare-only and all-in UI copy is explicit; separate-ticket protection remains a warning, not a booking claim. Negative regressions cover mixed/unknown evidence, wrong route, party, and market inputs.
+- PR #76 was closed unmerged after concurrent Team B/C merges advanced `main`; PR #92 preserves the reviewed fixes on current `main` without rewriting history. Merge requires exact-head CI and final independent review; the PR and merged commit are authoritative for results.
+- Next reliability gap: represent per-direction protection only when authorized provider evidence supports it; do not infer it from itinerary shape.

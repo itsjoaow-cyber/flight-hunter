@@ -14,11 +14,16 @@ This section supersedes older status, “work in progress,” branch, port, and 
 - **Surprise Me:** merged price-first worldwide discovery with quota-aware hunt depth, provider/month coverage, explicit demo labels, price ordering, supported trip-length buckets, and handoff into exact search. Explore prices are recently observed discovery leads. Taxes, fees, baggage, fare rules, availability, and final payable totals are unconfirmed until the exact itinerary is freshly checked.
 - **Stabilization:** production demo-auth safeguards, same-origin return-path validation, stable production secret requirements, log redaction, trusted visitor identity, provider-budget checkout reserve, crawler/prefetch protection, impossible-date validation, equal-source date comparisons, corrected price wording, and Playwright desktop/mobile coverage.
 - **Tracking evidence:** PR #70 (`f85af85`) preserves `all_in`, `fare_only`, and `unknown` coverage through price history, alerts, notifications, and flexible-date memory, and prevents cross-scope savings and target claims.
+- **Weekend Hunter:** issue #74 / PR #75 adds `/weekends`, a deterministic planner for upcoming U.S. federal-holiday long weekends (observed-day rules computed) and the next six ordinary weekends. Each one shows the best exact trip windows for 0, 1 or 2 weekdays off; the counts include travel days. With an airport selected, each window opens the existing exact-date `to=ANY` search, one user-initiated cached request. The planner makes no provider calls and shows no prices. Other countries' holidays and employer calendars are not covered.
 - **Presentation:** NIP Hunter brand system is active. Surprise Me destination cards now resolve to a place-relevant licensed photo with attribution or an explicit global fallback.
 
 ### Verified baseline
 
-Current `main` passed lint and TypeScript, **235 unit tests**, the production build, **15/15 Playwright browser tests on a clean rerun**, and a production dependency audit with zero vulnerabilities. The first browser run had one unrelated account-permission test pass on retry; the clean rerun passed all 15 without retry. Treat future branch-local counts as branch evidence until merged and rechecked.
+PR #75 head `de30e15` passed [CI run 188](https://github.com/itsjoaow-cyber/flight-hunter/actions/runs/47258701417): production dependency audit with zero vulnerabilities, lint, TypeScript, **245 unit tests** in 30 files, the production build, and **16/16 Playwright browser tests** (desktop and mobile). The previous baseline (PR #70) was 235 unit and 15 browser tests. Treat future branch-local counts as branch evidence until merged and rechecked.
+
+### Weekend Hunter delivery record (issue #74, PR #75, Team B)
+
+Claimed 2026-12-03 22:16 EST. Files: `src/lib/weekends.ts`, `src/lib/weekends.test.ts`, `src/app/weekends/page.tsx`, `src/components/weekends.tsx`, `src/app/page.tsx`, `e2e/core.spec.ts`, `e2e/mobile.spec.ts`. Evidence: CI run 188 (above). Before CI, the branch also passed `npm run check`, 16/16 Playwright locally (using the container's preinstalled Chromium through an uncommitted `executablePath` override), and `npm audit --omit=dev`. Desktop 1280px and Pixel 7 renders were reviewed. Team A review on PR #75 asked for post-merge documentation and bounded coverage copy, and both are applied. Not run: `supabase test db` (no data-access change). Next: market-specific holiday calendars; a multi-weekend hunt only with an explicit per-hunt request budget like Surprise Me depth.
 
 ### Researched or draft — not live
 

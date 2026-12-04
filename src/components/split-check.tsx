@@ -61,12 +61,14 @@ export function SplitCheck({ token }: { token: string }) {
               </p>
               {r.difference! > 0 && (
                 <Notice tone="warning">
-                  Separate tickets are two bookings{r.mixedAirlines ? " on different airlines" : ""}: if one flight is delayed or cancelled the other airline owes you nothing, changes and refunds are handled per ticket, and bag fees may apply twice. Check each ticket&apos;s price before booking.
+                  Separate tickets are two bookings{r.mixedAirlines ? " on different airlines" : ""}: if one flight is delayed or cancelled the other airline owes you nothing, and changes, refunds, fees, and baggage are handled per ticket. Check each ticket&apos;s price before booking.
                 </Notice>
               )}
               <p className="text-xs text-muted">
                 {r.out!.flights.length && !r.sameOutbound ? "The outbound ticket is a different flight from this card's (its own flights weren't offered one-way). " : ""}
-                Party totals for the same airports, dates and cabin, no more stops than this trip, from Google Flights search results, before bags. Not yet re-checked with the airlines.
+                {r.priceCoverage === "all_in"
+                  ? "Comparable all-in party totals including known mandatory charges and the requested baggage"
+                  : "Comparable party fare totals; bags and extras may cost more"} for the same airports, dates, cabin, price evidence, and connection-risk scope, with no more stops than this trip. Current Google Flights search quotes, not yet re-checked with the airlines.
               </p>
             </>
           )}

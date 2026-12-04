@@ -15,7 +15,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Start with these concise, canonical documents. Code, CI, and provider responses are evidence; summaries are navigation, not proof.
 
 - [`docs/roadmap.md`](docs/roadmap.md): current priorities, team lanes, active claims, blockers, and completion evidence.
-- [`HANDOFF.md`](HANDOFF.md): authoritative current product state plus chronological engineering history.
+- [`HANDOFF.md`](HANDOFF.md): current product state summary plus frozen history (feature PRs do not edit it).
+- [`docs/handoffs/`](docs/handoffs/README.md): one handoff file per task/PR; read the newest ones for recent work.
 - [`docs/AUDIT-2026-12.md`](docs/AUDIT-2026-12.md): security, release-readiness, and remediation evidence.
 - [`docs/decisions.md`](docs/decisions.md): durable product and engineering decisions with evidence links.
 - [`docs/inventory-sources.md`](docs/inventory-sources.md): provider access, licensing, cost, and activation boundaries.
@@ -31,8 +32,17 @@ Before editing, inspect open issues, PRs, recent branches, and the active-claims
 Priorities, suspensions/deferrals, and resource rules are in [`docs/roadmap.md`](docs/roadmap.md#team-lanes). One focused task per session; exit if no meaningful unclaimed work exists.
 
 ## Handoff protocol (mandatory)
-1. At session start: read this file and `HANDOFF.md`, then run `git status`. Never overwrite or revert uncommitted work you didn't make; ask or work around it.
-2. Before stopping: update `HANDOFF.md` with what you implemented, files changed, decisions/assumptions, commands run with **actual** results, known issues, and exact next steps. Never claim a test/command passed unless you ran it.
+1. At session start: read this file, `HANDOFF.md` (current state) and the newest files in `docs/handoffs/`, then run `git status`. Never overwrite or revert uncommitted work you didn't make; ask or work around it.
+2. Before stopping: write or update **your own** handoff file `docs/handoffs/YYYY-MM-DD-team-<x>-<issue>-<slug>.md` (template in `docs/handoffs/README.md`) with what you implemented, files changed, decisions/assumptions, commands run with **actual** results, known issues, and exact next steps. Never claim a test/command passed unless you ran it.
+3. Do not append to `HANDOFF.md` or edit another PR's handoff file. `HANDOFF.md` and the `docs/roadmap.md` tables change only in a dedicated docs-only reconciliation PR (one open at a time) that folds merged handoff files into the summary.
+
+## Review queue and conflicts (owner rules, 2026-12-04, permanent)
+- **Review before building.** Team A reviews existing open PRs (oldest and dependency-first) before starting new development. Any team may review another team's PR; the author's own team never counts as the independent reviewer.
+- **Authors keep their PRs mergeable.** A team may merge `main` into its own open PR branches, resolve conflicts, push the fix, and rerun required CI without asking the owner. Use merge commits, never force-push or rewrite history, and never push to another team's branch (comment on its issue instead). Moving a PR's `HANDOFF.md` notes into its own handoff file is a routine conflict fix.
+- **A blocked queue comes first.** If your team has 3 or more open PRs waiting on review, or any of them is conflicted or red, fix those (resolve conflicts, address review comments, split oversized PRs, post focused pre-review notes) before opening new PRs. Do not stop and wait for the owner, and do not keep generating PRs into a stalled queue.
+- **Dependencies are explicit.** A PR that depends on another states it in its body; merge in dependency order and refresh dependants from `main` after each merge.
+- **Never bypass gates.** Fresh required CI on the exact head and the independent review required by the roadmap merge policy are always needed. Never skip, disable or weaken tests or CI, never use admin overrides, and never merge your own PR on your own review when the policy requires independent review.
+- **Escalate only** when credentials, spending, security incidents, destructive changes, production deployment, or genuine product decisions need the owner. Routine git conflicts, rebases, and agent coordination never need owner approval.
 
 ## Commands
 - `npm run dev`: dev server at http://localhost:3000 (demo mode with no env vars)

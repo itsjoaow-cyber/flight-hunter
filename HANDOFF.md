@@ -29,6 +29,10 @@ Claimed 2026-12-03 22:16 EST. Files: `src/lib/weekends.ts`, `src/lib/weekends.te
 
 Claimed 2026-12-04 (ET). Added `@axe-core/playwright` (dev dependency) and `e2e/a11y.spec.ts`: axe WCAG 2.0/2.1 A/AA scan of home, exact search, Surprise Me, Weekend Hunter, privacy and not-found, run in both the desktop and Pixel 7 projects (`playwright.config.ts` mobile `testMatch` now includes `a11y.spec.ts`); fails on serious/critical violations. First run found one real violation on every page: the header logo link's `aria-label="NIP Hunter home"` did not match its visible text (label-content-name-mismatch); the label was removed so the logo's own accessible name ("NIP Hunter") is used. Local results: `npm run check` passed (245 unit tests); full Playwright 28/28 (desktop + mobile) using the container Chromium via an uncommitted `executablePath` override. Not covered: manual screen-reader/keyboard review, moderate/minor axe findings, pages needing sign-in or provider data. Next: extend scans to signed-in pages (saved, groups) and result states with open dialogs/menus; review color contrast on moderate findings.
 
+### Loading skeletons (issue #82, Team C, 2026-12-04)
+
+Added `loading.tsx` (role=status, spinner, pulse skeletons) for `/saved` only. Skeletons for `/groups` (its boundary also wraps `/groups/[id]`), `/groups/[id]` and `/deals/[id]` were removed after CI e2e showed a route-level `loading.tsx` streams HTTP 200 before `notFound()`, breaking the 404 for inaccessible groups; do not re-add without a status-safe approach. Ran: lint clean, typecheck clean, 245/245 unit tests, production build OK. Browser tests and visual checks were NOT run. Next: browser test covering a loading state; mobile visual pass on `/weekends`.
+
 ### Researched or draft — not live
 
 - PRs #48 and #49 were closed without merge. Their stale/synthetic provider evidence does not establish licensed inventory, live authentication, exact-itinerary coverage, or seller-confirmed checkout.
@@ -434,3 +438,9 @@ Owner instruction: Team A = OpenAI (architecture, security, targeted reviews; ev
 - Commands run: `npm run check` (passed), `npm test` 245/245. Browser-verified with temporary throwing routes (removed, not committed): root and `/search` boundaries render at 1080px and 375px, Try again re-runs the segment, Edit search links to `/`. CI run on head 1e84b7f green. Not run: screen-reader or automated a11y tooling.
 - Standing owner authorization (2026-12-04): Team C may squash-merge its own low-risk PRs under the roadmap merge policy, must follow the claim protocol before starting work, continues the backlog without asking permission, and escalates only blockers, security, spending, destructive or major architectural decisions.
 - Next Team C priority: add `loading.tsx` for `/weekends`, `/saved`, `/groups` if missing, and a rendered mobile check of error/unavailable-provider states.
+
+## Evidence-safe savings comparisons (2026-12-04, Team A)
+- Issue #73 / PR #92 requires live current quotes with the same explicit price-coverage, connection-risk, market, party, cabin, currency, route, and date scope before split-ticket savings are calculated. Notable-fare medians now use the same evidence boundaries.
+- Fare-only and all-in UI copy is explicit; separate-ticket protection remains a warning, not a booking claim. Negative regressions cover mixed/unknown evidence, wrong route, party, and market inputs.
+- PR #76 was closed unmerged after concurrent Team B/C merges advanced `main`; PR #92 preserves the reviewed fixes on current `main` without rewriting history. Merge requires exact-head CI and final independent review; the PR and merged commit are authoritative for results.
+- Next reliability gap: represent per-direction protection only when authorized provider evidence supports it; do not infer it from itinerary shape.

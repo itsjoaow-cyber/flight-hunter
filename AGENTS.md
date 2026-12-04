@@ -17,6 +17,7 @@ Start with these concise, canonical documents. Code, CI, and provider responses 
 - [`docs/roadmap.md`](docs/roadmap.md): current priorities, team lanes, active claims, blockers, and completion evidence.
 - [`HANDOFF.md`](HANDOFF.md): authoritative current product state plus chronological engineering history.
 - [`docs/AUDIT-2026-12.md`](docs/AUDIT-2026-12.md): security, release-readiness, and remediation evidence.
+- [`docs/decisions.md`](docs/decisions.md): durable product and engineering decisions with evidence links.
 - [`docs/inventory-sources.md`](docs/inventory-sources.md): provider access, licensing, cost, and activation boundaries.
 - This file's architecture rules are the architecture entrypoint; follow linked domain docs before changing those areas.
 

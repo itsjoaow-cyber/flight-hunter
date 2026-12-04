@@ -23,7 +23,8 @@ export function annotateNotable(deals: Deal[]): Deal[] {
     const k = [
       d.origin,
       d.destination,
-      d.returnDate ? "rt" : "ow",
+      d.departDate,
+      d.returnDate ?? "ow",
       d.currency,
       d.market ?? "us",
       d.adults,

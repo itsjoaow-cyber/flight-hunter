@@ -40,7 +40,7 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
     const { searched, remaining } = huntInputs(p);
     const live = serpapiProvider.configured();
     // Each searched month may be a paid request: count months, per visitor and site-wide, on top of the provider's daily budget.
-    const limit = [await limitVisitor("search", 20, 60_000), ...(await Promise.all(searched.map(() => limitVisitor("surprise", 8, 60 * 60_000)))), ...searched.map(() => rateLimit("surprise:all", 30, 60 * 60_000))].find((l) => !l.ok) ?? { ok: true, retryAfterS: 0 };
+    const limit = [await limitVisitor("search", 20, 60_000), ...(await Promise.all(searched.map(() => limitVisitor("surprise", 8, 60 * 60_000)))), ...(await Promise.all(searched.map(() => rateLimit("surprise:all", 30, 60 * 60_000, { failClosed: true }))))].find((l) => !l.ok) ?? { ok: true, retryAfterS: 0 };
     const { lists, errors, fresh, reused } = !limit.ok
       ? { lists: [] as ExploreLead[][], errors: [] as string[], fresh: 0, reused: 0 }
       : live ? await hunt(searched) : { lists: [sampleLeads(p)], errors: [], fresh: 0, reused: 0 };

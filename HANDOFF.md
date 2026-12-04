@@ -427,5 +427,6 @@ Owner instruction: Team A = OpenAI (architecture, security, targeted reviews; ev
 
 ## Error-state hardening (2026-12-04, Team C)
 - Root `error.tsx` now calls `retry()` (this Next version's re-fetching recovery; `reset()` only re-renders the stale error). Added `src/app/search/error.tsx` ("We couldn't load fares", Try again + Edit search, states no prices were shown) and `src/app/global-error.tsx` (root-layout failure, self-contained navy/cyan document, no app CSS dependency).
-- Commands run: `npm run check` (lint, typecheck, build passed), `npm test` 245/245 passed. Not run: browser tests, visual check of the error screens (no automated test forces a thrown error), a11y tooling.
+- Commands run: `npm run check` (passed), `npm test` 245/245. Browser-verified with temporary throwing routes (removed, not committed): root and `/search` boundaries render at 1080px and 375px, Try again re-runs the segment, Edit search links to `/`. CI run on head 1e84b7f green. Not run: screen-reader or automated a11y tooling.
+- Standing owner authorization (2026-12-04): Team C may squash-merge its own low-risk PRs under the roadmap merge policy, must follow the claim protocol before starting work, continues the backlog without asking permission, and escalates only blockers, security, spending, destructive or major architectural decisions.
 - Next Team C priority: add `loading.tsx` for `/weekends`, `/saved`, `/groups` if missing, and a rendered mobile check of error/unavailable-provider states.

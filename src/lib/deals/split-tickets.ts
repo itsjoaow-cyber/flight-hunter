@@ -51,6 +51,7 @@ export function compareSplit(roundTrip: Deal, outs: Deal[], backs: Deal[]): Spli
     priceCoverageOf(d) === priceCoverage &&
     connectionProtectionScopeOf(d) === risk &&
     d.currency === roundTrip.currency &&
+    (d.market ?? "us") === (roundTrip.market ?? "us") &&
     d.adults === roundTrip.adults &&
     d.cabin === roundTrip.cabin &&
     !d.returnDate &&

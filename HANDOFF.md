@@ -25,6 +25,10 @@ PR #75 head `de30e15` passed [CI run 188](https://github.com/itsjoaow-cyber/flig
 
 Claimed 2026-12-03 22:16 EST. Files: `src/lib/weekends.ts`, `src/lib/weekends.test.ts`, `src/app/weekends/page.tsx`, `src/components/weekends.tsx`, `src/app/page.tsx`, `e2e/core.spec.ts`, `e2e/mobile.spec.ts`. Evidence: CI run 188 (above). Before CI, the branch also passed `npm run check`, 16/16 Playwright locally (using the container's preinstalled Chromium through an uncommitted `executablePath` override), and `npm audit --omit=dev`. Desktop 1280px and Pixel 7 renders were reviewed. Team A review on PR #75 asked for post-merge documentation and bounded coverage copy, and both are applied. Not run: `supabase test db` (no data-access change). Next: market-specific holiday calendars; a multi-weekend hunt only with an explicit per-hunt request budget like Surprise Me depth.
 
+### Loading skeletons (issue #82, Team C, 2026-12-04)
+
+Added `loading.tsx` (role=status, spinner, pulse skeletons) for `/saved`, `/groups`, `/groups/[id]`, `/deals/[id]`. Ran: lint clean, typecheck clean, 245/245 unit tests, production build OK. Browser tests and visual checks were NOT run. Next: browser test covering a loading state; mobile visual pass on `/weekends`.
+
 ### Researched or draft — not live
 
 - PRs #48 and #49 were closed without merge. Their stale/synthetic provider evidence does not establish licensed inventory, live authentication, exact-itinerary coverage, or seller-confirmed checkout.

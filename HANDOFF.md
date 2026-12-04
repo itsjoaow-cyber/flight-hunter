@@ -2,6 +2,8 @@
 
 ## Start here — authoritative current state (2026-12-03)
 
+> **Do not append to this file** (issue #93). Each task writes its own handoff in [`docs/handoffs/`](docs/handoffs/README.md). This file changes only in docs-only reconciliation PRs that fold merged handoffs into the summary below; everything after the summary is frozen history.
+
 This section supersedes older status, “work in progress,” branch, port, and next-step statements below. The remainder is retained as a chronological engineering record. Use [`docs/roadmap.md`](docs/roadmap.md) for current task claims, team lanes, blockers, and next executable work.
 
 ### Merged on `main`

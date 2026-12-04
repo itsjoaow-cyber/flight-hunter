@@ -40,6 +40,6 @@ export async function visitorKey(): Promise<string> {
 export async function limitVisitor(name: string, limit: number, windowMs: number): Promise<{ ok: boolean; retryAfterS: number }> {
   const s = await getSession();
   const keys = [`ip:${clientIp(await headers())}`, ...(s ? [`u:${s.user.id}`] : [])];
-  const results = keys.map((k) => rateLimit(`${name}:${k}`, limit, windowMs));
+  const results = await Promise.all(keys.map((k) => rateLimit(`${name}:${k}`, limit, windowMs)));
   return results.find((r) => !r.ok) ?? { ok: true, retryAfterS: 0 };
 }

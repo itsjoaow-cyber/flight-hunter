@@ -140,7 +140,7 @@ function AirlineMark({ deal }: { deal: Deal }) {
 export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; href?: string; footer?: ReactNode; aside?: ReactNode; ribbon?: string }) {
   const perTraveller = perTravellerAverage(deal.priceTotal, deal.adults);
   return (
-    <article className={`rounded-3xl border bg-surface p-4 shadow-lg shadow-black/20 transition-colors hover:border-accent/40 sm:p-5 ${ribbon ? "border-accent/40" : "border-line"}`}>
+    <article className={`h-full rounded-3xl border bg-surface p-4 shadow-lg shadow-black/20 transition-colors hover:border-accent/40 sm:p-5 ${ribbon ? "border-accent/40" : "border-line"}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <AirlineMark deal={deal} />
         {ribbon && <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-[#021022]">{ribbon}</span>}

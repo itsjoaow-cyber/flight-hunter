@@ -56,7 +56,7 @@ async function withStore(fn: (store: DataStore, userId: string) => Promise<Actio
 // ------------------------------------------------------------------ auth
 /** Booking checks may use the checkout reserve, so they also have a site-wide ceiling that no set of visitors can exceed. */
 async function bookingCheckAllowed(): Promise<boolean> {
-  return (await limitVisitor("booking-check", 20, 60 * 60_000)).ok && rateLimit("booking-check:all", 60, 60 * 60_000).ok;
+  return (await limitVisitor("booking-check", 20, 60 * 60_000)).ok && (await rateLimit("booking-check:all", 60, 60 * 60_000, { failClosed: true })).ok;
 }
 
 export async function signInDemo(formData: FormData) {
@@ -84,7 +84,7 @@ export async function signInWithEmail(_: ActionState, formData: FormData): Promi
   const email = z.string().trim().email().max(254).safeParse(formData.get("email"));
   if (!email.success) return { error: "Enter a valid email address." };
   // Sign-in throttling is always per address: a session must not open a separate bucket for sending emails.
-  if (!rateLimit(`otp:ip:${clientIp(await headers())}`, 5, 15 * 60_000).ok) return { error: "Too many attempts. Try again in a few minutes." };
+  if (!(await rateLimit(`otp:ip:${clientIp(await headers())}`, 5, 15 * 60_000, { failClosed: true })).ok) return { error: "Too many attempts. Try again in a few minutes." };
   const h = await headers();
   // In production the link target must come from config, never from the request's Host header.
   if (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_SITE_URL) {
@@ -183,7 +183,7 @@ export async function joinGroup(_: ActionState, formData: FormData): Promise<Act
   let id = "";
   const res = await withStore(async (store, userId) => {
     // Invite codes are bearer secrets: throttle guessing.
-    if (!rateLimit(`join:${userId}`, 10, 10 * 60_000).ok) return { error: "Too many attempts. Try again in a few minutes." };
+    if (!(await rateLimit(`join:${userId}`, 10, 10 * 60_000)).ok) return { error: "Too many attempts. Try again in a few minutes." };
     const code = z.string().trim().regex(/^[A-Za-z0-9_-]{8,32}$/).safeParse(formData.get("code"));
     if (!code.success) return { error: "That doesn't look like an invite code." };
     id = (await store.joinGroup(code.data)).id;
@@ -250,7 +250,7 @@ async function runAlertCheck(store: DataStore, alert: PriceAlert, params: Search
 
 export async function checkAlert(_: ActionState, formData: FormData): Promise<ActionState> {
   return withStore(async (store, userId) => {
-    if (!rateLimit(`alert:${userId}`, 10, 60_000).ok) return { error: "Too many checks. Wait a minute." };
+    if (!(await rateLimit(`alert:${userId}`, 10, 60_000)).ok) return { error: "Too many checks. Wait a minute." };
     const id = uuid.parse(formData.get("id"));
     const alert = (await store.listAlerts()).find((a) => a.id === id);
     if (!alert) throw new AuthzError("not_found");
@@ -281,7 +281,7 @@ export async function checkAllAlerts(): Promise<ActionState> {
     let checked = 0;
     let hits = 0;
     for (const { alert, params } of due) {
-      if (!rateLimit(`alert:${userId}`, 10, 60_000).ok) break;
+      if (!(await rateLimit(`alert:${userId}`, 10, 60_000)).ok) break;
       hits += (await runAlertCheck(store, alert, params)).notified ? 1 : 0;
       checked++;
     }
@@ -299,7 +299,7 @@ export async function checkAllAlerts(): Promise<ActionState> {
 
 export async function checkSearch(_: ActionState, formData: FormData): Promise<ActionState> {
   return withStore(async (store, userId) => {
-    if (!rateLimit(`alert:${userId}`, 10, 60_000).ok) return { error: "Too many checks. Wait a minute." };
+    if (!(await rateLimit(`alert:${userId}`, 10, 60_000)).ok) return { error: "Too many checks. Wait a minute." };
     const id = uuid.parse(formData.get("id"));
     const search = (await store.listSearches()).find((s) => s.id === id);
     if (!search) throw new AuthzError("not_found");
@@ -334,7 +334,7 @@ export async function refreshOffer(_: ActionState, formData: FormData): Promise<
   if (deal.provider !== "duffel" || !["live", "test"].includes(deal.dataKind))
     return { error: "This source does not support offer refresh." };
   if (!(await limitVisitor("refresh", 15, 60_000)).ok ||
-      !rateLimit(`refresh-offer:${deal.id}`, 15, 60_000).ok)
+      !(await rateLimit(`refresh-offer:${deal.id}`, 15, 60_000)).ok)
     return { error: "Please wait a minute before checking another offer." };
   try {
     return { ok: await refreshDuffelTotal(deal) };
@@ -586,7 +586,7 @@ export async function checkDateCells(query: string, cells: { depart: string; ret
   if (!todo.length) return out;
   // Per visitor (signed-in user id when available), plus a site-wide ceiling so no single caller can drain the shared provider budget.
   if (!(await limitVisitor("date-check", 6, 60 * 60_000)).ok) return { ...out, error: "You have used this hour's date checks. Please wait before checking more dates." };
-  if (!rateLimit("date-check:all", 30, 60 * 60_000).ok) return { ...out, error: "Date checks are busy right now. Please try again later." };
+  if (!(await rateLimit("date-check:all", 30, 60 * 60_000, { failClosed: true })).ok) return { ...out, error: "Date checks are busy right now. Please try again later." };
   // Validate each pair with the normal search rules (past dates, return after departure, booking horizon).
   const inputs = todo.flatMap((c) => {
     const p = parseSearch({ ...raw, depart: c.depart, return: c.ret ?? "" }, new Date(), airports);

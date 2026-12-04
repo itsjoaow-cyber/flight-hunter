@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CABINS, CURRENCIES, MARKET_CODES, REGION_CODES, type SearchInput } from "@/lib/types";
 
 const iata = z
-  .string()
+  .string({ error: "Choose your departure airport or city" })
   .trim()
   .toUpperCase()
   .regex(/^[A-Z]{3}$/, "Use a 3-letter airport or city code, e.g. LIS");
@@ -17,7 +17,7 @@ export const MAX_DAYS_AHEAD = 360;
 
 const raw = z.object({
   origin: iata,
-  to: z.string().trim().min(1, "Add a destination or choose Anywhere").max(40),
+  to: z.string({ error: "Add a destination or choose Anywhere" }).trim().min(1, "Add a destination or choose Anywhere").max(40),
   dateMode: z.preprocess(blankToUndef, z.enum(["exact", "flexible"]).default("exact")),
   depart: z.preprocess(blankToUndef, isoDate.optional()),
   return: z.preprocess(blankToUndef, isoDate.optional()),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { rateLimit } from "@/lib/rate-limit";
+import { rateLimitLocal as rateLimit } from "@/lib/rate-limit";
 import { signToken, verifyToken } from "./sign";
 
 describe("signed tokens", () => {

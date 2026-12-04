@@ -82,6 +82,17 @@ export default async function Home() {
         </span>
       </Link>
 
+      <Link prefetch={false} href="/weekends" className="group glass -mt-6 grid gap-3 rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong">Weekend Hunter</p>
+          <h2 className="mt-1 font-display text-2xl font-bold italic tracking-tight">More trip, fewer days off.</h2>
+          <p className="text-muted">Every upcoming long weekend, with the dates that stretch it furthest.</p>
+        </div>
+        <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-accent/50 px-6 font-semibold text-accent-strong group-hover:bg-accent-soft">
+          <Icon name="calendar" className="size-5" /> Plan my weekends
+        </span>
+      </Link>
+
       <section aria-label="What NIP Hunter does" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
         {FEATURES.filter((x) => direct || !x.live).map((x) => (
           <div key={x.title} className="grid justify-items-center gap-1 px-4 text-center">

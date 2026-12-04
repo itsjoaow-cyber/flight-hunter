@@ -4,8 +4,8 @@ import { exactSearch } from "./helpers";
 const noHorizontalOverflow = async (page: import("@playwright/test").Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
-test("home, search results and Surprise Me fit a phone screen", async ({ page }) => {
-  for (const path of ["/", exactSearch(), "/surprise?origin=NYC"]) {
+test("home, search results, Surprise Me and Weekend Hunter fit a phone screen", async ({ page }) => {
+  for (const path of ["/", exactSearch(), "/surprise?origin=NYC", "/weekends?origin=NYC"]) {
     await page.goto(path);
     await noHorizontalOverflow(page);
   }

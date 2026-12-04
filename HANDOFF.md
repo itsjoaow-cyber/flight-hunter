@@ -20,6 +20,14 @@ This section supersedes older status, “work in progress,” branch, port, and 
 
 Current `main` passed lint and TypeScript, **235 unit tests**, the production build, **15/15 Playwright browser tests on a clean rerun**, and a production dependency audit with zero vulnerabilities. The first browser run had one unrelated account-permission test pass on retry; the clean rerun passed all 15 without retry. Treat future branch-local counts as branch evidence until merged and rechecked.
 
+### Branch work — Weekend Hunter (2026-12-03 22:16 EST claim, issue #74, Team B)
+
+Not on `main` until its PR merges. Adds `/weekends`: a deterministic long-weekend planner (`src/lib/weekends.ts`) that computes the eleven U.S. federal holidays with observed-day rules, then for each one lists the Pareto-best exact trip windows (0, 1, 2 weekdays off, each option strictly longer), plus the next six ordinary weekends. With an origin selected, each window links to the existing exact-date `to=ANY` search (one user-initiated, cached Explore request); the planner itself makes no provider calls and shows no prices. Weekdays-off counts include travel days and say so; employer holidays may differ. Entry card on the home page. Files: `src/lib/weekends.ts`, `src/lib/weekends.test.ts`, `src/app/weekends/page.tsx`, `src/components/weekends.tsx`, `src/app/page.tsx`, `e2e/core.spec.ts`, `e2e/mobile.spec.ts`.
+
+Verified on the branch (2026-12-04 run, actual results): `npm run check` passed (lint, TypeScript, **245 unit tests** in 30 files including 10 new planner tests, production build); Playwright **16/16** (desktop + mobile, including the new Weekend Hunter flow and phone overflow check) using the preinstalled Chromium via a temporary `executablePath` override because the pinned Playwright expects a different headless-shell build in this container; `npm audit --omit=dev` 0 vulnerabilities. Rendered desktop (1280px) and Pixel 7 screenshots reviewed. Not run: `supabase test db` (no change to data access).
+
+Next: non-U.S. holiday calendars keyed to the selected market; optional "hunt all long weekends" only with an explicit per-hunt request budget like Surprise Me depth.
+
 ### Researched or draft — not live
 
 - PRs #48 and #49 were closed without merge. Their stale/synthetic provider evidence does not establish licensed inventory, live authentication, exact-itinerary coverage, or seller-confirmed checkout.

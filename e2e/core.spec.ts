@@ -129,3 +129,23 @@ test.describe("security", () => {
     for (const p of ["/search", "/surprise", "/admin/"]) expect(robots).toContain(`Disallow: ${p}`);
   });
 });
+
+test.describe("Weekend Hunter", () => {
+  test("lists long weekends without fares, then hunts an exact-date anywhere search", async ({ page }) => {
+    await page.goto("/weekends");
+    await expect(page.getByRole("heading", { name: "Long weekends" })).toBeVisible();
+    await expect(page.getByTestId("weekend-plan").first()).toBeVisible();
+    // No airport yet: dates only, nothing to hunt and no prices.
+    await expect(page.getByRole("link", { name: /Hunt anywhere/ })).toHaveCount(0);
+    await expect(page.getByTestId("weekend-plan").first()).not.toContainText("$");
+
+    await page.goto("/weekends?origin=NYC&adults=2");
+    const hunt = page.getByRole("link", { name: /Hunt anywhere/ }).first();
+    await expect(hunt).toBeVisible();
+    const href = new URL((await hunt.getAttribute("href"))!, "http://x");
+    expect(Object.fromEntries(href.searchParams)).toMatchObject({ origin: "NYC", to: "ANY", dateMode: "exact", adults: "2" });
+    await hunt.click();
+    await expect(page).toHaveURL(/\/search\?/);
+    await expect(page.getByRole("heading", { name: "Refine your search" })).toHaveCount(0);
+  });
+});

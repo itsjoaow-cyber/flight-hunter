@@ -81,6 +81,15 @@ describe("notable fares", () => {
     ]);
     expect(out.every((d) => !d.notable)).toBe(true);
   });
+
+  it("never mixes party size or point-of-sale market in a notable-fare baseline", () => {
+    const out = annotateNotable([
+      mk("a", 100), mk("b", 100), mk("c", 100), mk("d", 100), mk("e", 100),
+      mk("party-lead", 10, { adults: 2 }),
+      mk("market-lead", 5, { market: "gb" }),
+    ]);
+    expect(out.every((d) => !d.notable)).toBe(true);
+  });
 });
 
 describe("Duffel mapping", () => {

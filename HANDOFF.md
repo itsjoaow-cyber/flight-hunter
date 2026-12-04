@@ -33,6 +33,10 @@ Claimed 2026-12-04 (ET). Added `@axe-core/playwright` (dev dependency) and `e2e/
 
 Added `loading.tsx` (role=status, spinner, pulse skeletons) for `/saved` only. Skeletons for `/groups` (its boundary also wraps `/groups/[id]`), `/groups/[id]` and `/deals/[id]` were removed after CI e2e showed a route-level `loading.tsx` streams HTTP 200 before `notFound()`, breaking the 404 for inaccessible groups; do not re-add without a status-safe approach. Ran: lint clean, typecheck clean, 245/245 unit tests, production build OK. Browser tests and visual checks were NOT run. Next: browser test covering a loading state; mobile visual pass on `/weekends`.
 
+### Mobile visual pass: /weekends, /surprise, / (Team C, 2026-12-04)
+
+Rendered the production build (demo mode) at 375px with the container Chromium: no horizontal overflow on `/weekends`, `/surprise` or `/` (scrollWidth 375), and the Weekend Hunter layout (hero form, long-weekend and weekend cards) reads cleanly. No code change was needed, so no PR. Not covered: error/unavailable-provider states on mobile, interaction states. Note: `next start` needs `APP_SECRET` (32+ chars) set locally. Next: mobile render of provider-unavailable and error boundaries; signed-in axe scans (saved, groups).
+
 ### Researched or draft — not live
 
 - PRs #48 and #49 were closed without merge. Their stale/synthetic provider evidence does not establish licensed inventory, live authentication, exact-itinerary coverage, or seller-confirmed checkout.

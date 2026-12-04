@@ -86,7 +86,7 @@ export default async function Home() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong">Weekend Hunter</p>
           <h2 className="mt-1 font-display text-2xl font-bold italic tracking-tight">More trip, fewer days off.</h2>
-          <p className="text-muted">Every upcoming long weekend, with the dates that stretch it furthest.</p>
+          <p className="text-muted">Upcoming U.S. federal-holiday long weekends and the next few weekends, with the dates that stretch each one furthest.</p>
         </div>
         <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-accent/50 px-6 font-semibold text-accent-strong group-hover:bg-accent-soft">
           <Icon name="calendar" className="size-5" /> Plan my weekends

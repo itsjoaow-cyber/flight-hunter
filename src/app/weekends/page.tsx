@@ -9,7 +9,7 @@ import { huntParams, planWeekends, type TripWindow, type WeekendPlan } from "@/l
 
 export const metadata: Metadata = {
   title: "Weekend Hunter",
-  description: "Upcoming weekends and long weekends with the exact dates and weekdays off they need. Open one to hunt anywhere from your airport.",
+  description: "Upcoming U.S. federal-holiday long weekends and the next six weekends, with the exact dates and weekdays off they need. Open one to hunt anywhere from your airport.",
   robots: { index: false, follow: false },
 };
 
@@ -65,7 +65,7 @@ export default async function WeekendsPage({ searchParams }: { searchParams: Pro
         <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_0%,rgb(0_191_255/.25),transparent_60%)]" />
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong">Weekend Hunter</p>
         <h1 className="mt-1 font-display text-4xl font-bold italic tracking-tight sm:text-5xl">More trip, fewer days off.</h1>
-        <p className="mt-1 max-w-2xl text-lg text-muted">Every upcoming long weekend and the exact dates that stretch it furthest. Pick one and hunt the cheapest destinations from your airport.</p>
+        <p className="mt-1 max-w-2xl text-lg text-muted">Upcoming U.S. federal-holiday long weekends and the next six weekends, with the exact dates that stretch each one furthest. Pick one and hunt the cheapest destinations from your airport.</p>
         <div className="mt-5">
           <WeekendForm initial={{ origin: known ? code : raw.origin, adults: String(adults), currency, market, originError }} />
         </div>

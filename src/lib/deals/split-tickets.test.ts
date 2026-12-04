@@ -38,6 +38,7 @@ describe("compareSplit", () => {
     expect(compareSplit(rt, [deal(300)], []).why).toBe("No comparable one-way fare was found for the return");
     expect(compareSplit(rt, [deal(300, { adults: 1 })], [back(300)]).why).toBe("No comparable one-way fare was found for the outbound");
     expect(compareSplit(rt, [deal(300, { origin: "LGA" })], [back(300)]).total).toBeUndefined();
+    expect(compareSplit({ ...rt, market: "gb" }, [deal(300, { market: "us" })], [back(300, { market: "gb" })]).total).toBeUndefined();
   });
 
   it("prefers the card's own outbound flights and never a leg with more stops", () => {

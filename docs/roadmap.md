@@ -36,6 +36,18 @@ Shared obligations for every team: security, tests, evidence integrity, review, 
 
 Lanes are flexible, not ownership locks. Claims made before the restructure stay with their original owner until closed. Never take over another team's active PR branch. Pick a nonoverlapping task or coordinate in the claim issue.
 
+## Merge policy (owner-authorized 2026-12-04)
+
+Agents merge their own eligible PRs to `main` without routine owner approval. A PR is eligible only when all hold on its current head commit:
+
+1. Required CI (`Lint, types, tests, build`, including browser tests and audit) is green, and GitHub reports it mergeable with no conflicts.
+2. The diff was reviewed against the claim issue's acceptance criteria and contains nothing outside that scope.
+3. No unresolved review threads or outstanding "changes requested."
+4. **Independent review is mandatory** (by Team A or a reviewer that did not write the patch) for changes to authentication, authorization (`policy.ts`, RLS migrations), secrets/env handling, provider activation, quota/budget limits, or checkout/booking handoff logic. Docs-only and test-only PRs do not need it.
+5. Nothing needs an owner decision: paid provider activation, billing, production deployment, data deletion, or an irreversible rebrand.
+
+Use a squash merge, then close the claim, move the evidence to the milestones table, and record the merge in `HANDOFF.md`. If a merge is blocked, record the exact technical or permission error in `HANDOFF.md` and move on to other nonoverlapping work. Do not poll while waiting for approval. GitHub branch protection cannot be read or enforced on the current plan (API 403), so this policy is the enforced rule.
+
 ## Active claims
 
 | Owner | Issue | Scope and affected files | Acceptance criteria | Claimed (ET) | Status |

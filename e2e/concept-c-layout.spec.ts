@@ -44,7 +44,7 @@ for (const viewport of VIEWPORTS) {
       for (const link of await mobileNav.getByRole("link").all()) {
         const box = await link.boundingBox();
         expect(box, "mobile navigation links must render").not.toBeNull();
-        expect(Math.max(box!.width, box!.height), "mobile navigation links need a 44px touch target").toBeGreaterThanOrEqual(44);
+        expect(box!.width, "mobile navigation links need a 44px-wide touch target").toBeGreaterThanOrEqual(44);\n        expect(box!.height, "mobile navigation links need a 44px-tall touch target").toBeGreaterThanOrEqual(44);
         await expectInsideViewport(link, viewport.width);
       }
     }

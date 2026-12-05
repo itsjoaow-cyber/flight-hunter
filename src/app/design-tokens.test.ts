@@ -1,0 +1,83 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// Concept C token contract (docs/design/concept-c.md): keep documented pairs readable and the
+// warm savings accent reserved for verified savings signals.
+const root = join(__dirname, "..", "..");
+const css = readFileSync(join(__dirname, "globals.css"), "utf8");
+
+function tokens(): Record<string, string> {
+  const block = css.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "";
+  const out: Record<string, string> = {};
+  for (const [, name, value] of block.matchAll(/--([\w-]+):\s*([^;]+);/g)) out[name] = value.trim();
+  // Resolve simple aliases such as --raised: var(--soft).
+  for (const [k, v] of Object.entries(out)) {
+    const alias = v.match(/^var\(--([\w-]+)\)$/)?.[1];
+    if (alias && out[alias]) out[k] = out[alias];
+  }
+  return out;
+}
+
+function luminance(hex: string): number {
+  const n = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe("Concept C design tokens", () => {
+  const t = tokens();
+
+  it("keeps the brand palette: midnight navy canvas and electric cyan accent", () => {
+    expect(t.canvas).toBe("#020b19");
+    expect(t.accent).toBe("#00bfff");
+  });
+
+  const pairs: [fg: string, bg: string][] = [
+    ["ink", "canvas"],
+    ["ink", "surface"],
+    ["ink", "raised"],
+    ["muted", "canvas"],
+    ["muted", "surface"],
+    ["muted", "raised"],
+    ["on-accent", "accent"],
+    ["on-accent", "accent-strong"],
+    ["accent-strong", "accent-soft"],
+    ["accent", "surface"],
+    ["saving", "saving-soft"],
+    ["saving", "surface"],
+    ["saving", "canvas"],
+    ["caution", "surface"],
+    ["danger", "surface"],
+    ["on-accent", "success"],
+  ];
+  it.each(pairs)("%s on %s meets WCAG AA (4.5:1)", (fg, bg) => {
+    expect(t[fg], fg).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(t[bg], bg).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("uses the warm saving accent only for verified savings signals", () => {
+    // Badge defines the tone; deal-card renders it for annotateNotable output. Adding a new
+    // use means confirming it is backed by annotateNotable and updating docs/design/concept-c.md.
+    const allowed = new Set(["src/app/globals.css", "src/app/design-tokens.test.ts", "src/components/ui.tsx", "src/components/deal-card.tsx"]);
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(tsx?|css)$/.test(name) && /(-saving\b|-saving-|tone="saving"|var\(--saving)/.test(readFileSync(path, "utf8"))) {
+          const rel = relative(root, path).split("\\").join("/");
+          if (!allowed.has(rel)) offenders.push(rel);
+        }
+      }
+    };
+    walk(join(root, "src"));
+    expect(offenders).toEqual([]);
+  });
+});

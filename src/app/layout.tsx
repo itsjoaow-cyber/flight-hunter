@@ -38,10 +38,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </a>
         <OfflineBanner />
         <SiteHeader />
-        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:py-10 md:pb-10">
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 sm:py-10 md:pb-10">
           {children}
         </main>
-        <footer className="border-t border-line px-4 py-6 pb-24 text-xs text-muted md:pb-6">
+        <footer className="border-t border-line px-4 py-6 pb-28 text-xs text-muted md:pb-6">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:justify-between">
             <p>
               NIP Hunter finds and compares fares. It does not sell tickets. Prices change constantly: always confirm the final price with the airline or booking site.

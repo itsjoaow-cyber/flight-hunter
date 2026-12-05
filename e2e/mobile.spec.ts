@@ -22,3 +22,20 @@ test("autocomplete list stays on screen on a phone", async ({ page }) => {
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
 });
+
+test("floating tab bar is inset, marks the active route and has 44px targets", async ({ page }) => {
+  await page.goto("/public-deals");
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  await expect(nav.getByRole("link", { name: /Deals/ })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: /Flights/ })).not.toHaveAttribute("aria-current", "page");
+  const width = page.viewportSize()!.width;
+  const links = nav.getByRole("link");
+  expect(await links.count()).toBe(5);
+  for (let i = 0; i < 5; i++) {
+    const box = (await links.nth(i).boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
+  }
+});

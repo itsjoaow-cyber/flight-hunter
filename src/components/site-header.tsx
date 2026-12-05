@@ -5,15 +5,16 @@ import { isDemoAuth } from "@/lib/env";
 import { providerStatus } from "@/lib/providers";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
+import { MobileTabBar } from "./mobile-tab-bar";
 import { btn } from "./ui";
 
 // Only sections that exist today. Hotels, cars and alerts join the nav when they are real.
-type NavItem = { href: string; label: string; icon: IconName };
+type NavItem = { href: string; label: string; short?: string; icon: IconName };
 const NAV: NavItem[] = [
   { href: "/", label: "Flights", icon: "plane" },
   { href: "/surprise", label: "Surprise", icon: "globe" },
   { href: "/public-deals", label: "Deals", icon: "tag" },
-  { href: "/groups", label: "Group Trips", icon: "users" },
+  { href: "/groups", label: "Group Trips", short: "Groups", icon: "users" },
   { href: "/saved", label: "Saved", icon: "bookmark" },
 ];
 
@@ -63,20 +64,8 @@ export async function SiteHeader() {
           )}
         </nav>
       </header>
-      {/* App-style tab bar on phones. */}
-      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        <ul className="grid grid-cols-5">
-          {NAV.map((n) => (
-            <li key={n.href}>
-              <Link href={n.href} className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted hover:text-accent-strong">
-                <Icon name={n.icon} className="size-5" />
-                {n.label}
-                {count(n, "absolute left-1/2 top-1.5 ml-2")}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* Floating app-style tab bar on phones (client component marks the active route). */}
+      <MobileTabBar items={NAV.map((n) => ({ href: n.href, icon: n.icon, label: n.short ?? n.label, badge: n.href === "/saved" ? unread : 0 }))} />
     </>
   );
 }

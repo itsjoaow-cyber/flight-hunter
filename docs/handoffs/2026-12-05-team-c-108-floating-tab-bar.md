@@ -1,0 +1,9 @@
+# Concept C floating mobile tab bar (2026-12-05, Team C, issue #108)
+
+- **Problem:** the phone tab bar was an edge-to-edge strip with no active-route state; Concept C calls for a floating bottom navigation.
+- **Change:** new client component `src/components/mobile-tab-bar.tsx` (inset rounded bar, `env(safe-area-inset-bottom)`, `aria-current="page"` on the active route, 48px-high items, unread badge kept). `site-header.tsx` renders it (short "Groups" label so 320px does not truncate). `layout.tsx`: only the bottom padding of `<main>`/footer raised to `pb-28` so the bar never covers content (font wiring untouched, Team B). New e2e test in `e2e/mobile.spec.ts`.
+- **Decisions/assumptions:** Figma/Behance unreachable (Figma MCP proxy 403), so styling follows the written brief and existing tokens; no Team B token consumption yet (#106/#107 not merged). Routes, search, prices and handoffs untouched.
+- **Commands run (actual results):** `npm run check` passed; `npm test` 269 passed; Playwright `--project=mobile` 16/16 passed (using the sandbox Chromium via a temporary config, since the pinned Playwright browser build is not installed here). Ad-hoc Chromium emulation at 320/375/390/430/768/1024: horizontal overflow 0 and 0 tab targets under 44px at every width. Screenshots: `docs/handoffs/screenshots/team-c-108-tabbar-{320,390}.png`.
+- **Not run / known gaps:** emulation only, no physical iOS/Android devices or real Safari/WebKit; no Figma parity check; `supabase test db` not relevant.
+- **Review/merge requirements:** UI-only, no independent-review trigger; Team A review requested, not self-approved.
+- **Next steps:** (1) consume Team B tokens once #107 merges; (2) mobile search form / airport picker / calendar touch-target audit against Team A's viewport matrix (#105); (3) results/ticket card mobile pass; (4) persistent fare summary + booking CTA.

@@ -210,7 +210,7 @@ describe("shared budget (Supabase counter)", () => {
     const l = new UsageLedger({ client: db.client });
     db.used.month = 2;
     await expect(l.reserve("serpapi", new Date(), "checkout")).rejects.toMatchObject({ message: "monthly budget of 2 requests reached" });
-    await l.reserve("duffel");
+    await l.reserve("unbudgeted"); // no default budget and no env: never touches the shared counter
     expect(db.calls).toHaveLength(1);
   });
 

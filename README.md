@@ -52,13 +52,13 @@ Copy `.env.example` to `.env.local`. All variables are optional.
 | `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | Cached fare data + affiliate attribution (server-only) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only (never `NEXT_PUBLIC_`). Shares rate limits (`src/lib/rate-limit.ts`) and provider budgets (`src/lib/usage/ledger.ts`) across server instances. Without it both are per instance. |
 | `<PROVIDER>_DAILY_BUDGET`, `<PROVIDER>_MONTHLY_BUDGET` | Real outbound requests per UTC day/month, e.g. `SERPAPI_DAILY_BUDGET` (SerpApi defaults to 20/230). Reliability PRs in #131 add Duffel/Travelpayouts defaults, plus `SEARCH_VISITOR_DAILY_LIMIT`, `SEARCH_SITE_HOURLY_LIMIT` and `PROVIDER_AUTH_PAUSE_MINUTES`; see `.env.example` once merged. |
-| `HEALTH_TOKEN` | 32+ random characters. Enables the detailed view of `GET /api/health` (see below). Unset or shorter: detail is off. |
+| `HEALTH_TOKEN` | (After #134 merges.) 32+ random characters. Enables the detailed view of `GET /api/health` (see below). Unset or shorter: detail is off. |
 
 When any real provider is configured, demo fares are no longer used.
 
 **Build-time vs runtime:** `NEXT_PUBLIC_*` values are inlined into the JavaScript bundle when `next build` runs and are frozen after that (`node_modules/next/dist/docs/01-app/02-guides/environment-variables.md`). `next.config.ts` also reads `NEXT_PUBLIC_SUPABASE_URL` at build time for the CSP `connect-src`. Set the same values in the build environment and the runtime environment, and rebuild after changing any of them.
 
-**Health check:** `GET /api/health` returns only `{ "status": "ok" | "degraded" | "unavailable" }` (HTTP 200, or 503 when unavailable), computed from configuration with no database or provider call. With `Authorization: Bearer <HEALTH_TOKEN>` it adds fixed-string checks and budget use in percent. It never calls flight providers. See [docs/RUNBOOK.md](docs/RUNBOOK.md).
+**Health check (after #134 merges):** `GET /api/health` returns only `{ "status": "ok" | "degraded" | "unavailable" }` (HTTP 200, or 503 when unavailable), computed from configuration with no database or provider call. With `Authorization: Bearer <HEALTH_TOKEN>` it adds fixed-string checks and budget use in percent. It never calls flight providers. See [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Supabase setup
 1. Create a project at supabase.com (the free tier is fine).
@@ -67,7 +67,7 @@ When any real provider is configured, demo fares are no longer used.
    If you use the SQL editor instead, run every file in that order; applying only `init.sql` leaves the usage ledger, price tracking, shared rate limits and budgets without their tables.
 3. Auth → URL configuration: add `<your origin>/auth/callback` to the redirect URLs. Email magic links are used (no passwords).
 4. Set the two `NEXT_PUBLIC_SUPABASE_*` variables. For a deployed site also set `SUPABASE_SERVICE_ROLE_KEY` **on the server only** (host environment variables, never `NEXT_PUBLIC_`, never in the repo): the shared rate limits and provider budgets use it. Without it they work per instance and reset on restart.
-5. Optional: `supabase test db` runs the pgTAP tests in `supabase/tests/` (needs Docker). A CI workflow for them is pending in #131 and has not passed yet.
+5. Optional: `supabase test db` runs the pgTAP tests in `supabase/tests/` (needs Docker). They pass in #136's workflow (run 47712209004, 40/40) and run weekly once #136 merges.
 
 ## Flight-data providers: what's real
 
@@ -107,11 +107,11 @@ npm run lint
 npm run typecheck
 npm test           # Vitest: validation, authz boundaries, notable logic, provider mapping & failure handling, token signing
 npm run build
-supabase test db   # pgTAP RLS tests (needs Docker; CI workflow pending in #131, not yet passed)
+supabase test db   # pgTAP RLS tests (needs Docker); pass in #136's workflow (run 47712209004, 40/40), weekly once #136 merges
 ```
 
 ## Deployment
-- Vercel or any Node host. Set `APP_SECRET`, `NEXT_PUBLIC_SITE_URL`, the Supabase variables (including the server-only `SUPABASE_SERVICE_ROLE_KEY`), `HEALTH_TOKEN`, and the provider tokens, in both the build and runtime environments. Operations guide: [docs/RUNBOOK.md](docs/RUNBOOK.md).
+- Vercel or any Node host. Set `APP_SECRET`, `NEXT_PUBLIC_SITE_URL`, the Supabase variables (including the server-only `SUPABASE_SERVICE_ROLE_KEY`), `HEALTH_TOKEN` (after #134 merges), and the provider tokens in the runtime environment. Only the `NEXT_PUBLIC_*` values must also be present when building. Keep server-only secrets out of the build environment where your host allows it. Operations guide: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 - Demo mode is per-process memory, so don't run a public production deployment in demo mode.
 - Multi-instance or serverless: rate limits and provider budgets are shared when `SUPABASE_SERVICE_ROLE_KEY` is set. The search result cache is still per instance (marked `shortcut:` in code).
 - Price alerts are checked on demand ("Check now"). Background checks need a scheduler (Vercel Cron / Supabase pg_cron) plus a notification channel; this isn't built yet.

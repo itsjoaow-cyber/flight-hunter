@@ -34,3 +34,16 @@
   - Vercel steps were not exercised, since deployment is out of scope.
 - **Review/merge requirements:** green CI plus an independent review. Do not merge until both. Merge after B1 (#134), so the README doesn't describe an endpoint that isn't there yet. B2 and Team A's PRs can land in either order, because the "after #131 merges" wording covers the gap.
 - **Next steps:** after all #131 PRs merge, remove the "after #131 merges" qualifiers and update the RLS status from the first CI run of `rls.yml`.
+
+## Review follow-up (2026-12-06, independent Claude review: changes requested)
+- **RLS wording:** README (Supabase setup step 5, Tests block) and RUNBOOK (Known limitations) now say the tests pass in #136's workflow (run 47712209004, 40/40) and run weekly once #136 merges. That result is as reported by the reviewer; I did not open the run log.
+- **Health is marked as depending on #134:** the README `HEALTH_TOKEN` row, the Health check paragraph and the Deployment line say "after #134 merges", and the RUNBOOK intro says the same. The PR body states that #138 merges after #134.
+- **RUNBOOK secrets:** removed the unsupported claim that agents are instructed never to read `.env.local`. It is now advice: don't paste or share it, since it is gitignored.
+- **RUNBOOK degraded causes:** added "sign-in unavailable" (production, no Supabase, no demo opt-in) and non-https `NEXT_PUBLIC_SITE_URL`, matching `src/lib/health/readiness.ts` in #134.
+- **Nits:**
+  - Rotating `APP_SECRET` also invalidates `checkout-selection` and `serp-return` handoff tokens (checked in `src/app/actions.ts`), so anyone mid-booking restarts the check.
+  - The README Deployment line now says only `NEXT_PUBLIC_*` values must be present at build time, and that server-only secrets belong in the runtime environment.
+- **Commands run (actual):**
+  - `npm run lint`: passed.
+  - `npx tsc --noEmit`: 7 errors, all the known ones in `e2e/a11y.spec.ts`.
+  - `npx vitest run`: 33 files, 297 tests passed.

@@ -1,6 +1,6 @@
 # NIP Hunter operations runbook
 
-For the owner running NIP Hunter (Flight Hunter) on Windows 11 who wants to start it once and then mostly monitor it. Commands are for PowerShell unless noted. Written 2026-12-06 for issue #131. Some features named here (search caps, provider auth pause, `[provider:…]` logs, the proxy skipping `/api/health`) arrive with the Phase 1 reliability PRs. Where that applies it says "after #131 merges".
+For the owner running NIP Hunter (Flight Hunter) on Windows 11 who wants to start it once and then mostly monitor it. Commands are for PowerShell unless noted. Written 2026-12-06 for issue #131. Some features named here (search caps, provider auth pause, `[provider:…]` logs, the proxy skipping `/api/health`) arrive with the Phase 1 reliability PRs. Where that applies it says "after #131 merges". `/api/health` and `HEALTH_TOKEN` themselves arrive with #134; until it merges, the health and token steps below do not apply.
 
 ## 1. Prerequisites
 
@@ -17,7 +17,7 @@ For the owner running NIP Hunter (Flight Hunter) on Windows 11 who wants to star
 
 - **`.env.local` is gitignored.** Put local secrets there, never in `.env.example`, code, issues, PRs or screenshots.
 - **Hosted:** set secrets as host environment variables (Vercel → Project → Settings → Environment Variables) and, if a workflow ever needs them, as GitHub Actions secrets. Nothing in CI needs a secret today.
-- **Never paste keys into a chat with an AI agent**, including this repo's agents. Agents are instructed never to read `.env.local`.
+- **Never paste keys into a chat with an AI agent**, including this repo's agents. Don't paste or share `.env.local` either. It is gitignored, so keep it on your machine only.
 - **Server-only secrets never get the `NEXT_PUBLIC_` prefix:** `APP_SECRET`, `HEALTH_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`, and all provider keys. `NEXT_PUBLIC_*` values are inlined into browser JavaScript at build time.
 - **Build and runtime must match.** `NEXT_PUBLIC_*` values (and the CSP's Supabase origin in `next.config.ts`) are frozen when `next build` runs (`node_modules/next/dist/docs/01-app/02-guides/environment-variables.md`). After changing one, rebuild. On Vercel, redeploy.
 
@@ -103,7 +103,7 @@ This works for a small private audience, but uptime then depends on your PC, you
 | Searches refused with a rate-limit or "try again later" message | Rate limited: 20 searches/min per visitor, and after #131 merges also `SEARCH_VISITOR_DAILY_LIMIT` per visitor and `SEARCH_SITE_HOURLY_LIMIT` site-wide | Wait for the window to pass. If real users hit the limit, raise the variable deliberately. Behind a proxy or tunnel, set `TRUSTED_IP_HEADER` so all users don't share one IP. |
 | `[rate-limit] shared store unavailable` in the logs | Supabase is slow or down, or the service-role key is wrong | Limits continue per instance. Site-wide spend ceilings refuse instead (fail closed). Fix Supabase or the key. |
 | `/api/health` returns 503 | A configuration check failed | Use the detailed view with the token to see which one: usually `APP_SECRET` (missing or under 32 characters) or `NEXT_PUBLIC_SITE_URL` (missing in production with Supabase). Fix the env var, rebuild if it is `NEXT_PUBLIC_*`, and redeploy. |
-| `/api/health` returns 200 with `degraded` | Running in a reduced mode: demo sign-in in production, no service-role key, or no provider configured | Intended for a private demo. For a public site, set the missing pieces. |
+| `/api/health` returns 200 with `degraded` | Running in a reduced mode: demo sign-in in production; sign-in unavailable (production with no Supabase and no `ALLOW_DEMO_AUTH` opt-in); `NEXT_PUBLIC_SITE_URL` not https; no service-role key; or no provider configured | Intended for a private demo. For a public site, set the missing pieces. |
 | Magic-link emails point to the wrong site | `NEXT_PUBLIC_SITE_URL` was wrong **at build time** | Fix it, rebuild or redeploy, and check the Supabase Auth redirect URLs. |
 | `/admin/usage` shows 404 | Your email is not in `ADMIN_EMAILS`, or you are not signed in | Add it (comma-separated) and restart or redeploy. |
 
@@ -113,6 +113,7 @@ This works for a small private audience, but uptime then depends on your PC, you
 - **Rotating `APP_SECRET`:**
   - Every demo session cookie becomes invalid. Real Supabase sessions are unaffected.
   - Search results already on screen can't be saved until users search again, because their signatures no longer verify.
+  - Booking handoff tokens (`checkout-selection` and `serp-return`) stop verifying, so anyone mid-booking has to restart the airline check from a fresh search.
   - Shared rate-limit keys are HMACs of the secret, so current rate-limit windows effectively reset.
   - Set the new value on every instance at once, then redeploy.
 - **Rotating a provider key:** create the new key in the provider's dashboard, update the host env var, redeploy or restart, then revoke the old key. Budgets and usage history are kept: they are counted per provider id, not per key.
@@ -130,7 +131,7 @@ This works for a small private audience, but uptime then depends on your PC, you
 ## 9. Known limitations (candid)
 
 - **Price alerts are manual / on demand** ("Check now"). There is no background checker or notification channel.
-- **RLS pgTAP tests have never passed in CI.** The workflow is added in #131 (`.github/workflows/rls.yml`), and its first run may reveal real policy bugs. Until it passes, RLS correctness rests on code review plus the app-side checks in `src/lib/store/policy.ts`.
+- **RLS pgTAP tests** pass in #136's workflow (`.github/workflows/rls.yml`, run 47712209004, 40/40) and run weekly once #136 merges. Until then they run only on PRs that touch `supabase/**`. They cover the scenarios written in `supabase/tests/`, not every possible query.
 - **The public health status is configuration-only.** It does not detect a Supabase outage or a provider outage. Use the detailed view and the logs for those.
 - **The search result cache is per instance**, so the same search on two instances can make two provider requests (both counted against the budget).
 - **Duffel and Travelpayouts** still need credentialed production verification (README → providers).

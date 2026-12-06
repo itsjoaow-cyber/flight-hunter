@@ -61,7 +61,7 @@ describe("auth-failure pause", () => {
   });
 
   it("logs one tagged warning per pause, without the key", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 403 }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 401 }));
     await expect(providerFetch(serpUrl("a"), {}, "SerpApi")).rejects.toMatchObject({ kind: "auth" });
     for (const q of ["b", "c", "d"]) await expect(providerFetch(serpUrl(q), {}, "SerpApi")).rejects.toMatchObject({ kind: "auth" });
     const paused = warnings(warn).filter((w) => w.includes("pausing"));
@@ -69,6 +69,16 @@ describe("auth-failure pause", () => {
     expect(paused[0]).toContain("[provider:serpapi]");
     expect(paused[0]).toContain("15 minutes");
     expect(warnings(warn).join("\n")).not.toContain(KEY);
+  });
+
+  it("a 403 is logged as auth but does not pause (it can be a permission or resource problem, not the credential)", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 403 }));
+    const duffel = { method: "POST", body: "{}", headers: { Authorization: "Bearer duffel_test_x" } };
+    await expect(providerFetch("https://api.duffel.com/air/offer_requests", duffel, "Duffel")).rejects.toMatchObject({ kind: "auth" });
+    await expect(providerFetch("https://api.duffel.com/air/offer_requests", duffel, "Duffel")).rejects.toMatchObject({ kind: "auth" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(warnings(warn).some((w) => w.includes("[provider:duffel]") && w.includes("auth"))).toBe(true);
+    expect(warnings(warn).some((w) => w.includes("pausing"))).toBe(false);
   });
 
   it("lifts after PROVIDER_AUTH_PAUSE_MINUTES", async () => {
@@ -84,6 +94,8 @@ describe("auth-failure pause", () => {
     fetchMock.mockResolvedValue(Response.json({}));
     await expect(providerFetch(serpUrl("c"), {}, "SerpApi")).resolves.toBeInstanceOf(Response);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // The expired entry was removed when read, so the map does not grow.
+    expect((globalThis as unknown as { __fhAuthPause: Map<string, number> }).__fhAuthPause.size).toBe(0);
   });
 
   it("PROVIDER_AUTH_PAUSE_MINUTES=0 turns the pause off", async () => {
@@ -123,6 +135,7 @@ describe("provider error logging", () => {
     [400, "bad_request"],
     [503, "unavailable"],
     [401, "auth"],
+    [403, "auth"],
   ])("HTTP %s logs a tagged %s warning with the provider name and no secrets", async (status, kind) => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status }));
     await expect(providerFetch(serpUrl("x"), {}, "SerpApi")).rejects.toMatchObject({ kind });

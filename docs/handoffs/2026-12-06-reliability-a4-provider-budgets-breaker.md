@@ -36,3 +36,19 @@
 - **Not run / known gaps:** Playwright not run. No real provider calls (fetch mocked). The startup log was not observed in a real `next start`.
 - **Review/merge requirements:** Do not merge until CI is green on the exact head and an independent reviewer (not Reliability Team A) has approved. The reviewer should explicitly accept or reject the `ledger.test.ts` one-line change. A3 and A4 touch separate parts of `.env.example`. If both merge, A3's caps apply whenever any real provider is configured.
 - **Next steps:** Independent review. The owner should confirm the Duffel/Travelpayouts default budgets.
+
+## Review follow-up (2026-12-06, independent review: APPROVE WITH NITS; `ledger.test.ts` id change accepted)
+- **`ledger.test.ts`, "leaves providers without a budget unlimited and counts errors".** It now uses an unbudgeted provider (`Unbudgeted`, `https://api.unbudgeted.test/...`) instead of Duffel, which now has a default budget. The reviewer authorized this edit.
+- **Pause on 401 only.** `ProviderError` has a new optional `status` field, which `mappedFetch` sets for 401/403. A 403 still maps to kind `auth` and is logged as `[provider:<id>] auth ...`, but it never pauses, because a Duffel 403 can be a permission or resource problem rather than a bad credential. `.env.example` and the code comment say so.
+- **Expired pauses are deleted when read,** so the pauses map does not grow.
+- **Tests:**
+  - New: `a 403 is logged as auth but does not pause (...)`.
+  - New: an `HTTP 403 logs a tagged auth warning ...` row.
+  - "one warning per pause" now uses a 401.
+  - "lifts after PROVIDER_AUTH_PAUSE_MINUTES" now also asserts the map is empty after expiry.
+  - Before the fix: 2 failed / 37 passed (`provider-safety` + `ledger` files). After: 39/39.
+- **Commands (actual):**
+  - `npm run lint` passed.
+  - `npx tsc --noEmit`: only the known `e2e/a11y.spec.ts` errors.
+  - `npx vitest run`: 34 files / 318 tests passed.
+- **Not done (non-blocking, per review):** a lighter provider check in `instrumentation.ts`.

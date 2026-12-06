@@ -8,6 +8,8 @@ export class ProviderError extends Error {
   constructor(
     public kind: ProviderErrorKind,
     message: string,
+    /** HTTP status when the error came from a provider response. */
+    public status?: number,
   ) {
     super(message);
   }
@@ -40,9 +42,10 @@ export function describeProviderMode(status: { id: string; configured: boolean }
 }
 
 /**
- * Auth-failure pause: after a provider rejects a credential (401/403), requests with that same credential fail at once
+ * Auth-failure pause: after a provider rejects a credential (HTTP 401), requests with that same credential fail at once
  * for PROVIDER_AUTH_PAUSE_MINUTES (default 15; 0 = off), with no network call and no budget reserved. Keyed by provider
  * plus a hash of the credential, so rotating the key lifts the pause and a request carrying no credential is never paused.
+ * A 403 is logged but never pauses: it can mean a missing permission or a forbidden resource, not a bad credential.
  */
 const pauses = ((globalThis as unknown as { __fhAuthPause?: Map<string, number> }).__fhAuthPause ??= new Map());
 
@@ -91,6 +94,7 @@ export function providerFetch(url: string, init: RequestInit, providerName: stri
   const kind = `${provider}:${parsed.searchParams.get("engine") ?? redactPath(parsed.pathname)}`;
   const pause = pauseKey(provider, parsed, init);
   const pausedUntil = pause ? pauses.get(pause) : undefined;
+  if (pause && pausedUntil !== undefined && pausedUntil <= Date.now()) pauses.delete(pause); // expired: drop it
   if (pausedUntil !== undefined && pausedUntil > Date.now())
     return Promise.reject(new ProviderError("auth", `${providerName} rejected the configured credentials, so it is paused for a few minutes`));
   const ledger = usageLedger();
@@ -135,7 +139,7 @@ export function providerFetch(url: string, init: RequestInit, providerName: stri
       if (e instanceof ProviderError) {
         logProviderError(provider, kind, e);
         const ms = authPauseMs();
-        if (e.kind === "auth" && pause && ms > 0 && !((pauses.get(pause) ?? 0) > Date.now())) {
+        if (e.kind === "auth" && e.status === 401 && pause && ms > 0 && !((pauses.get(pause) ?? 0) > Date.now())) {
           pauses.set(pause, Date.now() + ms);
           console.warn(`[provider:${provider}] credentials rejected; pausing this provider for ${ms / 60_000} minutes (PROVIDER_AUTH_PAUSE_MINUTES)`);
         }
@@ -165,7 +169,7 @@ async function mappedFetch(url: string, init: RequestInit, providerName: string)
   }
   if (res.ok) return res;
   if (res.status === 429) throw new ProviderError("rate_limited", `${providerName} rate limit reached, try again shortly`);
-  if (res.status === 401 || res.status === 403) throw new ProviderError("auth", `${providerName} rejected the configured credentials`);
+  if (res.status === 401 || res.status === 403) throw new ProviderError("auth", `${providerName} rejected the configured credentials`, res.status);
   if (res.status === 400 || res.status === 422) throw new ProviderError("bad_request", `${providerName} could not run this search`);
   throw new ProviderError("unavailable", `${providerName} is temporarily unavailable (HTTP ${res.status})`);
 }

@@ -19,3 +19,12 @@
 - **Not run / known gaps:** Playwright (not run by instruction). No e2e test was added. `#91`'s e2e assertion on `checks` no longer applies, since the public body has none.
 - **Review/merge requirements:** green CI on the exact head plus an independent review by an agent that did not write this. Do not merge until both. Supersedes draft #91, which should be closed with credit after this merges.
 - **Next steps:** (1) Independent review. (2) Merge after Team A's proxy matcher exclusion, or in either order: the two are independent. (3) Close #91. (4) Owner sets `HEALTH_TOKEN` (32+ random characters) on the host and points an uptime monitor at the public URL.
+
+## Review follow-up (2026-12-06, independent Claude review: approve with nits)
+- **Cache rejection fixed:** `createHealthHandler` cached the detailed promise, so one rejection (for example `budgetFor` throwing) would have failed every authorized request for 30 s. A rejected entry is now dropped and the next authorized request recomputes. A test proves the second call inside the window succeeds.
+- **New tests:** the route-level `HEAD` export (200, `no-store`, empty body), and a check that public GETs (no, wrong or short token) and HEAD never call the ledger factory or `budgetFor`.
+- **Commands run (actual):**
+  - `npm run lint`: passed.
+  - `npx tsc --noEmit`: 7 errors, all the known ones in `e2e/a11y.spec.ts`.
+  - `npx vitest run`: 36 files, 321 tests passed. Health tests went from 21 to 24.
+  - Build: not re-run. It previously failed locally only because of the `node_modules` junction.

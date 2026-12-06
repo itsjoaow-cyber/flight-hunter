@@ -128,6 +128,33 @@ describe("detailed /api/health", () => {
   });
 });
 
+describe("detail cache failure", () => {
+  it("drops a rejected detailed computation instead of failing for 30 seconds", async () => {
+    let calls = 0;
+    const { handle } = setup({ ...PROD, HEALTH_TOKEN: TOKEN }, {
+      budgetFor: () => {
+        if (calls++ === 0) throw new Error("boom");
+        return {};
+      },
+    });
+    await expect(handle(get(`Bearer ${TOKEN}`))).rejects.toThrow("boom");
+    const r = await read(await handle(get(`Bearer ${TOKEN}`))); // same clock: still inside the 30 s window
+    expect([r.status, r.body.status]).toEqual([200, "ok"]);
+  });
+});
+
+describe("public path cost", () => {
+  it("never touches the ledger or budgets for public requests", async () => {
+    const ledger = vi.fn(() => ({ load: async () => {}, summary: () => [] }));
+    const budgetFor = vi.fn(() => ({}));
+    const { handle } = setup({ ...PROD, HEALTH_TOKEN: TOKEN }, { ledger, budgetFor });
+    for (const auth of [undefined, "Bearer wrong", `Bearer ${TOKEN.slice(1)}`]) await handle(get(auth));
+    headStatus({ env: PROD, configuredProviders: () => 1 });
+    expect(ledger).not.toHaveBeenCalled();
+    expect(budgetFor).not.toHaveBeenCalled();
+  });
+});
+
 describe("no secrets in any body", () => {
   it("never echoes env values, keys, URLs, hostnames, emails or the token", async () => {
     const env = { ...PROD, HEALTH_TOKEN: TOKEN };
@@ -148,5 +175,11 @@ describe("route module", () => {
     const r = await read(await GET(get()));
     expect(Object.keys(r.body)).toEqual(["status"]);
     expect(r.cache).toBe("no-store");
+  });
+
+  it("HEAD export returns the public status code with no body", async () => {
+    const { HEAD } = await import("@/app/api/health/route");
+    const res = HEAD();
+    expect([res.status, res.headers.get("cache-control"), await res.text()]).toEqual([200, "no-store", ""]);
   });
 });

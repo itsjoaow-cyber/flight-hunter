@@ -87,7 +87,14 @@ export function createHealthHandler(deps: HealthDeps) {
       const body: PublicHealth = { status };
       return Response.json(body, { status: httpStatus(status), headers: HEADERS });
     }
-    if (!cache || clock() - cache.at >= DETAIL_CACHE_MS) cache = { at: clock(), value: detailed(deps, config) };
+    if (!cache || clock() - cache.at >= DETAIL_CACHE_MS) {
+      const entry = { at: clock(), value: detailed(deps, config) };
+      // A rejected computation is never reused: the next authorized request recomputes instead of failing for 30 s.
+      entry.value.catch(() => {
+        if (cache === entry) cache = undefined;
+      });
+      cache = entry;
+    }
     const body = await cache.value;
     return Response.json(body, { status: httpStatus(body.status), headers: HEADERS });
   };

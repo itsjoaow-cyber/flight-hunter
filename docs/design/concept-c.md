@@ -90,3 +90,15 @@ Planned desktop contracts (Team B, next PRs; Team C mirrors them on mobile with 
 - **Fare row:** airline, times and stops, duration, price with its fare-only/all-in label, `dataKind`/freshness, savings badge only from `annotateNotable`, and a direct-booking action. Selected row is `bg-raised` with a cyan left edge.
 - **Price calendar:** builds on `.trip-calendar`. Weekend tint marks the day of the week, not price. Any price shown must come from a real search result, never interpolated.
 - **Route map:** decorative SVG of origin and destination airports with a great-circle arc. It does not imply a routing or a price.
+
+## Price calendar contract (issue #118)
+
+`PriceCalendar({ query, depart, ret?, today, cells, obs })` in `src/components/price-calendar.tsx`, with the pure month builder `calendarMonth` / `calendarMonths` in `src/lib/deals/price-calendar.ts`. Matches the desktop rail "Price calendar" in Figma 2:2 (`desktop.png`). It supersedes the "Price calendar" bullet above; Team C reuses the same component on mobile.
+
+- **Data:** only the date-matrix `Observation`s the page already holds (`seenObs`). It spends no searches. Each departure day shows the lowest fare seen for it across the return dates checked, and links to `/search` for that exact date pair (same URL shape as the date grid).
+- **States, never colour alone:** priced (`bg-raised`, price text); searched with no flights ("none", dashed); not checked ("–", dashed); outside the ±7-day window, past, or beyond the booking horizon (inert, no border). Every day has a full accessible name: date, your-trip role, price, return date and nights, price coverage, `dataKind`, freshness, and comparison status.
+- **Your dates:** departure and return are filled cyan (`bg-accent text-on-accent`, `aria-current="date"`); nights between use `bg-accent-soft`.
+- **Lowest marker:** bold `text-accent-strong`, only among prices `comparable()` with the original trip (same currency, data kind, known and equal price coverage, same sources). Non-comparable prices carry `*` and the legend explains it. The warm `saving` accent is **not** used: this is a comparison of observed fares, not `annotateNotable`.
+- **Prices are never rounded:** whole fares drop `.00`, cents are kept.
+- Month navigation covers only months that contain a departure day in the window. Cells are at least 44px high; the panel is `rounded-panel`, `p-4 sm:p-5`, `text-title` heading.
+- Dev fixture: `/dev/price-calendar-preview` (404 in production). Screenshots: `docs/design/screenshots/118-price-calendar-{1440,390}.png`.

@@ -24,7 +24,7 @@ describe("limitSearch", () => {
     g.__fhRateDb = null;
     m.session = null;
     nextIp();
-    for (const k of ["SERPAPI_API_KEY", "DUFFEL_ACCESS_TOKEN", "TRAVELPAYOUTS_TOKEN", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_URL", "SEARCH_VISITOR_DAILY_LIMIT", "SEARCH_SITE_HOURLY_LIMIT"])
+    for (const k of ["SERPAPI_API_KEY", "DUFFEL_ACCESS_TOKEN", "TRAVELPAYOUTS_TOKEN", "DUFFEL_DAILY_BUDGET", "TRAVELPAYOUTS_DAILY_BUDGET", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_URL", "SEARCH_VISITOR_DAILY_LIMIT", "SEARCH_SITE_HOURLY_LIMIT"])
       vi.stubEnv(k, "");
     // No test may reach a provider or any network.
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("network disabled in tests"))));
@@ -49,14 +49,24 @@ describe("limitSearch", () => {
     expect(r.every((x) => x.ok)).toBe(true);
   });
 
-  it("caps each visitor per day when a budgeted live provider is configured", async () => {
+  it("Duffel-only or Travelpayouts-only deployments are not capped, even with budgets (caps are SerpApi-sized)", async () => {
+    vi.stubEnv("SEARCH_VISITOR_DAILY_LIMIT", "2");
+    vi.stubEnv("SEARCH_SITE_HOURLY_LIMIT", "2");
+    vi.stubEnv("DUFFEL_ACCESS_TOKEN", "duffel_test_not_real");
+    vi.stubEnv("DUFFEL_DAILY_BUDGET", "100");
+    vi.stubEnv("TRAVELPAYOUTS_TOKEN", "tp-test-not-real");
+    vi.stubEnv("TRAVELPAYOUTS_DAILY_BUDGET", "100");
+    expect((await run(6)).every((x) => x.ok)).toBe(true);
+  });
+
+  it("caps each visitor per day when SerpApi is configured", async () => {
     vi.stubEnv("SERPAPI_API_KEY", "test-key-not-real");
     vi.stubEnv("SEARCH_VISITOR_DAILY_LIMIT", "3");
     vi.stubEnv("SEARCH_SITE_HOURLY_LIMIT", "100");
     const r = await run(4);
     expect(r.slice(0, 3).every((x) => x.ok)).toBe(true);
     expect(r[3].ok).toBe(false);
-    expect(r[3].message).toMatch(/today's limit of live searches/);
+    expect(r[3].message).toMatch(/limit of live searches for the last 24 hours/);
     expect(r[3].retryAfterS).toBeGreaterThan(23 * 3600);
     // Another visitor is unaffected.
     nextIp();

@@ -24,3 +24,21 @@
 - **Not run / known gaps:** Playwright not run. The refusal notice was not checked in a browser.
 - **Review/merge requirements:** Do not merge until CI is green on the exact head and an independent reviewer (not Reliability Team A) has approved. `search/page.tsx` overlaps with #123/#115 (only the 3 lines above). Independent of A1/A2/A4. With A4 it touches different parts of `.env.example`.
 - **Next steps:** Independent review. The owner should confirm the defaults (6/day, 12/hour) or set the env vars.
+
+## Review follow-up (2026-12-06, independent review: APPROVE WITH NITS)
+- **Caps apply only when SerpApi is configured.** `searchSpendsBudget()` was replaced by `searchCapsApply()`, which returns `serpapiProvider.configured()`. Once #139 gives Duffel and Travelpayouts default budgets, Duffel-only or Travelpayouts-only deployments are still not held to SerpApi-sized caps; their own ledger budgets still apply. Demo is unchanged (exempt).
+- **Comment corrected.** Order is burst, then daily, then hourly, stopping at the first refusal. A burst refusal uses no daily allowance, but a search refused by the hourly cap has still used one daily search. This order is kept deliberately, because it errs towards fewer provider requests.
+- **Wording.** The daily refusal now says "the limit of live searches for the last 24 hours" (the window is a fixed 24 h from the first search, not a calendar day).
+- **`.env.example`.** States that for these caps `0` = cap off, whereas `<PROVIDER>_DAILY/MONTHLY_BUDGET=0` is a budget of zero and blocks that provider. Verified in `UsageLedger.reserve`: `used + pending >= 0 - held(0)` is always true, so a `BudgetError` is thrown. It also notes that shared addresses share the per-visitor cap and that the hourly default is sized for a private beta.
+- **Default trade-off (owner decides; defaults kept at 6/24 h and 12/h):**
+  - Visitors behind one shared IP (office, carrier NAT) share the 6/day cap until they sign in, after which the account cap also applies.
+  - Cached repeats and filter changes count, even though they cost SerpApi nothing.
+  - 12/h site-wide suits a private beta. A public launch would need a higher value, or caps that count only cache misses (that needs `providers/index.ts`, owned by #84).
+- **Tests:**
+  - New: `Duffel-only or Travelpayouts-only deployments are not capped, even with budgets (caps are SerpApi-sized)`. It sets `DUFFEL_DAILY_BUDGET`/`TRAVELPAYOUTS_DAILY_BUDGET` so the old logic would have capped.
+  - The daily-cap test now expects the new wording.
+  - Before the fix: 2 failed / 7 passed. After: 9/9 (15/15 with `visitor.test.ts`).
+- **Commands (actual):**
+  - `npm run lint` passed.
+  - `npx tsc --noEmit`: only the known `e2e/a11y.spec.ts` errors.
+  - `npx vitest run`: 34 files / 306 tests passed.

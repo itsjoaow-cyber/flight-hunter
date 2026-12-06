@@ -1,9 +1,8 @@
 import "server-only";
 import { headers } from "next/headers";
 import { getSession } from "@/lib/auth/session";
-import { activeProviders } from "@/lib/providers";
+import { serpapiProvider } from "@/lib/providers/serpapi";
 import { rateLimit } from "@/lib/rate-limit";
-import { budgetFor } from "@/lib/usage/ledger";
 
 let warned = false;
 
@@ -64,32 +63,33 @@ function capFromEnv(name: string, fallback: number): number {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
 }
 
-/** True when a search would reach a configured real provider that has a request budget (demo/sample data is free). */
-export function searchSpendsBudget(): boolean {
-  const { providers, demo } = activeProviders();
-  if (demo) return false;
-  return providers.some((p) => {
-    const b = budgetFor(p.id);
-    return b.daily !== undefined || b.monthly !== undefined;
-  });
+/**
+ * The daily and hourly caps are sized to SerpApi, the tightly quota-capped paid source, so they apply only when SerpApi
+ * is configured. Duffel-only or Travelpayouts-only deployments (larger budgets) and demo/sample searches are not capped
+ * here; their own request budgets in the usage ledger still apply.
+ */
+export function searchCapsApply(): boolean {
+  return serpapiProvider.configured();
 }
 
 const wait = (s: number) => (s >= 5400 ? `${Math.round(s / 3600)} hours` : s >= 90 ? `${Math.round(s / 60)} minutes` : `${s} seconds`);
 
 /**
- * Limits for the search page. Always: 20 searches per minute per visitor. When searches reach a budgeted live provider,
- * also a per-visitor daily cap (SEARCH_VISITOR_DAILY_LIMIT) and a site-wide hourly cap (SEARCH_SITE_HOURLY_LIMIT), so
- * one visitor can't spend the shared daily provider budget. The site-wide cap fails closed like other spend ceilings.
- * Checks run in order and stop at the first refusal, so a refused burst does not use up the daily allowance.
+ * Limits for the search page. Always: 20 searches per minute per visitor. When SerpApi is configured (searchCapsApply),
+ * also a per-visitor cap per 24 hours (SEARCH_VISITOR_DAILY_LIMIT) and a site-wide hourly cap (SEARCH_SITE_HOURLY_LIMIT),
+ * so one visitor can't spend the shared daily SerpApi budget. The site-wide cap fails closed like other spend ceilings.
+ * Checks run in order (burst, daily, hourly) and stop at the first refusal. A burst refusal uses no daily allowance, but
+ * each check counts its hit before the next runs: a search refused by the hourly cap has still used one of the
+ * visitor's daily searches. That order is kept on purpose: it errs towards fewer provider requests, never more.
  */
 export async function limitSearch(): Promise<{ ok: boolean; retryAfterS: number; message?: string }> {
   const burst = await limitVisitor("search", 20, 60_000);
   if (!burst.ok) return { ...burst, message: `You're searching very quickly. Please wait ${burst.retryAfterS}s and try again.` };
-  if (!searchSpendsBudget()) return burst;
+  if (!searchCapsApply()) return burst;
   const daily = capFromEnv("SEARCH_VISITOR_DAILY_LIMIT", SEARCH_VISITOR_DAILY_DEFAULT);
   if (daily > 0) {
     const r = await limitVisitor("search-day", daily, DAY_MS);
-    if (!r.ok) return { ...r, message: `You've reached today's limit of live searches. Please try again in about ${wait(r.retryAfterS)}.` };
+    if (!r.ok) return { ...r, message: `You've reached the limit of live searches for the last 24 hours. Please try again in about ${wait(r.retryAfterS)}.` };
   }
   const hourly = capFromEnv("SEARCH_SITE_HOURLY_LIMIT", SEARCH_SITE_HOURLY_DEFAULT);
   if (hourly > 0) {

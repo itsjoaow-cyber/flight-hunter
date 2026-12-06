@@ -28,10 +28,21 @@ export const getSession = cache(async (): Promise<Session | null> => {
     if (!persona) return null;
     return { user: { id: persona.id, displayName: persona.displayName, demo: true }, store: new MemoryStore(demoDb(), persona.id) };
   }
-  const sb = await createSupabaseServerClient();
-  // getUser() validates the JWT with Supabase Auth; never trust getSession() alone on the server.
-  const { data, error } = await sb.auth.getUser();
-  if (error || !data.user) return null;
+  // Fail secure: any Supabase error, throw, or bad response is the signed-out state (never demo mode, never a cached user),
+  // so an auth outage shows signed-out pages instead of crashing them.
+  let sb: Awaited<ReturnType<typeof createSupabaseServerClient>>;
+  let data: Awaited<ReturnType<typeof sb.auth.getUser>>["data"];
+  try {
+    sb = await createSupabaseServerClient();
+    // getUser() validates the JWT with Supabase Auth; never trust getSession() alone on the server.
+    const res = await sb.auth.getUser();
+    if (res.error || !res.data?.user) return null;
+    data = res.data;
+  } catch (err) {
+    // Only the error's class name: messages could echo request details. No tokens or cookies.
+    console.warn("[auth] Supabase user check failed; treating the request as signed out:", err instanceof Error ? err.name : typeof err);
+    return null;
+  }
   const meta = data.user.user_metadata as { display_name?: string };
   return {
     user: { id: data.user.id, email: data.user.email, displayName: meta.display_name || data.user.email?.split("@")[0] || "Traveller", demo: false },

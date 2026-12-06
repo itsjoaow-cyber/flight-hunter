@@ -10,12 +10,25 @@ test.describe("desktop home composition", () => {
     const box = (await panel.boundingBox())!;
     expect(Math.round(box.x)).toBe(40);
     expect(Math.round(box.width)).toBe(440);
-    const ideas = (await page.getByRole("heading", { name: "Trip ideas" }).boundingBox())!;
+    const ideas = (await page.getByRole("heading", { name: /Deal feed/ }).boundingBox())!;
     const surprise = (await page.getByRole("link", { name: /surprise me/i }).first().boundingBox())!;
     expect(ideas.x).toBeGreaterThan(box.x + box.width);
     expect(surprise.x).toBeGreaterThan(ideas.x);
     expect(Math.round(surprise.x + surprise.width)).toBe(1400);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  });
+
+  test("demo mode: deal feed and calendar show only labelled sample fares", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    const feed = page.locator("section", { has: page.getByRole("heading", { name: /Deal feed/ }) });
+    await expect(feed.getByText("Sample data", { exact: true })).toBeVisible();
+    const rows = feed.locator("article");
+    expect(await rows.count()).toBeGreaterThan(0);
+    for (const row of await rows.all()) await expect(row).toContainText(/sample/i);
+    const cal = page.locator("section", { has: page.getByRole("heading", { name: "Price calendar" }) });
+    await expect(cal.getByText("Sample data", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Search this trip/ })).toHaveAttribute("href", /origin=NYC&to=LIS/);
   });
 
   test("1280: still three columns inside the viewport", async ({ page }) => {

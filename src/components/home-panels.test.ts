@@ -1,0 +1,36 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { FeaturedTrip } from "@/lib/home/featured";
+import type { Deal } from "@/lib/types";
+import { HomeDealFeed, HomePriceCalendar, HomeTripSummary } from "./home-panels";
+
+const base: FeaturedTrip = {
+  query: new URLSearchParams({ origin: "NYC", to: "LIS" }),
+  from: { code: "NYC", city: "New York" },
+  to: { code: "LIS", city: "Lisbon" },
+  windowStart: "2027-01-01",
+  windowEnd: "2027-01-07",
+  sample: null,
+};
+const html = (el: (p: { trip: FeaturedTrip }) => React.ReactNode, trip: FeaturedTrip) => renderToStaticMarkup(createElement(el, { trip }));
+const text = (s: string) => s.replace(/<[^>]+>/g, " ");
+
+describe("desktop home panels", () => {
+  it("live mode (no sample) shows no prices anywhere, only paths to a real search", () => {
+    for (const panel of [HomeDealFeed, HomePriceCalendar, HomeTripSummary]) {
+      const out = html(panel, base);
+      expect(text(out)).not.toMatch(/\$\d|USD|Sample data/);
+    }
+    expect(html(HomeDealFeed, base)).toContain('href="/search?origin=NYC&amp;to=LIS"');
+    expect(text(html(HomePriceCalendar, base))).toContain("Prices fill in after you search this route.");
+  });
+
+  it("demo mode labels every price as sample data", () => {
+    const d = { id: "a", provider: "demo", providerName: "Demo data", dataKind: "sample", origin: "JFK", destination: "LIS", departDate: "2027-01-03", returnDate: "2027-01-10", priceTotal: 412, currency: "USD", adults: 2, cabin: "economy", stops: 0, durationMinutes: 435, fetchedAt: "2027-01-01T00:00:00Z", bookingUrl: "https://example.com", bookingLabel: "x" } as Deal;
+    const trip: FeaturedTrip = { ...base, sample: { deals: [d], days: [{ date: "2027-01-03", price: 412 }], currency: "USD" } };
+    expect(text(html(HomeDealFeed, trip))).toContain("Sample data");
+    expect(text(html(HomePriceCalendar, trip))).toContain("Sample data");
+    expect(text(html(HomeTripSummary, trip))).toMatch(/from \$412\s+\(sample data\)/);
+  });
+});

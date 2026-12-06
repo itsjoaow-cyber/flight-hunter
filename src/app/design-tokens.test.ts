@@ -93,9 +93,9 @@ describe("Concept C design tokens", () => {
   });
 
   it("uses the warm saving accent only for verified savings signals", () => {
-    // Badge defines the tone; deal-card renders it for annotateNotable output. Adding a new
+    // Badge defines the tone; deal-card and fare-row render it for annotateNotable output. Adding a new
     // use means confirming it is backed by annotateNotable and updating docs/design/concept-c.md.
-    const allowed = new Set(["src/app/globals.css", "src/app/design-tokens.test.ts", "src/components/ui.tsx", "src/components/deal-card.tsx"]);
+    const allowed = new Set(["src/app/globals.css", "src/app/design-tokens.test.ts", "src/components/ui.tsx", "src/components/deal-card.tsx", "src/components/fare-row.tsx"]);
     const offenders: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {

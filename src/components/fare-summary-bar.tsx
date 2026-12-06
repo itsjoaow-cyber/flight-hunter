@@ -34,7 +34,18 @@ export function FareSummaryBar({ fares }: { fares: FareSummary[] }) {
     const els = Array.from(document.querySelectorAll<HTMLElement>("[data-fare-id]"));
     if (!els.length || typeof IntersectionObserver === "undefined") return;
     const visible = new Set<string>();
-    const pick = () => setCurrentId(els.map((e) => e.dataset.fareId!).find((id) => visible.has(id)) ?? null);
+    // Of the cards in the band, the active one is the one under the reading line (40% down), else the nearest.
+    const pick = () => {
+      const line = window.innerHeight * 0.4;
+      let best: { id: string; d: number } | null = null;
+      for (const el of els) {
+        if (!visible.has(el.dataset.fareId!)) continue;
+        const r = el.getBoundingClientRect();
+        const d = line >= r.top && line <= r.bottom ? 0 : Math.min(Math.abs(r.top - line), Math.abs(r.bottom - line));
+        if (!best || d < best.d) best = { id: el.dataset.fareId!, d };
+      }
+      setCurrentId(best?.id ?? null);
+    };
     // A band across the upper-middle of the viewport: the card there is the one being read.
     const io = new IntersectionObserver(
       (entries) => {
@@ -48,7 +59,11 @@ export function FareSummaryBar({ fares }: { fares: FareSummary[] }) {
       { rootMargin: "-25% 0px -45% 0px" },
     );
     els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    window.addEventListener("scroll", pick, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", pick);
+    };
   }, [ids]);
 
   const fare = fares.find((f) => f.id === currentId);
@@ -91,13 +106,15 @@ export function FareSummaryBar({ fares }: { fares: FareSummary[] }) {
           {/* The honest price label is never truncated. */}
           <p className="text-xs font-medium leading-4 opacity-80">{fare.priceLabel}</p>
         </div>
-        {actionable ? (
-          <button type="button" onClick={press} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-bold text-on-accent">
-            Check price
-          </button>
-        ) : (
-          <span className="max-w-[40%] shrink-0 rounded-full bg-on-cta/10 px-3 py-2 text-center text-xs font-semibold leading-4">{fare.kindLabel}</span>
-        )}
+        {/* The provenance label always stays visible; an unverified or stale fare keeps its warning next to the action. */}
+        <div className="flex max-w-[48%] shrink-0 flex-col items-end gap-1">
+          <span data-testid="fare-summary-kind" className="rounded-full bg-on-cta/10 px-3 py-1 text-center text-xs font-semibold leading-4">{fare.kindLabel}</span>
+          {actionable && (
+            <button type="button" onClick={press} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-bold text-on-accent">
+              Check price
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

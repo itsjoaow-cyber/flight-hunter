@@ -63,18 +63,64 @@ test("floating tab bar is inset, marks the active route and has 44px targets", a
   expect(inactiveBg).not.toBe(colors.accent);
 });
 
-test("persistent fare summary follows the fare being read, keeps the exact price and sits above the tab bar", async ({ page }) => {
+test("persistent fare summary follows the active card, keeps its label and one tap reaches only that card's check", async ({ page }) => {
   await page.goto(exactSearch());
   const bar = page.getByTestId("fare-summary-bar");
-  await page.getByRole("listitem").filter({ hasText: "round trip" }).nth(2).scrollIntoViewIfNeeded();
+  const cards = page.locator("[data-fare-id]");
+  // The bar only mounts once the page has hydrated: wait for it before touching card DOM.
+  await cards.nth(0).evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - window.innerHeight * 0.3));
   await expect(bar).toBeVisible();
-  // The bar's amount and label are copied from one fare card on the page, never recomputed.
-  const barText = (await bar.innerText()).replace(/\s+/g, " ");
-  const price = barText.match(/\$[\d,]+/)![0];
-  expect(await page.locator("[data-fare-id]").filter({ hasText: price }).count()).toBeGreaterThan(0);
-  expect(barText).toMatch(/total|fare|estimate/i);
-  // Honest data label stays visible (demo mode: sample data), and nothing is clipped or overlapping the tab bar.
-  expect(barText).toMatch(/Sample data/);
+  // Demo mode has no live provider, so give two cards a synthetic check control that records its own presses.
+  await page.evaluate(() => {
+    (window as unknown as { presses: Record<string, number> }).presses = {};
+    document.querySelectorAll<HTMLElement>("[data-fare-id]").forEach((card, i) => {
+      if (i !== 2 && i !== 4) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("data-fare-cta", "");
+      b.textContent = "synthetic check";
+      b.onclick = () => ((window as unknown as { presses: Record<string, number> }).presses[card.dataset.fareId!] = ((window as unknown as { presses: Record<string, number> }).presses[card.dataset.fareId!] ?? 0) + 1);
+      card.querySelector("article")!.appendChild(b);
+    });
+  });
+  const pressesOf = () => page.evaluate(() => (window as unknown as { presses: Record<string, number> }).presses);
+  const identity = async (index: number) => {
+    const card = cards.nth(index);
+    return {
+      id: (await card.getAttribute("data-fare-id"))!,
+      route: ((await card.locator("h3").innerText()).match(/^([A-Z]{3}) to ([A-Z]{3})/)!).slice(1, 3).join(" → "),
+      carrier: await card.locator("article > div").first().locator("span.truncate").innerText(),
+      price: (await card.locator("p.font-display").innerText()).trim(),
+      badge: await card.locator("article span").filter({ hasText: /^Sample data, not a real fare$/ }).first().innerText(),
+    };
+  };
+  const centre = async (index: number) => {
+    const card = cards.nth(index);
+    await card.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      window.scrollBy(0, r.top + r.height / 2 - window.innerHeight * 0.4);
+    });
+  };
+  for (const index of [2, 4]) {
+    const want = await identity(index);
+    await centre(index);
+    await expect(bar.getByText(want.route)).toBeVisible();
+    const text = (await bar.innerText()).replace(/\s+/g, " ");
+    // Complete amount (cents kept when present), the card's own route and carrier, and its provenance label.
+    expect(text).toContain(want.price.replace(/\s+/g, " "));
+    expect(text).toContain(want.carrier);
+    await expect(bar.getByTestId("fare-summary-kind")).toHaveText(want.badge);
+    // Actionable fare: the label stays beside the button, and one tap reaches only this card's control.
+    const before = await pressesOf();
+    await bar.getByRole("button", { name: "Check price" }).click();
+    const after = await pressesOf();
+    expect(after[want.id]).toBe((before[want.id] ?? 0) + 1);
+    expect(Object.keys(after).filter((k) => k !== want.id).every((k) => after[k] === before[k])).toBe(true);
+  }
+  // A card without a control has no button but still shows its label.
+  await centre(0);
+  await expect(bar.getByRole("button", { name: "Check price" })).toHaveCount(0);
+  await expect(bar.getByTestId("fare-summary-kind")).toBeVisible();
   const barBox = (await bar.locator("> div").boundingBox())!;
   const tabBox = (await page.getByRole("navigation", { name: "Sections" }).locator("ul").boundingBox())!;
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(tabBox.y);

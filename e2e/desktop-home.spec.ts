@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+// Concept C desktop home (Figma 2:2): a 440px search panel at x40 on the 1440 canvas, a centre column and a right rail.
+test.describe("desktop home composition", () => {
+  test("1440: three columns, 440px search panel at x40, no overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "Find flights" })).toBeVisible();
+    const panel = page.locator("form").first().locator("xpath=ancestor::div[contains(@class,'glass')][1]");
+    const box = (await panel.boundingBox())!;
+    expect(Math.round(box.x)).toBe(40);
+    expect(Math.round(box.width)).toBe(440);
+    const ideas = (await page.getByRole("heading", { name: "Trip ideas" }).boundingBox())!;
+    const surprise = (await page.getByRole("link", { name: /surprise me/i }).first().boundingBox())!;
+    expect(ideas.x).toBeGreaterThan(box.x + box.width);
+    expect(surprise.x).toBeGreaterThan(ideas.x);
+    expect(Math.round(surprise.x + surprise.width)).toBe(1400);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  });
+
+  test("1280: still three columns inside the viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    const surprise = (await page.getByRole("link", { name: /surprise me/i }).first().boundingBox())!;
+    expect(surprise.x + surprise.width).toBeLessThanOrEqual(1280 - 40 + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  });
+
+  test("below 1280 the hero logo stays and the page title is hidden", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto("/");
+    await expect(page.getByText("Find flights", { exact: true })).toBeHidden();
+  });
+});

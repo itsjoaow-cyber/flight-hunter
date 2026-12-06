@@ -128,9 +128,14 @@ export interface AirportPickerProps {
   onRemove?: () => void;
   /** Empty picker that appends a new item on each choice. */
   addMode?: boolean;
+  /**
+   * Concept C desktop home panel (Figma 2:2, 2:176): from `xl` a chosen place shows as a large airport/metro code with its
+   * name underneath, aligned to the panel's left ("start", From) or right ("end", To) edge. Below `xl` it looks as before.
+   */
+  display?: "default" | "code-start" | "code-end";
 }
 
-export function AirportPicker({ id, label, place, onChange, idx, failed, placeholder = "City or airport", error, exclude = [], startEditing, onRemove, addMode }: AirportPickerProps) {
+export function AirportPicker({ id, label, place, onChange, idx, failed, placeholder = "City or airport", error, exclude = [], startEditing, onRemove, addMode, display = "default" }: AirportPickerProps) {
   const [editing, setEditing] = useState(!place || !!startEditing);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -140,6 +145,8 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
   const focusAfter = useRef<"input" | "button" | null>(startEditing ? "input" : null);
   const listId = useId();
 
+  const code = display !== "default";
+  const end = display === "code-end";
   const typed = query.trim().length > 0;
   const results = useMemo(
     () =>
@@ -200,18 +207,35 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
           aria-label={`${label}: ${place.name}, ${place.code}. Activate to change.`}
           className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border bg-surface px-2.5 py-2 text-left transition-colors hover:border-accent ${
             error ? "border-red-500" : "border-line"
-          }`}
+          } ${code ? `xl:flex-col xl:gap-1 xl:border-transparent xl:bg-transparent xl:px-0 xl:py-1 group/place xl:hover:border-transparent ${end ? "xl:items-end xl:text-right" : "xl:items-start"}` : ""}`}
         >
-          <CodeBox code={place.code} metro={place.kind === "metro"} />
-          <span className="min-w-0">
-            <span className="block font-medium leading-snug">{place.name}</span>
-            <span className="block truncate text-xs text-muted">
+          <span className={code ? "contents xl:hidden" : "contents"}>
+            <CodeBox code={place.code} metro={place.kind === "metro"} />
+          </span>
+          {code && (
+            <span aria-hidden className="hidden text-code-xl text-ink transition-colors group-hover/place:text-accent-strong xl:block">
+              {place.code}
+            </span>
+          )}
+          <span className={code ? "min-w-0 xl:max-w-full" : "min-w-0"}>
+            <span className={`block font-medium leading-snug ${code ? "xl:truncate xl:text-body xl:font-normal xl:text-muted" : ""}`}>
+              {code ? (
+                <>
+                  <span className="xl:hidden">{place.name}</span>
+                  {/* Figma 2:2: "New York, all airports" / "Lisbon" under the code. */}
+                  <span className="hidden xl:inline">{place.kind === "metro" ? `${place.city}, all airports` : place.city || place.name}</span>
+                </>
+              ) : (
+                place.name
+              )}
+            </span>
+            <span className={`block truncate text-xs text-muted ${code ? "xl:hidden" : ""}`}>
               <Sub p={place} />
             </span>
           </span>
         </button>
         {onRemove && (
-          <button type="button" onClick={onRemove} aria-label={`Remove ${place.name} (${place.code})`} className="grid w-11 shrink-0 place-items-center rounded-xl border border-line text-lg text-muted hover:border-red-400 hover:text-red-600">
+          <button type="button" onClick={onRemove} aria-label={`Remove ${place.name} (${place.code})`} className={`grid w-11 shrink-0 place-items-center rounded-xl border border-line text-lg text-muted hover:border-red-400 hover:text-red-600 ${code ? "xl:hidden" : ""}`}>
             ×
           </button>
         )}
@@ -279,7 +303,7 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
             } else cancel();
           }
         }}
-        className={`${inputCls} min-h-14`}
+        className={`${inputCls} min-h-14 ${code ? `xl:min-h-[4.25rem] xl:rounded-2xl xl:bg-soft/40 xl:px-4 xl:text-[1.0625rem] ${end ? "xl:text-right" : ""}` : ""}`}
       />
       {failed && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Airport suggestions are unavailable. Type a 3-letter code and press Enter.</p>}
       <p className="sr-only" aria-live="polite">
@@ -290,7 +314,7 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
           id={listId}
           role="listbox"
           aria-label={typed ? `${label} suggestions` : `Recent places for ${label}`}
-          className="absolute left-0 right-0 z-30 mt-1 max-h-[60vh] overflow-auto rounded-xl border border-line bg-surface p-1 shadow-xl"
+          className={`absolute left-0 right-0 z-30 mt-1 max-h-[60vh] overflow-auto rounded-xl border border-line bg-surface p-1 shadow-xl ${code ? `xl:w-[24rem] ${end ? "xl:left-auto" : "xl:right-auto"}` : ""}`}
         >
           {results.length === 0 ? (
             <li className="px-3 py-3 text-sm text-muted" role="presentation">

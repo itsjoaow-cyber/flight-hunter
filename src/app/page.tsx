@@ -75,7 +75,7 @@ export default async function Home() {
           )}
           <div className={`glass w-full rounded-3xl p-4 text-left sm:p-6 ${home.panel}`}>
             <h2 className="sr-only">Search flights</h2>
-            <SearchForm />
+            <SearchForm layout="panel" />
             <div className="mt-4 border-t border-line pt-3">
               <ProviderStatus />
             </div>

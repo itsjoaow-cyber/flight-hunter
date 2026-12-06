@@ -31,6 +31,40 @@ test.describe("desktop home composition", () => {
     await expect(page.getByRole("link", { name: /Search this trip/ })).toHaveAttribute("href", /origin=NYC&to=LIS/);
   });
 
+  test("1440 search panel: From/To come first as large codes either side of a centred swap, then the white CTA", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    const form = page.locator('form[action="/search"]');
+    for (const [id, q] of [["#origin", "NYC"], ["#to-add", "LIS"]]) {
+      await form.locator(id).click();
+      await page.keyboard.type(q);
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await page.keyboard.press("Enter");
+    }
+    const from = (await form.locator("#origin").boundingBox())!;
+    const to = (await form.locator("#to-0").boundingBox())!;
+    const swap = (await form.getByRole("button", { name: "Swap origin and destination" }).boundingBox())!;
+    const panel = (await form.boundingBox())!;
+    // Codes sit on one row, flush with the panel's left and right content edges, inside the panel.
+    expect(Math.abs(from.y - to.y)).toBeLessThan(2);
+    expect(Math.round(from.x)).toBe(Math.round(panel.x));
+    expect(Math.round(to.x + to.width)).toBe(Math.round(panel.x + panel.width));
+    await expect(form.locator("#origin")).toContainText("NYC");
+    await expect(form.locator("#to-0")).toContainText("LIS");
+    // Swap is centred between the two columns.
+    expect(Math.abs(swap.x + swap.width / 2 - (panel.x + panel.width / 2))).toBeLessThan(2);
+    // From/To come before the trip-type toggle in the DOM, so focus order matches the layout.
+    const order = await form.evaluate((f) => {
+      const o = f.querySelector("#origin")!, t = f.querySelector('input[name="tripType"]')!;
+      return o.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING;
+    });
+    expect(order).toBeTruthy();
+    // White CTA pill (Concept C --cta = --ink).
+    const bg = await form.getByRole("button", { name: "Search flights" }).evaluate((b) => getComputedStyle(b).backgroundColor);
+    expect(bg).toBe("rgb(245, 248, 252)");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  });
+
   test("1280: still three columns inside the viewport", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");

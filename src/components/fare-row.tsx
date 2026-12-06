@@ -72,7 +72,7 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
           {flight && <span className="shrink-0 text-label text-muted md:hidden">{flight}</span>}
         </div>
 
-        <div aria-hidden className="col-span-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 md:contents">
+        <div className="col-span-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 md:contents">
           <Endpoint time={deal.departTime} airport={deal.origin} align="left" />
           <StopsLine deal={deal} />
           <Endpoint time={deal.arriveTime} airport={deal.destination} dayOffset={deal.arriveDayOffset} align="right" />

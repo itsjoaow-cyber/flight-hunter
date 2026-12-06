@@ -19,5 +19,5 @@
 - The kind/provenance label now stays visible beside "Check price" (previously replaced by it), so unverified/stale warnings are never hidden.
 - Active card is now the one under a reading line (40% of viewport), not the first card in the band.
 - e2e: two cards get a synthetic check control; for each, the bar's complete amount, route, carrier and label are compared with that card's own, and one tap increments only that card's control. A card without a control shows the label and no button.
-- Fractional totals: the bar uses \`formatMoney\`; new \`src/lib/format-money.test.ts\` pins cents (618.68, 1,234.50). Demo fixtures have only whole prices, so no fractional card is rendered in the browser test.
-- Verification: \`npm run check\` exit 0; mobile Playwright 17/17 (emulation, not physical).
+- Fractional totals: the bar uses `formatMoney`; new `src/lib/format-money.test.ts` pins cents (618.68, 1,234.50). Demo fixtures have only whole prices, so no fractional card is rendered in the browser test.
+- Verification: `npm run check` exit 0; mobile Playwright 17/17 (emulation, not physical).

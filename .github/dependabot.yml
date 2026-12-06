@@ -27,6 +27,9 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: "@types/react-dom"
         update-types: [version-update:semver-major]
+      # CI runs Node 24; Node type majors follow a deliberate Node upgrade.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
       # Vitest is pinned to v3 on purpose: later majors pull in rolldown, whose unsigned native binary is blocked by
       # Windows Application Control on the dev machine (AGENTS.md).
       - dependency-name: vitest

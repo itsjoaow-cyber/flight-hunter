@@ -2,6 +2,8 @@
 
 Status: **v0, foundation** (issue #106). Owner: Team B (desktop and shared foundations). Consumers: Team C (mobile), every page.
 
+Offline Figma renders (owner-authorized fallback while Figma is blocked) live on branch `team-a/concept-c-offline-reference` (PR #110) under `docs/design/concept-c/references/`. Figma remains canonical; compare rendered screenshots against those images.
+
 Values come from the written Concept C brief, the existing approved brand tokens, and Team A's review of #107 against the master Figma (Foundations node 5:457, desktop search panel node 2:176). The agent sandbox cannot open Figma (egress proxy 403), so any value not confirmed in that review is **pending Figma verification**. When Figma is checked, change the value in `src/app/globals.css` and this table in the same PR; component code must not need to change.
 
 ## Rules
@@ -24,6 +26,8 @@ Values come from the written Concept C brief, the existing approved brand tokens
 | `--ink` / `text-ink` | `#f5f8fc` | Primary text |
 | `--muted` / `text-muted` | `#a7b7ca` | Secondary text, labels |
 | `--on-accent` / `text-on-accent` | `#021022` | Text on cyan, success, or caution fills |
+| `--cta` / `bg-cta` (alias of `--ink`) | `#f5f8fc` | Primary CTA pill fill ("Search flights") |
+| `--on-cta` / `text-on-cta` | `#021022` | Primary CTA text |
 | `--accent` / `bg-accent` | `#00bfff` | Electric cyan: primary action, focus ring, selection |
 | `--accent-strong` | `#4fd3ff` | Cyan text on dark, links |
 | `--accent-soft` | `#0a2d45` | Cyan wash behind selected chips/dates |
@@ -46,6 +50,16 @@ Every text/background pair above is checked for WCAG AA (4.5:1) in `src/app/desi
 | Logo / brand mark only | Exo 2 Black Italic, unchanged | `font-brand` (`logo.tsx` uses `--font-exo2`) |
 | Code-like IDs only (booking refs) | Geist Mono | `font-mono` |
 
+Type scale (Foundations 5:457), as Tailwind utilities:
+
+| Utility | Size / line height | Weight | Use |
+| --- | --- | --- | --- |
+| `text-code-xl` | 56/56, -2% | Bold | Airport codes in the search panel (NYC, LIS) |
+| `text-display` | 40/44, -2% | Medium | Page title ("Find flights") |
+| `text-title` | 18/24 | Medium | Panel titles ("Price calendar", "Deal feed") |
+| `text-body` | 15/22 | Regular | Body text and table cells |
+| `text-label` | 13/18 | Regular | Field labels and meta |
+
 Satoshi is licensed under the ITF Free Font License and served from Fontshare, which the sandbox cannot reach. To switch: add `src/fonts/satoshi-variable.woff2` and its licence, register it in `src/app/layout.tsx` with `localFont({ variable: "--font-satoshi" })`, and add the class to `<body>`. The token stack already prefers `--font-satoshi`, so no component changes are needed.
 
 Figma uses DM Sans only as a stand-in for Satoshi; do not ship DM Sans. Exo 2 must not appear outside the logo (enforced in `design-tokens.test.ts`).
@@ -62,7 +76,7 @@ Prices and dates use tabular numerals (set on `body`). Sentence case everywhere;
 
 | Export | Contract |
 | --- | --- |
-| `btn.primary` | One per view. Cyan fill, `text-on-accent`, `min-h-11`, pill. |
+| `btn.primary` | One per view, `min-h-11`, pill. Concept C target is `bg-cta text-on-cta` (white pill); the restyle lands with the desktop layout PR, and it is cyan until then. |
 | `btn.secondary` / `btn.ghost` | Surface or transparent; `text-ink` / `text-muted`. |
 | `btn.danger` | `text-danger`; destructive actions only. |
 | `input`, `fieldLabel` | Surface fill, `border-line`, focus `border-accent`, `aria-invalid` turns the border red. |

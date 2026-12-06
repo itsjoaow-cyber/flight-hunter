@@ -15,3 +15,11 @@
 - `--radius-panel` is now 1.5rem (24px), asserted in the test.
 - Committed 1440px evidence: `docs/design/screenshots/107-home-1440.png`, `107-search-1440.png`, `107-tokens-1440.png` (live-stylesheet swatch including the saving badge, which demo data never shows).
 - `npm run check` passed again: lint, typecheck, 289 unit tests, production build.
+
+## Review round 2 (offline Figma references, PR #110)
+
+- Compared against `foundations.png`, `components.png`, `desktop.png` from `team-a/concept-c-offline-reference`. All eight foundation colours already match.
+- Added the Foundations type scale as utilities (`text-code-xl` 56/56 bold, `text-display` 40/44 medium, `text-title` 18/24 medium, `text-body` 15/22, `text-label` 13/18) and the white primary CTA tokens (`--cta` = ink, `--on-cta`), with tests. `btn.primary` is not restyled yet; that happens in the desktop layout PR.
+- Open question: the Figma desktop render shows "14% below similar trips" in cyan, while the Concept C task brief reserves a restrained warm accent for genuine savings. This PR follows the written brief (warm `saving`), and the owner can override.
+- `npm run check` passed: 290 unit tests, build.
+- No font parity claimed (Satoshi binary pending).

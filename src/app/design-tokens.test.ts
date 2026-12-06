@@ -42,6 +42,13 @@ describe("Concept C design tokens", () => {
 
   it("matches the Figma shape and typography contract", () => {
     expect(css).toMatch(/--radius-panel:\s*1\.5rem/); // 24px desktop panel (Figma 2:176)
+    // Type scale from Foundations 5:457 (size / line height).
+    expect(css).toMatch(/--text-code-xl:\s*3\.5rem;\s*--text-code-xl--line-height:\s*3\.5rem/);
+    expect(css).toMatch(/--text-display:\s*2\.5rem;\s*--text-display--line-height:\s*2\.75rem/);
+    expect(css).toMatch(/--text-title:\s*1\.125rem;\s*--text-title--line-height:\s*1\.5rem/);
+    expect(css).toMatch(/--text-body:\s*0\.9375rem;\s*--text-body--line-height:\s*1\.375rem/);
+    expect(css).toMatch(/--text-label:\s*0\.8125rem;\s*--text-label--line-height:\s*1\.125rem/);
+    expect(t.cta).toBe(t.ink);
     // Headings and display use the Satoshi slot; Exo 2 is reserved for the logo/brand mark.
     expect(css).toMatch(/--font-display:\s*var\(--font-satoshi/);
     expect(css).toMatch(/--font-brand:\s*var\(--font-exo2\)/);
@@ -77,6 +84,7 @@ describe("Concept C design tokens", () => {
     ["caution", "surface"],
     ["danger", "surface"],
     ["on-accent", "success"],
+    ["on-cta", "cta"],
   ];
   it.each(pairs)("%s on %s meets WCAG AA (4.5:1)", (fg, bg) => {
     expect(t[fg], fg).toMatch(/^#[0-9a-f]{6}$/i);

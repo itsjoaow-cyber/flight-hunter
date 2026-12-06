@@ -24,7 +24,7 @@ export interface RateResult {
  * Without a configured shared store (local mode) they use the in-memory bucket like everything else.
  */
 const g = globalThis as unknown as {
-  __fhRate?: Map<string, { start: number; count: number }>;
+  __fhRate?: Map<string, { start: number; count: number; windowMs: number }>;
   __fhRateDb?: { client: SupabaseClient; key: string } | null;
   __fhRateWarned?: boolean;
 };
@@ -36,8 +36,9 @@ const SHARED_TIMEOUT_MS = 1500;
 export function rateLimitLocal(key: string, limit: number, windowMs: number, now = Date.now()): RateResult {
   const b = buckets.get(key);
   if (!b || now - b.start >= windowMs) {
-    buckets.set(key, { start: now, count: 1 });
-    if (buckets.size > 10_000) for (const [k, v] of buckets) if (now - v.start >= windowMs) buckets.delete(k);
+    buckets.set(key, { start: now, count: 1, windowMs });
+    // Each bucket expires by its own window: pruning by the caller's window would let a 60 s caller wipe hour-long ceilings.
+    if (buckets.size > 10_000) for (const [k, v] of buckets) if (now - v.start >= (v.windowMs ?? windowMs)) buckets.delete(k);
     return { ok: true, retryAfterS: 0 };
   }
   b.count++;

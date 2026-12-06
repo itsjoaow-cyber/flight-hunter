@@ -96,8 +96,9 @@ describe("usage budgets", () => {
 
   it("leaves providers without a budget unlimited and counts errors", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 500 }));
-    for (let i = 0; i < 3; i++) await expect(providerFetch(`https://api.duffel.com/air/offers/${i}`, {}, "Duffel")).rejects.toMatchObject({ kind: "unavailable" });
-    expect(usageLedger().summary()[0]).toMatchObject({ provider: "duffel", month: 3, errors: { unavailable: 3 } });
+    // An id with no default budget and no env (Duffel and Travelpayouts now have defaults).
+    for (let i = 0; i < 3; i++) await expect(providerFetch(`https://api.unbudgeted.test/offers/${i}`, {}, "Unbudgeted")).rejects.toMatchObject({ kind: "unavailable" });
+    expect(usageLedger().summary()[0]).toMatchObject({ provider: "unbudgeted", month: 3, errors: { unavailable: 3 } });
   });
 });
 
@@ -210,7 +211,7 @@ describe("shared budget (Supabase counter)", () => {
     const l = new UsageLedger({ client: db.client });
     db.used.month = 2;
     await expect(l.reserve("serpapi", new Date(), "checkout")).rejects.toMatchObject({ message: "monthly budget of 2 requests reached" });
-    await l.reserve("duffel");
+    await l.reserve("unbudgeted"); // no default budget and no env: never touches the shared counter
     expect(db.calls).toHaveLength(1);
   });
 

@@ -19,7 +19,7 @@ import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema
 import { formatDate, formatMoney } from "@/lib/format";
 import { MARKET_LABELS } from "@/lib/types";
 import { recordMatchingChecks } from "@/lib/tracking";
-import { limitVisitor } from "@/lib/visitor";
+import { limitSearch } from "@/lib/visitor";
 import { withPhotos } from "@/lib/destinations/photos";
 import { DateMatrix } from "@/components/date-matrix";
 import { MAX_FLEX, cellKey, matrixCells, parseFlex, presetFlex, type Observation } from "@/lib/deals/date-matrix";
@@ -68,7 +68,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     );
 
   const input_ = parsed.value;
-  const limit = await limitVisitor("search", 20, 60_000);
+  const limit = await limitSearch();
   const query = searchToParams(input_).toString();
   const loginHref = `/login?next=${encodeURIComponent(`/search?${query}`)}`;
 
@@ -216,7 +216,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       )}
 
       {!limit.ok ? (
-        <Notice tone="warning">You&apos;re searching very quickly. Please wait {limit.retryAfterS}s and try again.</Notice>
+        <Notice tone="warning">{limit.message}</Notice>
       ) : (
         <>
           {outcome!.demo && (

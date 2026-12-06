@@ -62,3 +62,23 @@ test("floating tab bar is inset, marks the active route and has 44px targets", a
   const inactiveBg = await links.nth(0).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(inactiveBg).not.toBe(colors.accent);
 });
+
+test("persistent fare summary follows the fare being read, keeps the exact price and sits above the tab bar", async ({ page }) => {
+  await page.goto(exactSearch());
+  const bar = page.getByTestId("fare-summary-bar");
+  await page.getByRole("listitem").filter({ hasText: "round trip" }).nth(2).scrollIntoViewIfNeeded();
+  await expect(bar).toBeVisible();
+  // The bar's amount and label are copied from one fare card on the page, never recomputed.
+  const barText = (await bar.innerText()).replace(/\s+/g, " ");
+  const price = barText.match(/\$[\d,]+/)![0];
+  expect(await page.locator("[data-fare-id]").filter({ hasText: price }).count()).toBeGreaterThan(0);
+  expect(barText).toMatch(/total|fare|estimate/i);
+  // Honest data label stays visible (demo mode: sample data), and nothing is clipped or overlapping the tab bar.
+  expect(barText).toMatch(/Sample data/);
+  const barBox = (await bar.locator("> div").boundingBox())!;
+  const tabBox = (await page.getByRole("navigation", { name: "Sections" }).locator("ul").boundingBox())!;
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(tabBox.y);
+  expect(barBox.x).toBeGreaterThanOrEqual(8);
+  expect(barBox.x + barBox.width).toBeLessThanOrEqual(page.viewportSize()!.width - 8);
+  await noHorizontalOverflow(page);
+});

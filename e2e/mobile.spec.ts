@@ -45,3 +45,18 @@ test("floating tab bar is inset, marks the active route and has 44px targets", a
     expect(clipped).toBe(false);
   }
 });
+
+test("home search option chips and footer link have 44px touch targets", async ({ page }) => {
+  await page.goto("/");
+  const targets = [
+    page.getByRole("button", { name: "Anywhere" }),
+    page.locator("label", { hasText: "Direct only" }),
+    page.locator("label").filter({ has: page.locator("select[name]") }).or(page.locator("label:has(select)")).first(),
+    page.getByRole("link", { name: "Privacy & security" }),
+  ];
+  for (const t of targets) {
+    const box = (await t.first().boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(43.5);
+  }
+  await noHorizontalOverflow(page);
+});

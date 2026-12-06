@@ -36,6 +36,27 @@ describe("Concept C design tokens", () => {
   it("keeps the brand palette: midnight navy canvas and electric cyan accent", () => {
     expect(t.canvas).toBe("#020b19");
     expect(t.accent).toBe("#00bfff");
+    expect(t.glow).toBe("#005f8f");
+    expect(css).toMatch(/--color-glow:\s*var\(--glow\)/);
+  });
+
+  it("matches the Figma shape and typography contract", () => {
+    expect(css).toMatch(/--radius-panel:\s*1\.5rem/); // 24px desktop panel (Figma 2:176)
+    // Headings and display use the Satoshi slot; Exo 2 is reserved for the logo/brand mark.
+    expect(css).toMatch(/--font-display:\s*var\(--font-satoshi/);
+    expect(css).toMatch(/--font-brand:\s*var\(--font-exo2\)/);
+    const headingRule = css.match(/h1,\s*h2\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(headingRule).not.toMatch(/exo2|font-brand/);
+    const exoUsers: string[] = [];
+    const scan = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) scan(path);
+        else if (/\.tsx$/.test(name) && /--font-exo2|font-brand/.test(readFileSync(path, "utf8"))) exoUsers.push(relative(root, path).split("\\").join("/"));
+      }
+    };
+    scan(join(root, "src"));
+    expect(exoUsers.sort()).toEqual(["src/app/layout.tsx", "src/components/logo.tsx"]);
   });
 
   const pairs: [fg: string, bg: string][] = [
@@ -49,6 +70,7 @@ describe("Concept C design tokens", () => {
     ["on-accent", "accent-strong"],
     ["accent-strong", "accent-soft"],
     ["accent", "surface"],
+    ["ink", "glow"],
     ["saving", "saving-soft"],
     ["saving", "surface"],
     ["saving", "canvas"],

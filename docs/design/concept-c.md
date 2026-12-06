@@ -2,7 +2,7 @@
 
 Status: **v0, foundation** (issue #106). Owner: Team B (desktop and shared foundations). Consumers: Team C (mobile), every page.
 
-Values come from the written Concept C brief and the existing approved brand tokens. The master Figma file and the Behance reference could not be opened from the agent sandbox (egress proxy 403), so every value here is **pending Figma verification**. When Figma is checked, change the value in `src/app/globals.css` and this table in the same PR; component code must not need to change.
+Values come from the written Concept C brief, the existing approved brand tokens, and Team A's review of #107 against the master Figma (Foundations node 5:457, desktop search panel node 2:176). The agent sandbox cannot open Figma (egress proxy 403), so any value not confirmed in that review is **pending Figma verification**. When Figma is checked, change the value in `src/app/globals.css` and this table in the same PR; component code must not need to change.
 
 ## Rules
 
@@ -27,6 +27,7 @@ Values come from the written Concept C brief and the existing approved brand tok
 | `--accent` / `bg-accent` | `#00bfff` | Electric cyan: primary action, focus ring, selection |
 | `--accent-strong` | `#4fd3ff` | Cyan text on dark, links |
 | `--accent-soft` | `#0a2d45` | Cyan wash behind selected chips/dates |
+| `--glow` / `bg-glow` | `#005f8f` | Deep cyan tint: glows, active panel wash (Figma Foundations 5:457) |
 | `--saving` / `text-saving` | `#ffb47a` | Verified savings text |
 | `--saving-soft` / `bg-saving-soft` | `#2a1a10` | Savings badge fill |
 | `--saving-line` / `border-saving-line` | `#6b4127` | Savings badge border |
@@ -41,16 +42,19 @@ Every text/background pair above is checked for WCAG AA (4.5:1) in `src/app/desi
 | Role | Face | Token |
 | --- | --- | --- |
 | UI: body, controls, prices, tables | Satoshi (falls back to Inter) | `font-sans` / `font-ui` |
-| Brand: logo, page titles (`h1`, `h2`), hero | Exo 2 | `font-display` |
+| Display and titles: `h1`, `h2`, hero, large prices | Satoshi (falls back to Inter) | `font-display` |
+| Logo / brand mark only | Exo 2 Black Italic, unchanged | `font-brand` (`logo.tsx` uses `--font-exo2`) |
 | Code-like IDs only (booking refs) | Geist Mono | `font-mono` |
 
 Satoshi is licensed under the ITF Free Font License and served from Fontshare, which the sandbox cannot reach. To switch: add `src/fonts/satoshi-variable.woff2` and its licence, register it in `src/app/layout.tsx` with `localFont({ variable: "--font-satoshi" })`, and add the class to `<body>`. The token stack already prefers `--font-satoshi`, so no component changes are needed.
+
+Figma uses DM Sans only as a stand-in for Satoshi; do not ship DM Sans. Exo 2 must not appear outside the logo (enforced in `design-tokens.test.ts`).
 
 Prices and dates use tabular numerals (set on `body`). Sentence case everywhere; avoid adding new uppercase labels.
 
 ## Shape and spacing
 
-- Radius by hierarchy: `rounded-control` (0.75rem) for inputs and fare rows, `rounded-panel` (1.25rem) for panels and cards, `rounded-full` for buttons and chips.
+- Radius by hierarchy: `rounded-control` (0.75rem) for inputs and fare rows, `rounded-panel` (1.5rem / 24px, Figma desktop search panel 2:176) for panels and cards, `rounded-full` for buttons and chips.
 - Spacing uses the Tailwind 4px scale. Panel padding is `p-4`, or `sm:p-5` from 640px. Gaps between panels are `gap-4` (desktop `gap-6`).
 - Touch targets are at least 44px (`min-h-11`) on every interactive element. Team A's viewport matrix (#104) enforces this at phone widths.
 

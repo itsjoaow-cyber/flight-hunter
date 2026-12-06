@@ -7,3 +7,11 @@
 - **Not run / known gaps:** Playwright suite not run locally (CI runs it). No Figma parity check.
 - **Review/merge requirements:** UI/tokens only; no auth, provider, quota, or booking logic. Independent review by Team A per the Concept C task.
 - **Next steps:** (1) Team B: desktop three-panel shell (≥1280px) using these tokens. (2) Fare row and price calendar contracts. (3) When Figma access or the Satoshi file is provided, verify the values and switch the font.
+
+## Review round 1 (Team A review 6207019021, against Figma Foundations 5:457 and desktop search panel 2:176)
+
+- Added `--glow: #005f8f` with `bg-glow` mapping, docs row, value assertion, and an `ink` on `glow` contrast check.
+- Typography: `font-display` and the global `h1, h2` rule now use the Satoshi slot (Inter fallback). New `font-brand` is Exo 2, and `logo.tsx` uses `--font-exo2` directly. A test asserts that only `layout.tsx` and `logo.tsx` reference Exo 2. Side effect: headings that already carry `italic` classes render Inter's synthesized italic until Satoshi (which ships an italic) lands; per-page heading styles are left to the layout PRs.
+- `--radius-panel` is now 1.5rem (24px), asserted in the test.
+- Committed 1440px evidence: `docs/design/screenshots/107-home-1440.png`, `107-search-1440.png`, `107-tokens-1440.png` (live-stylesheet swatch including the saving badge, which demo data never shows).
+- `npm run check` passed again: lint, typecheck, 289 unit tests, production build.

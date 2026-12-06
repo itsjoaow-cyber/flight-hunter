@@ -26,6 +26,8 @@
   --accent: #00bfff;
   --accent-strong: #4fd3ff;
   --accent-soft: #0a2d45;
+  /* Deep cyan tint for glows and the selected/active panel wash (Figma Foundations 5:457). */
+  --glow: #005f8f;
   --accent-blue: #008eff;
   --sky: #7cc8ef;
   /* Signals. saving = verified savings only; caution/danger = status, never price. */
@@ -38,11 +40,13 @@
 }
 
 @theme inline {
-  /* Satoshi is the Concept C UI face; until its licensed file is self-hosted (--font-satoshi unset) Inter renders. */
+  /* Satoshi is the Concept C face for UI, display and title roles (Figma Foundations 5:457);
+     until its licensed file is self-hosted (--font-satoshi unset) Inter renders. */
   --font-sans: var(--font-satoshi, var(--font-inter)), ui-sans-serif, system-ui, sans-serif;
   --font-ui: var(--font-satoshi, var(--font-inter)), ui-sans-serif, system-ui, sans-serif;
-  /* Exo 2 is the brand face: logo, page titles, hero headings. */
-  --font-display: var(--font-exo2), var(--font-inter), sans-serif;
+  --font-display: var(--font-satoshi, var(--font-inter)), ui-sans-serif, system-ui, sans-serif;
+  /* Exo 2 Black Italic is the logo/brand mark only, unchanged. */
+  --font-brand: var(--font-exo2), var(--font-inter), sans-serif;
   --font-mono: var(--font-geist-mono);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -56,6 +60,7 @@
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
+  --color-glow: var(--glow);
   --color-sky: var(--sky);
   --color-accent-blue: var(--accent-blue);
   --color-saving: var(--saving);
@@ -64,9 +69,9 @@
   --color-success: var(--success);
   --color-caution: var(--caution);
   --color-danger: var(--danger);
-  /* Radius by hierarchy: controls < panels; pills for chips and buttons. */
+  /* Radius by hierarchy: controls < panels (24px, Figma desktop search panel 2:176); pills for chips and buttons. */
   --radius-control: .75rem;
-  --radius-panel: 1.25rem;
+  --radius-panel: 1.5rem;
   --radius-pill: 9999px;
 }
 

@@ -180,7 +180,7 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
 
   if (place && !editing)
     return (
-      <div className="flex items-stretch gap-2">
+      <div className="flex min-w-0 items-stretch gap-2">
         <button
           ref={buttonRef}
           type="button"

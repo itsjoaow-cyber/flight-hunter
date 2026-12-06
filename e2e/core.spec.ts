@@ -30,6 +30,22 @@ test.describe("search", () => {
     await expect(cards.first()).toContainText(/JFK|LGA|EWR/); // an actual airport, never the metro code
   });
 
+  test("desktop search panel keeps a long metro destination inside the panel", async ({ page }) => {
+    // Desktop Chrome is 1280px, so the search form is the 20rem left panel of the Concept C shell (#117).
+    await page.goto(exactSearch({ to: "PAR" }));
+    await expect(page.getByRole("button", { name: /Destination 1: PAR Paris/ })).toBeVisible();
+    const overflowing = await page.evaluate(() => {
+      const form = document.querySelector("form")!.getBoundingClientRect();
+      return [...document.querySelectorAll("form *")]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.right > form.right + 1;
+        })
+        .map((el) => el.outerHTML.slice(0, 80));
+    });
+    expect(overflowing).toEqual([]);
+  });
+
   test("find cheaper dates: a batch fills cells and the count moves on", async ({ page }) => {
     await page.goto(exactSearch());
     const grid = page.getByTestId("date-matrix");

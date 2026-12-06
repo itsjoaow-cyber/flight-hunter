@@ -68,8 +68,11 @@ test("persistent fare summary follows the active card, keeps its label and one t
   const bar = page.getByTestId("fare-summary-bar");
   const cards = page.locator("[data-fare-id]");
   // The bar only mounts once the page has hydrated: wait for it before touching card DOM.
-  await cards.nth(0).evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - window.innerHeight * 0.3));
-  await expect(bar).toBeVisible();
+  // Re-scroll until it appears: a scroll that lands before hydration (or before layout settles) is not observed.
+  await expect(async () => {
+    await cards.nth(0).evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - window.innerHeight * 0.4));
+    await expect(bar).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   // Demo mode has no live provider, so give two cards a synthetic check control that records its own presses.
   await page.evaluate(() => {
     (window as unknown as { presses: Record<string, number> }).presses = {};

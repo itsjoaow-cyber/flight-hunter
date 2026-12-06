@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { FeaturedTrip } from "@/lib/home/featured";
 import type { Deal } from "@/lib/types";
-import { dateRange, HomeDealFeed, HomeFareTrend, HomePriceCalendar, HomeTripSummary, trendPoints } from "./home-panels";
+import { dateRange, HomeDealFeed, HomeFareTrend, HomePriceCalendar, HomeRouteCard, HomeTripSummary, routeFacts, trendPoints } from "./home-panels";
 
 const base: FeaturedTrip = {
   query: new URLSearchParams({ origin: "NYC", to: "LIS" }),
@@ -63,5 +63,33 @@ describe("desktop home panels", () => {
     expect(pts[1]).toEqual([100, 46]);
     expect(dateRange("2027-01-22", "2027-01-31")).toBe("22–31 Jan");
     expect(dateRange("2027-01-05", "2027-02-04")).toBe("5 Jan – 4 Feb");
+  });
+});
+
+describe("home route card", () => {
+  const mk = (id: string, extra: Partial<Deal> = {}) => ({ id, provider: "demo", providerName: "Demo data", dataKind: "sample", origin: "JFK", destination: "LIS", departDate: "2027-01-03", returnDate: "2027-01-10", priceTotal: 412, currency: "USD", adults: 2, cabin: "economy", stops: 1, durationMinutes: 600, fetchedAt: "2027-01-01T00:00:00Z", bookingUrl: "https://example.com", bookingLabel: "x", ...extra }) as Deal;
+  const trip = (deals: Deal[]): FeaturedTrip => ({ ...base, sample: { deals, days: [], currency: "USD" } });
+
+  it("routeFacts picks the shortest stated duration and reports a nonstop only when one exists", () => {
+    expect(routeFacts([mk("a"), mk("b", { durationMinutes: 435, stops: 0 }), mk("c", { durationMinutes: undefined })])).toMatchObject({ fastest: { id: "b" }, nonstop: true });
+    expect(routeFacts([mk("a")]).nonstop).toBe(false);
+    expect(routeFacts([]).fastest).toBeUndefined();
+  });
+
+  it("states facts only from the fares visible in the feed, labelled as sample data, and never a distance", () => {
+    const hidden = mk("e", { durationMinutes: 200, stops: 0 });
+    const out = text(html(HomeRouteCard, trip([mk("a"), mk("b"), mk("c"), mk("d", { durationMinutes: 500 }), hidden])));
+    expect(out).toContain("8h 20m");
+    expect(out).not.toContain("3h 20m");
+    expect(out).not.toContain("Nonstop in the feed");
+    expect(out).toContain("Sample data");
+    expect(out).not.toMatch(/km|miles|Distance/i);
+    expect(text(html(HomeRouteCard, trip([mk("a", { stops: 0 })])))).toContain("Nonstop in the feed");
+  });
+
+  it("live mode states no flight facts and links to a real search", () => {
+    const out = html(HomeRouteCard, base);
+    expect(text(out)).not.toMatch(/\d+h|Nonstop|Sample data/);
+    expect(out).toContain('href="/search?origin=NYC&amp;to=LIS"');
   });
 });

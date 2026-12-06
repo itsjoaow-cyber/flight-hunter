@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatDuration, formatMoney } from "@/lib/format";
 import type { CalendarDay, FeaturedTrip } from "@/lib/home/featured";
 import type { Deal } from "@/lib/types";
 import { DataKindBadge, Freshness, priceLabel, stopsLabel } from "./deal-card";
@@ -25,50 +25,93 @@ function SampleBadge() {
   );
 }
 
-/** Decorative route: two airports and an arc. Airports have no coordinates in our data, so no distance or path is implied. */
+/** The rows the home deal feed shows: the first four sample fares (already sorted by the search). */
+export const feedDeals = (trip: FeaturedTrip): Deal[] => trip.sample?.deals.slice(0, 4) ?? [];
+
+/** Facts the route card may state, derived only from the fares we actually hold (never from coordinates we don't have). */
+export function routeFacts(deals: Deal[]): { fastest?: Deal; nonstop: boolean } {
+  let fastest: Deal | undefined;
+  for (const d of deals) if (d.durationMinutes && (!fastest || d.durationMinutes < fastest.durationMinutes!)) fastest = d;
+  return { fastest, nonstop: deals.some((d) => d.stops === 0) };
+}
+
+/** Pin positions on the map as percentages, so the city pills sit under the pins at any panel width. */
+/** Measured from desktop.png (card-relative, minus the 20px padding): pins at (132,115) and (372,123), plane at (252,76). */
+const MAP = { w: 516, h: 316 };
+const PIN = { from: { x: (132 / MAP.w) * 100, y: (115 / MAP.h) * 100 }, to: { x: (372 / MAP.w) * 100, y: (123 / MAP.h) * 100 } };
+
+/**
+ * Route card (Figma 2:2): dotted map with an arc, city pills under the pins, then a facts row. Airports have no coordinates
+ * in our data, so the map is decorative and no distance is shown; the facts row uses only the fares we hold (sample fares in
+ * demo mode, labelled), and is an invitation to search in live mode.
+ */
 export function HomeRouteCard({ trip }: { trip: FeaturedTrip }) {
+  // Only the fares visible in the feed below, so every fact can be checked against a row on screen.
+  const { fastest, nonstop } = routeFacts(feedDeals(trip));
+  const duration = formatDuration(fastest?.durationMinutes);
   return (
     <section aria-labelledby="home-route-title" className={`${panel} relative overflow-hidden`}>
       <h2 id="home-route-title" className="sr-only">
         Featured route: {trip.from.city} to {trip.to.city}
       </h2>
-      <svg aria-hidden focusable="false" viewBox="0 0 516 250" className="block h-auto w-full">
-        <defs>
-          <pattern id="home-route-dots" width="9" height="9" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1.3" className="fill-line-strong" />
-          </pattern>
-          <radialGradient id="home-route-glow" cx="50%" cy="35%" r="60%">
-            <stop offset="0%" stopColor="var(--glow)" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="var(--glow)" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <rect width="516" height="250" fill="url(#home-route-glow)" />
-        {/* Rough continents as dot fields: North America, South America, Europe and Africa, Asia. */}
-        <path
-          d="M10 20h140l-6 50-34 36-30 8-16 30-30-22-24-50z M98 150l40 8 8 54-26 38-22-34z M250 20h70l8 32-26 16 18 34-8 76-30 40-22-70-18-44 8-44z M340 14h170l-6 66-56 30-40-12-30 22-38-46z"
-          fill="url(#home-route-dots)"
-          opacity="0.8"
-        />
-        <path d="M120 112 Q250 10 372 112" fill="none" className="stroke-accent" strokeWidth="2.2" strokeDasharray="7 7" strokeLinecap="round" />
-        <circle cx="120" cy="112" r="10" className="fill-accent" opacity="0.2" />
-        <circle cx="120" cy="112" r="4.5" className="fill-accent" />
-        <circle cx="372" cy="112" r="10" className="fill-accent" opacity="0.2" />
-        <circle cx="372" cy="112" r="4.5" className="fill-accent" />
-        <circle cx="248" cy="62" r="17" className="fill-accent" />
-        <path d={PLANE_PATH} transform="translate(236 50)" className="fill-on-accent" />
-      </svg>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-        <p className="flex flex-wrap items-center gap-2 text-body">
-          <span className="rounded-full border border-line-strong bg-canvas/60 px-3 py-1">
-            {trip.from.city} <span className="text-muted">· {trip.from.code}</span>
-          </span>
-          <span aria-hidden className="text-accent">→</span>
-          <span className="rounded-full border border-line-strong bg-canvas/60 px-3 py-1">
-            {trip.to.city} <span className="text-muted">· {trip.to.code}</span>
-          </span>
+      <div className="relative">
+        <svg aria-hidden focusable="false" viewBox="0 0 516 316" className="block h-auto w-full">
+          <defs>
+            <pattern id="home-route-dots" width="9" height="9" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1.3" className="fill-line-strong" />
+            </pattern>
+            <radialGradient id="home-route-glow" cx="50%" cy="35%" r="60%">
+              <stop offset="0%" stopColor="var(--glow)" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="var(--glow)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="516" height="316" fill="url(#home-route-glow)" />
+          {/* Rough continents as dot fields: North America, South America, Europe and Africa, Asia. */}
+          <path
+            d="M10 20h140l-6 50-34 36-30 8-16 30-30-22-24-50z M98 150l40 8 8 54-26 38-22-34z M250 20h70l8 32-26 16 18 34-8 76-30 40-22-70-18-44 8-44z M340 14h170l-6 66-56 30-40-12-30 22-38-46z"
+            fill="url(#home-route-dots)"
+            opacity="0.8"
+            transform="scale(1 1.264)"
+          />
+          <path d="M132 115 Q252 37 372 123" fill="none" className="stroke-accent" strokeWidth="2.2" strokeDasharray="7 7" strokeLinecap="round" />
+          <circle cx="132" cy="115" r="10" className="fill-accent" opacity="0.2" />
+          <circle cx="132" cy="115" r="4.5" className="fill-accent" />
+          <circle cx="372" cy="123" r="10" className="fill-accent" opacity="0.2" />
+          <circle cx="372" cy="123" r="4.5" className="fill-accent" />
+          <circle cx="252" cy="77" r="17" className="fill-accent" />
+          <path d={PLANE_PATH} transform="translate(240 65)" className="fill-on-accent" />
+        </svg>
+        <p className="absolute -translate-x-1/2 translate-y-4 whitespace-nowrap rounded-full border border-accent/40 bg-canvas/80 px-3 py-1 text-label text-ink" style={{ left: `${PIN.from.x}%`, top: `${PIN.from.y}%` }}>
+          {trip.from.city} <span className="text-muted">· {trip.from.code}</span>
         </p>
-        <p className="text-label text-muted">Featured route</p>
+        <p className="absolute -translate-x-1/2 translate-y-4 whitespace-nowrap rounded-full border border-accent/40 bg-canvas/80 px-3 py-1 text-label text-ink" style={{ left: `${PIN.to.x}%`, top: `${PIN.to.y}%` }}>
+          {trip.to.city} <span className="text-muted">· {trip.to.code}</span>
+        </p>
       </div>
+      {trip.sample && duration ? (
+        <div className="mt-2 flex items-center justify-between gap-4" data-testid="home-route-facts">
+          <div className="min-w-0">
+            <p className="text-label text-muted">Fastest in the feed</p>
+            <p className="text-body text-ink">
+              <span className="text-accent-strong">{duration}</span>
+              <span className="text-muted"> · </span>
+              {stopsLabel(fastest!.stops)}
+            </p>
+          </div>
+          <span aria-hidden className="hidden h-4 flex-1 bg-[repeating-linear-gradient(90deg,var(--line-strong)_0_1px,transparent_1px_5px)] opacity-80 min-[90rem]:block" />
+          <p className="flex shrink-0 items-center gap-2">
+            {nonstop && <Badge tone="green">Nonstop in the feed</Badge>}
+            <SampleBadge />
+          </p>
+        </div>
+      ) : (
+        <div className="mt-2 flex items-center justify-between gap-4" data-testid="home-route-facts">
+          <p className="text-label text-muted">Flight times and stops appear after you search this route.</p>
+          <Link prefetch={false} href={`/search?${new URLSearchParams({ origin: trip.from.code, to: trip.to.code })}`} className="shrink-0 text-label font-medium text-accent-strong hover:underline">
+            Search {trip.from.code} to {trip.to.code}
+          </Link>
+        </div>
+      )}
     </section>
   );
 }
@@ -114,7 +157,7 @@ function FeedRow({ deal, showCoverage }: { deal: Deal; showCoverage: boolean }) 
 }
 
 export function HomeDealFeed({ trip }: { trip: FeaturedTrip }) {
-  const deals = trip.sample?.deals.slice(0, 4) ?? [];
+  const deals = feedDeals(trip);
   const href = `/search?${trip.query}`;
   // One footnote states what the prices cover when every row agrees; otherwise each row carries its own label.
   const labels = new Set(deals.map((d) => `${priceLabel(d)} · ${d.adults} ${d.adults > 1 ? "travellers" : "traveller"}`));

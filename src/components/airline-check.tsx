@@ -280,7 +280,7 @@ function CheckPanel({ token, currency, searchedPrice, twin, onReset }: { token: 
             <input type="hidden" name="token" value={token} />
             {/* Round trip: re-check the same picked return (one fresh supplier request). */}
             {state.picked && <input type="hidden" name="ret" value={state.picked} />}
-            <Submit variant="secondary" pendingLabel="Checking with Google Flights… (~10s)">{expired ? "Refresh airline prices" : "Check airline booking"}</Submit>
+            <Submit variant="secondary" data-fare-cta pendingLabel="Checking with Google Flights… (~10s)">{expired ? "Refresh airline prices" : "Check airline booking"}</Submit>
           </form>
         )}
         {started && (

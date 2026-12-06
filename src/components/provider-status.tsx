@@ -57,7 +57,7 @@ export function ProviderStatus() {
   if (!on.length)
     return (
       <Notice tone="warning">
-        <strong>Showing sample fares, not real prices.</strong> No flight-data source is connected yet. <Link href="/privacy#setup" className="relative underline after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-['']">Connect one</Link>
+        <strong>Showing sample fares, not real prices.</strong> No flight-data source is connected yet. <Link href="/privacy#setup" className="relative underline after:absolute after:-inset-x-2 after:-inset-y-4 after:content-['']">Connect one</Link>
       </Notice>
     );
   return (

@@ -46,17 +46,31 @@ test("floating tab bar is inset, marks the active route and has 44px targets", a
   }
 });
 
-test("home search option chips and footer link have 44px touch targets", async ({ page }) => {
+test("home search option chips, flex select, banner link and footer link have 44px touch targets", async ({ page }) => {
   await page.goto("/");
   const targets = [
     page.getByRole("button", { name: "Anywhere" }),
     page.locator("label", { hasText: "Direct only" }),
-    page.locator("label").filter({ has: page.locator("select[name]") }).or(page.locator("label:has(select)")).first(),
+    page.locator('select[name="flex"], select:has(option[value="1"])').first(),
     page.getByRole("link", { name: "Privacy & security" }),
   ];
   for (const t of targets) {
-    const box = (await t.first().boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(43.5);
+    const box = await t.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(43.5);
+  }
+  // Setup is an inline link with an invisible hit area: probe below its centre and above it as far as the viewport top allows (the banner is the first row on the page).
+  const setup = page.getByRole("link", { name: "Setup" });
+  const rect = (await setup.boundingBox())!;
+  const cx = rect.x + rect.width / 2;
+  const cy = rect.y + rect.height / 2;
+  for (const y of [Math.max(cy - 21, 1), cy + 21]) {
+    const hitsSetup = await page.evaluate(([x, yy]) => document.elementFromPoint(x, yy)?.closest("a")?.textContent?.trim() === "Setup", [cx, y]);
+    expect(hitsSetup).toBe(true);
+  }
+  for (const x of [rect.x - 5.5, rect.x + rect.width + 5.5]) {
+    const hitsSetup = await page.evaluate(([xx, y]) => document.elementFromPoint(xx, y)?.closest("a")?.textContent?.trim() === "Setup", [x, cy]);
+    expect(hitsSetup).toBe(true);
   }
   await noHorizontalOverflow(page);
 });

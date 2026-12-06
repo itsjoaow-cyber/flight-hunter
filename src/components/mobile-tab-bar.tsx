@@ -25,13 +25,13 @@ export function MobileTabBar({ items }: { items: TabItem[] }) {
                 href={n.href}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex min-h-12 min-w-11 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[11px] font-medium leading-tight ${
-                  active ? "bg-accent font-semibold text-[#021022]" : "text-muted hover:text-accent-strong"
+                  active ? "bg-accent font-semibold text-on-accent" : "text-muted hover:text-accent-strong"
                 }`}
               >
                 <Icon name={n.icon} className="size-5" />
                 <span className="max-w-full truncate">{n.label}</span>
                 {n.badge ? (
-                  <span className="absolute left-1/2 top-1 ml-2 rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-[#021022]">
+                  <span className="absolute left-1/2 top-1 ml-2 rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-on-accent">
                     {n.badge}
                     <span className="sr-only"> unread price {n.badge === 1 ? "alert" : "alerts"}</span>
                   </span>

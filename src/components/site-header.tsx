@@ -24,7 +24,7 @@ export async function SiteHeader() {
   const unread = session ? (await session.store.listNotifications().catch(() => [])).filter((n) => !n.readAt).length : 0;
   const count = (n: NavItem, cls: string) =>
     n.href === "/saved" && unread > 0 ? (
-      <span className={`rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-[#021022] ${cls}`}>
+      <span className={`rounded-full bg-accent px-1.5 text-[10px] font-bold leading-4 text-on-accent ${cls}`}>
         {unread}
         <span className="sr-only"> unread price {unread === 1 ? "alert" : "alerts"}</span>
       </span>

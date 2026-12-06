@@ -76,7 +76,7 @@ export default async function SurprisePage({ searchParams }: { searchParams: Pro
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {more && (
-                <Link prefetch={false} href={`/surprise?${new URLSearchParams({ ...Object.fromEntries(query), depth: more })}`} rel="nofollow" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-[#021022] hover:brightness-110">
+                <Link prefetch={false} href={`/surprise?${new URLSearchParams({ ...Object.fromEntries(query), depth: more })}`} rel="nofollow" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-on-accent hover:brightness-110">
                   Keep hunting: add {DEPTHS[more].months - searched.length} more month{DEPTHS[more].months - searched.length > 1 ? "s" : ""} (up to {DEPTHS[more].months - searched.length} search{DEPTHS[more].months - searched.length > 1 ? "es" : ""})
                 </Link>
               )}

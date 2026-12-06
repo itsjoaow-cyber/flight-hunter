@@ -38,4 +38,27 @@ test("floating tab bar is inset, marks the active route and has 44px targets", a
     expect(box.x).toBeGreaterThanOrEqual(8);
     expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
   }
+  // Labels must be the short phone labels and must not be clipped (320px is the tightest case).
+  await expect(links.nth(3)).toHaveText("Groups");
+  for (let i = 0; i < 5; i++) {
+    const clipped = await links.nth(i).locator("span").first().evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(clipped).toBe(false);
+  }
+  // Concept C: the active tab is a filled accent pill with on-accent text; inactive tabs are not filled.
+  const colors = await nav.getByRole("link", { name: /Deals/ }).evaluate((el) => {
+    const resolve = (token: string, prop: "backgroundColor" | "color") => {
+      const probe = document.createElement("span");
+      probe.style[prop] = `var(${token})`;
+      document.body.appendChild(probe);
+      const value = getComputedStyle(probe)[prop];
+      probe.remove();
+      return value;
+    };
+    const cs = getComputedStyle(el);
+    return { bg: cs.backgroundColor, fg: cs.color, accent: resolve("--accent", "backgroundColor"), onAccent: resolve("--on-accent", "color") };
+  });
+  expect(colors.bg).toBe(colors.accent);
+  expect(colors.fg).toBe(colors.onAccent);
+  const inactiveBg = await links.nth(0).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(inactiveBg).not.toBe(colors.accent);
 });

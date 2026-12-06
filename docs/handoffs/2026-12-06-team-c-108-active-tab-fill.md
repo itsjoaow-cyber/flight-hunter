@@ -1,17 +1,11 @@
 # Team C: filled active tab in floating bottom nav (follow-up to #108/#109)
 
-**Depends on PR #109** (branch `claude/confident-hawking-suljnv`); merge #109 first.
+Dependency #109 is merged; this branch has `main` merged in (merge commit, no rebase). The diff is only the active-state change.
 
 ## Implemented
-- Active phone tab is now a filled cyan (`bg-accent`) pill with dark label/icon, matching `mobile-home.png` / `mobile-results.png` from the offline reference (PR #110). Previously a soft tint.
-- One class change in `src/components/mobile-tab-bar.tsx`; no routes, search, prices or handoffs touched.
+- Active phone tab is a filled accent pill: `bg-accent font-semibold text-on-accent` (shared semantic tokens, no raw hex), matching Figma mobile nodes 5:182 / 5:300 per Team A review.
+- `e2e/mobile.spec.ts`: asserts the active tab's computed background/text equal `--accent` / `--on-accent`, inactive tab is not filled; #109's "Groups", no-clipping, 44px and inset checks retained.
+- Screenshots at 320 and 390px from the final head: `docs/handoffs/screenshots/team-c-108-active-fill-{320,390}.png`.
 
-## Verification (actual)
-- `npm run check`: ran; build completed. 
-- `e2e/mobile.spec.ts` (mobile project, Pixel 7 emulation, Chromium at /opt/pw-browsers because the default headless-shell binary is missing in this sandbox): 3/3 passed.
-- Manual Playwright probe at 320/375/390/430/768/1024: horizontal overflow 0 at all; tab items 56x48 (320), 67x48, 70x48, 78x48; hidden at 768/1024 (md+). Emulation only, no physical devices.
-
-## Known gaps vs Figma (next PRs)
-- Home search card: reference has large NYC / LIS airport codes, swap button, Departure/Return, Search flights pill; current home is a stacked form with hero logo.
-- Results ticket cards and sticky "Check with airline" fare bar not yet built.
-- Figma unreachable from sandbox; compared against offline PNGs only. No font parity claimed.
+## Verification
+`npm run check` exit 0 (290 unit tests); mobile Playwright project 16/16 (Pixel 7 emulation, Chromium at /opt/pw-browsers; not a physical device). Run on the merged head.

@@ -143,7 +143,7 @@ export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; hr
     <article className={`h-full rounded-3xl border bg-surface p-4 shadow-lg shadow-black/20 transition-colors hover:border-accent/40 sm:p-5 ${ribbon ? "border-accent/40" : "border-line"}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <AirlineMark deal={deal} />
-        {ribbon && <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-[#021022]">{ribbon}</span>}
+        {ribbon && <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-on-accent">{ribbon}</span>}
       </div>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <Itinerary deal={deal} />
@@ -172,7 +172,7 @@ export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; hr
         <PriceCoverageBadge deal={deal} />
         <ConnectionProtectionBadge deal={deal} />
         {deal.notable && (
-          <Badge tone="accent" title={`Median of ${deal.notable.basis}`}>
+          <Badge tone="saving" title={`Median of ${deal.notable.basis}`}>
             {deal.notable.percentBelow}% below similar results
           </Badge>
         )}

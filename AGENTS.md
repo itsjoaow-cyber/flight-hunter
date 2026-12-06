@@ -8,7 +8,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# Flight Hunter: agent guide (Claude Code + Codex)
+# NIP Hunter: agent guide (Claude Code + Codex)
+
+## ACTIVE OWNER DIRECTIVE — Concept C only (2026-12-06)
+
+This overrides every older roadmap, handoff, claim, task prompt and team lane concerning work scope. Project is NIP Hunter, repository itsjoaow-cyber/flight-hunter, NOT NOX. The owner rejected the legacy UI. Replace its visual composition with the approved Concept C, preserving functional search, honest prices, direct airline handoffs and existing providers. No legacy UI polish, backend roadmap work, provider changes, paid calls, deployment or new features. Keep older PRs parked.
+
+Before any design work read [the master reference manifest](docs/design/CONCEPT-C-MASTER.md) and actually open the relevant original PNG(s) from its pinned commit. No live Figma call is necessary for routine work. If references are absent, unreadable or conflict, STOP design edits and report the blocker; never substitute legacy UI or your own design. Team B owns complete desktop composition and shared foundations; Team C owns complete mobile home/results and responsive composition; Team A independently compares actual rendered screenshots to originals, reviews all eligible design PRs in dependency order, and enforces existing CI gates. Partial component changes are not evidence of full-screen fidelity. Do not mark redesign complete without owner visual approval.
+
 
 ## Engineering memory entrypoint
 
@@ -25,9 +32,9 @@ Start with these concise, canonical documents. Code, CI, and provider responses 
 Before editing, inspect open issues, PRs, recent branches, and the active-claims table. Claim a bounded scope in a GitHub issue with owner, affected files, acceptance criteria, and an America/New_York timestamp. Use a separate `team-a/`, `team-b/`, or `team-c/` branch and avoid active claims. Claims are advisory, not locks; choose nonoverlapping work when ownership is ambiguous. Close or refresh stale claims instead of silently taking them over.
 
 ## Teams (owner restructure, 2026-12-04)
-- **Team A (OpenAI, every 4h at :45):** critical engineering, architecture, security, targeted reviews.
-- **Team B (Claude Opus, hourly at :15):** flight engine, backend, provider integrations, pricing accuracy, savings engine, booking reliability, backend performance/caching.
-- **Team C (Claude Sonnet, hourly at :35):** frontend, UI/UX, mobile, accessibility, customer-facing improvements.
+- **Team A (Codex, hourly at :55):** independent Concept C visual QA and integration.
+- **Team B (Claude, hourly at :15):** Concept C desktop composition and shared foundations only.
+- **Team C (Claude, hourly at :35):** Concept C mobile/tablet composition only.
 
 Priorities, suspensions/deferrals, and resource rules are in [`docs/roadmap.md`](docs/roadmap.md#team-lanes). One focused task per session; exit if no meaningful unclaimed work exists.
 

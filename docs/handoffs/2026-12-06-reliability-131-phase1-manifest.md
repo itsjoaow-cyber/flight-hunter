@@ -35,15 +35,27 @@ The live record for the owner-approved Phase 1 reliability work. Only the coordi
 
 ## Branch ownership
 
-| Branch | Team | Files | Status | PR | CI | Review |
+| Branch | Team | PR | Head | Required CI | Independent Claude review | Unit suite on branch |
 | --- | --- | --- | --- | --- | --- | --- |
-| `reliability/a1-proxy-fail-secure` | A | `src/proxy.ts`, `src/lib/auth/session.ts`, new tests | In progress | | | |
-| `reliability/a2-rate-limit-prune` | A | `src/lib/rate-limit.ts`, new test | In progress | | | |
-| `reliability/a3-search-caps` | A | `src/lib/visitor.ts`, one line in `search/page.tsx`, `.env.example` | In progress | | | |
-| `reliability/a4-provider-budgets-breaker` | A | `ledger.ts`, `providers/types.ts`, `instrumentation.ts`, `.env.example`, new tests | In progress | | | |
-| `reliability/b1-health` | B | `src/app/api/health/*`, `src/lib/health/*` | In progress | | | |
-| `reliability/b2-ci` | B | `.github/dependabot.yml`, `ci.yml` `on:` only, `rls.yml` | In progress | | | |
-| `reliability/b3-docs-runbook` | B | `README.md`, `docs/RUNBOOK.md` | In progress | | | |
+| `reliability/a1-proxy-fail-secure` | A | #133 | `bb350fa` | green | APPROVE (nit: wrapper timer not cleared) | 35 files / 312 |
+| `reliability/a2-rate-limit-prune` | A | #135 | `ad85b19` | green | APPROVE | 34 / 299 |
+| `reliability/a3-search-caps` | A | #137 | `ec063c8` | green | APPROVE (owner decision on defaults) | 34 / 306 |
+| `reliability/a4-provider-budgets-breaker` | A | #139 | `5927304` | running at time of writing | APPROVE | 34 / 318 |
+| `reliability/b1-health` | B | #134 | `7683d91` | green | APPROVE | 36 / 321 |
+| `reliability/b2-ci` | B | #136 | `df63d4b` | green, plus pgTAP 40/40 | APPROVE WITH NITS (concurrency line accepted by coordinator) | 33 / 297 |
+| `reliability/b3-docs-runbook` | B | #138 | runbook nit pending | green at `20e31f8` | APPROVE | 33 / 297 |
+
+**Merged trial (reviewer):** #137 and #139 together pass 35 files / 327 with no conflicts.
+
+**Regression tests.** Each confirmed defect has a test that failed before its fix and passes after:
+- A1: 8 failing before, then 13/13, then 2 more on follow-up.
+- A2: 2.
+- A3: 8, then 2 more on follow-up.
+- A4: 14, then 2 more on follow-up.
+
+**Local gaps.**
+- `npm run build` fails locally on every branch because Turbopack won't follow the `node_modules` junction. CI's build is the real check, and it passed on every head above.
+- Playwright was not run locally. CI runs it.
 
 **Overlaps with open PRs (not edited by us).**
 - #91: health, `src/proxy.ts`, `src/proxy.test.ts`. We supersede it.
@@ -58,8 +70,15 @@ The live record for the owner-approved Phase 1 reliability work. Only the coordi
 
 ## Next actions
 
-1. Teams A and B open their PRs.
-2. Independent Claude reviewers review each PR. Fixes go back to the authoring team.
-3. Confirm green CI on each exact head.
-4. Write the Codex review package.
-5. Ask the owner before merging.
+1. **Owner decisions:**
+   - approve merges in the suggested order (see the Codex review package);
+   - confirm the #137 cap defaults (6 per visitor per 24 h, 12 per hour site-wide), which suit a private beta only.
+2. **Merge-order conflicts:**
+   - #133 and draft #91 both edit the `src/proxy.ts` matcher. #91 is superseded by #134; recommend closing it.
+   - #137 and Concept C PR #123 both edit `src/app/search/page.tsx`. Whichever merges second reconciles.
+3. **Codex second review** after the quota resets, using `2026-12-06-reliability-131-codex-review-package.md`.
+4. **Follow-ups:**
+   - `getSession()` timeout.
+   - Remove the stale "NOT YET EXECUTED" line in `rls_test.sql`.
+   - Declare a minimum Node version in `package.json` (A1 uses `AbortSignal.any`, which needs Node 20.3 or later).
+   - Phase 2 (accounts and deploy) and Phase 3 (scheduled alerts) need owner approval.

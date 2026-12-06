@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { FeaturedTrip } from "@/lib/home/featured";
 import type { Deal } from "@/lib/types";
-import { HomeDealFeed, HomePriceCalendar, HomeTripSummary } from "./home-panels";
+import { dateRange, HomeDealFeed, HomeFareTrend, HomePriceCalendar, HomeTripSummary, trendPoints } from "./home-panels";
 
 const base: FeaturedTrip = {
   query: new URLSearchParams({ origin: "NYC", to: "LIS" }),
@@ -18,7 +18,7 @@ const text = (s: string) => s.replace(/<[^>]+>/g, " ");
 
 describe("desktop home panels", () => {
   it("live mode (no sample) shows no prices anywhere, only paths to a real search", () => {
-    for (const panel of [HomeDealFeed, HomePriceCalendar, HomeTripSummary]) {
+    for (const panel of [HomeDealFeed, HomePriceCalendar, HomeTripSummary, HomeFareTrend]) {
       const out = html(panel, base);
       expect(text(out)).not.toMatch(/\$\d|USD|Sample data/);
     }
@@ -45,5 +45,23 @@ describe("desktop home panels", () => {
     const mixed = text(html(HomeDealFeed, trip([mk("a"), mk("b", { adults: 1 })])));
     expect(mixed).not.toContain("Fares are the");
     expect(mixed.match(/price total · coverage unknown/g)!.length).toBeGreaterThanOrEqual(4); // visible + sr-only heading per row
+  });
+
+  it("fare chart never claims price history or savings; demo mode labels its sample line", () => {
+    expect(text(html(HomeFareTrend, base))).toContain("The trend fills in after you search this route.");
+    const trip: FeaturedTrip = { ...base, sample: { deals: [], days: [{ date: "2027-01-01", price: 500 }, { date: "2027-01-02" }, { date: "2027-01-03", price: 420 }], currency: "USD" } };
+    const out = text(html(HomeFareTrend, trip));
+    expect(out).toContain("Sample data");
+    expect(out).toMatch(/\$420\s+lowest sample fare in window/);
+    expect(out).not.toMatch(/below similar|price history/i);
+  });
+
+  it("trend points span the box with the cheapest fare lowest on screen; ranges compact within a month", () => {
+    expect(trendPoints([])).toEqual([]);
+    const pts = trendPoints([500, 420], 100, 50);
+    expect(pts[0]).toEqual([0, 4]);
+    expect(pts[1]).toEqual([100, 46]);
+    expect(dateRange("2027-01-22", "2027-01-31")).toBe("22–31 Jan");
+    expect(dateRange("2027-01-05", "2027-02-04")).toBe("5 Jan – 4 Feb");
   });
 });

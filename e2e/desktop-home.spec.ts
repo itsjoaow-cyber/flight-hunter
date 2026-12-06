@@ -14,7 +14,8 @@ test.describe("desktop home composition", () => {
     const surprise = (await page.getByRole("link", { name: /surprise me/i }).first().boundingBox())!;
     expect(ideas.x).toBeGreaterThan(box.x + box.width);
     expect(surprise.x).toBeGreaterThan(ideas.x);
-    expect(Math.round(surprise.x + surprise.width)).toBe(1400);
+    // Surprise me sits inside the single rail panel (1px border + 24px padding), whose right edge is at 1400.
+    expect(Math.round(surprise.x + surprise.width)).toBe(1375);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   });
 
@@ -33,6 +34,24 @@ test.describe("desktop home composition", () => {
     const cal = page.locator("section", { has: page.getByRole("heading", { name: "Price calendar" }) });
     await expect(cal.getByText("Sample data", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Search this trip/ })).toHaveAttribute("href", /origin=NYC&to=LIS/);
+    // Fare chart in the frame's price-history slot: labelled sample, never "price history" or a savings claim.
+    const trend = page.locator("section", { has: page.getByRole("heading", { name: /Fares by day/ }) });
+    await expect(trend.getByText("Sample data", { exact: true })).toBeVisible();
+    await expect(trend).not.toContainText(/below similar|price history/i);
+  });
+
+  test("1440 rail: calendar, Surprise me, fare chart and Search this trip fit in one panel inside the 1024 frame", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    const cta = (await page.getByRole("link", { name: /Search this trip/ }).boundingBox())!;
+    expect(cta.y + cta.height).toBeLessThanOrEqual(1024);
+    const rail = page.getByRole("heading", { name: "Price calendar" }).locator("xpath=ancestor::div[contains(@class,'xl:rounded-panel')][1]");
+    const r = (await rail.boundingBox())!;
+    expect(Math.round(r.x + r.width)).toBe(1400);
+    expect(cta.y).toBeGreaterThan(r.y);
+    expect(cta.y + cta.height).toBeLessThan(r.y + r.height);
+    // Weekend Hunter stays reachable on desktop, below the frame.
+    await expect(page.getByRole("link", { name: /Weekend Hunter/ })).toBeVisible();
   });
 
   test("1440 search panel: From/To come first as large codes either side of a centred swap, then the white CTA", async ({ page }) => {

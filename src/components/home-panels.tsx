@@ -169,6 +169,9 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 /** Monday-first offset of a YYYY-MM-DD date. */
 const mondayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 
+/** Inner card inside the single right-rail panel (Figma 2:2 rail: one surface holding calendar, Surprise me, history and summary). */
+const inner = "rounded-2xl border border-line bg-raised/40";
+
 export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
   const days: CalendarDay[] =
     trip.sample?.days ??
@@ -183,18 +186,16 @@ export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
   const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
   const range = `${fmt(days[0].date, { month: "short", day: "numeric" })} – ${fmt(days.at(-1)!.date, { month: "short", day: "numeric" })}`;
   return (
-    <section aria-labelledby="home-cal-title" className={panel}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 id="home-cal-title" className="text-title">
-            Price calendar
-          </h2>
-          <p className="text-label text-muted">
-            {trip.sample ? `Lowest sample round-trip fare per departure day (${trip.sample.currency})` : "Lowest round-trip fare per departure day"}
-          </p>
-        </div>
+    <section aria-labelledby="home-cal-title">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="home-cal-title" className="text-title">
+          Price calendar
+        </h2>
         {trip.sample && <SampleBadge />}
       </div>
+      <p className="text-label text-muted">
+        {trip.sample ? `Lowest round-trip fare per day (${trip.sample.currency})` : "Lowest round-trip fare per departure day"}
+      </p>
       <p className="mt-3 text-center text-body font-medium">{range}</p>
       <div className="mt-2 grid grid-cols-7 gap-1 text-center" role="table" aria-label={`Departure days, ${range}`}>
         <div role="row" className="contents">
@@ -214,7 +215,7 @@ export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
               <div
                 role="cell"
                 key={d.date}
-                className={`grid min-h-11 place-content-center rounded-control border text-sm ${
+                className={`grid min-h-10 place-content-center rounded-control border text-sm ${
                   low ? "border-accent bg-accent-soft" : d.price != null ? "border-line bg-surface" : "border-dashed border-line/70 text-muted"
                 }`}
               >
@@ -243,12 +244,93 @@ export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
   );
 }
 
+/** Compact "Surprise me" row (Figma 2:2 rail): globe badge, two-line label, arrow. */
+export function HomeSurpriseRow() {
+  return (
+    <Link prefetch={false} href="/surprise" className={`${inner} group flex min-h-[4.375rem] items-center gap-4 px-4 py-3 transition-colors hover:border-accent`}>
+      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong">
+        <Icon name="globe" className="size-5" />
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span className="text-label text-muted">Not sure where to go?</span>
+        <span className="text-body font-semibold">Surprise me</span>
+      </span>
+      <span aria-hidden className="text-accent-strong transition-transform group-hover:translate-x-0.5">→</span>
+    </Link>
+  );
+}
+
+/** Polyline points for a small trend chart, oldest to newest, in a 0..w × 0..h box. */
+export function trendPoints(values: number[], w = 248, h = 64): [number, number][] {
+  if (!values.length) return [];
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  return values.map((v, i) => [values.length > 1 ? (i / (values.length - 1)) * w : w / 2, 4 + (1 - (v - min) / span) * (h - 8)]);
+}
+
+/**
+ * Fare chart card in the slot of the frame's "Price history" card (Figma 2:2 rail).
+ * The home has no recorded price history for a route (observations belong to a user's tracked fares), so it never
+ * calls this "price history" or makes a "below similar" claim. In demo mode it plots the sample calendar's lowest fare
+ * per departure day, labelled as such; in live mode it is an empty state that leads to a real search.
+ */
+export function HomeFareTrend({ trip }: { trip: FeaturedTrip }) {
+  const priced = (trip.sample?.days ?? []).filter((d) => d.price != null) as Required<CalendarDay>[];
+  const pts = trendPoints(priced.map((d) => d.price));
+  const lowest = priced.length ? Math.min(...priced.map((d) => d.price)) : null;
+  const line = pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ");
+  const last = pts.at(-1);
+  return (
+    <section aria-labelledby="home-trend-title" className={`${inner} p-4`}>
+      <div className="flex items-center justify-between gap-2 text-label text-muted">
+        <h2 id="home-trend-title">
+          Fares by day, {trip.from.code} to {trip.to.code}
+        </h2>
+        {trip.sample ? <SampleBadge /> : <span>{priced.length || 31} days</span>}
+      </div>
+      <svg aria-hidden focusable="false" viewBox="0 0 248 64" preserveAspectRatio="none" className="mt-3 block h-16 w-full overflow-visible">
+        <defs>
+          <linearGradient id="home-trend-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity=".35" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {pts.length > 1 ? (
+          <>
+            <polygon points={`0,64 ${line} 248,64`} fill="url(#home-trend-fill)" />
+            <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            {last && <circle cx={last[0]} cy={last[1]} r="3.5" fill="var(--accent-strong)" />}
+          </>
+        ) : (
+          <line x1="0" y1="48" x2="248" y2="48" stroke="var(--line-strong)" strokeDasharray="4 6" vectorEffect="non-scaling-stroke" />
+        )}
+      </svg>
+      {lowest != null && trip.sample ? (
+        <p className="mt-2 flex items-baseline gap-2">
+          <span className="text-title font-semibold">{formatMoney(lowest, trip.sample.currency)}</span>
+          <span className="text-label text-muted">lowest sample fare in window</span>
+        </p>
+      ) : (
+        <p className="mt-2 text-label text-muted">The trend fills in after you search this route.</p>
+      )}
+    </section>
+  );
+}
+
+const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
+
+/** "22–31 Jan" within a month, "5 Jan – 4 Feb" across months. */
+export function dateRange(start: string, end: string): string {
+  const [a, b] = [shortDate(start), shortDate(end)];
+  return start.slice(0, 7) === end.slice(0, 7) ? `${Number(start.slice(8))}–${b}` : `${a} – ${b}`;
+}
+
 /** Trip summary and the white "Search this trip" pill (Figma 2:2 rail foot). */
 export function HomeTripSummary({ trip }: { trip: FeaturedTrip }) {
   const from = trip.sample?.deals[0];
   return (
-    <section aria-label="Featured trip" className="grid gap-3">
-      <dl className={`${panel} grid grid-cols-3 gap-2 py-4 text-label`}>
+    <section aria-label="Featured trip" className="grid gap-4">
+      <dl className={`${inner} grid grid-cols-[auto_auto_auto] justify-between gap-x-3 px-4 min-[90rem]:whitespace-nowrap py-3 text-label`}>
         <div>
           <dt className="text-muted">Travellers</dt>
           <dd className="text-body">2 adults</dd>
@@ -258,17 +340,17 @@ export function HomeTripSummary({ trip }: { trip: FeaturedTrip }) {
           <dd className="text-body">Economy</dd>
         </div>
         <div>
-          <dt className="text-muted">Stay</dt>
-          <dd className="text-body">7 nights</dd>
+          <dt className="text-muted">Departs</dt>
+          <dd className="text-body">{dateRange(trip.windowStart, trip.windowEnd)}</dd>
         </div>
       </dl>
       <Link
         prefetch={false}
         href={`/search?${trip.query}`}
-        className="flex min-h-14 items-center justify-between gap-3 rounded-full bg-cta py-1.5 pl-6 pr-1.5 font-semibold text-on-cta hover:brightness-95"
+        className="flex min-h-[4.125rem] items-center justify-between gap-2 whitespace-nowrap rounded-full bg-cta py-1.5 pl-5 pr-1.5 text-sm font-semibold min-[90rem]:text-base text-on-cta hover:brightness-95"
       >
         Search this trip
-        <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-on-accent">
+        <span className="inline-flex min-h-12 items-center gap-1 rounded-full bg-accent px-3 text-on-accent">
           {from ? (
             <>
               from {formatMoney(from.priceTotal, from.currency)}

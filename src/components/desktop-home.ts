@@ -31,6 +31,6 @@ export const home = {
   below: "xl:col-start-1 xl:row-start-3 xl:grid-cols-1 xl:content-start xl:self-start",
   /** Route card and deal feed (desktop); trip ideas and features below xl: centre column. */
   centre: "contents xl:col-start-2 xl:row-span-2 xl:row-start-2 xl:grid xl:content-start xl:gap-4",
-  /** Price calendar, Surprise me, Weekend Hunter and the trip summary: right rail. */
+  /** Right rail: one panel (calendar, Surprise me, fare chart, trip summary and CTA), then Weekend Hunter below the fold. */
   rail: "contents xl:col-start-3 xl:row-span-2 xl:row-start-2 xl:grid xl:content-start xl:gap-4",
 } as const;

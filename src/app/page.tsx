@@ -8,7 +8,7 @@ import heroPhoto from "@/assets/paris-night.jpg";
 import { Card } from "@/components/ui";
 import { home } from "@/components/desktop-home";
 import { CommandJump } from "@/components/command-jump";
-import { HomeDealFeed, HomePriceCalendar, HomeRouteCard, HomeTripSummary } from "@/components/home-panels";
+import { HomeDealFeed, HomeFareTrend, HomePriceCalendar, HomeRouteCard, HomeSurpriseRow, HomeTripSummary } from "@/components/home-panels";
 import { featuredTrip } from "@/lib/home/featured";
 import { getSession } from "@/lib/auth/session";
 import { providerStatus } from "@/lib/providers";
@@ -84,10 +84,14 @@ export default async function Home() {
       </section>
 
       <div className={home.rail}>
-      <div className="hidden xl:contents">
+      {/* Desktop rail (Figma 2:2): one panel holding the calendar, Surprise me, the fare chart, the trip summary and its CTA. */}
+      <div className="hidden xl:grid xl:min-w-0 xl:grid-cols-[minmax(0,1fr)] xl:content-start xl:gap-4 xl:rounded-panel xl:border xl:border-line xl:bg-surface/80 xl:p-5 xl:backdrop-blur min-[90rem]:p-6">
         <HomePriceCalendar trip={trip} />
+        <HomeSurpriseRow />
+        <HomeFareTrend trip={trip} />
+        <HomeTripSummary trip={trip} />
       </div>
-      <Link prefetch={false} href="/surprise" className="group glass relative grid gap-3 overflow-hidden rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7 xl:mt-0 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-4 xl:rounded-panel xl:p-5">
+      <Link prefetch={false} href="/surprise" className="group glass relative grid gap-3 overflow-hidden rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7 xl:hidden">
         <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_50%,rgb(0_191_255/.22),transparent_55%)]" />
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong xl:text-label xl:font-normal xl:normal-case xl:tracking-normal xl:text-muted">Don&apos;t know where to go?</p>
@@ -109,9 +113,6 @@ export default async function Home() {
           <Icon name="calendar" className="size-5" /> <span className="xl:sr-only">Plan my weekends</span>
         </span>
       </Link>
-      <div className="hidden xl:contents">
-        <HomeTripSummary trip={trip} />
-      </div>
       </div>
 
       <div className={home.centre}>

@@ -9,8 +9,8 @@ import { formatDuration, formatMoney } from "@/lib/format";
 import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
 import { AirlineCheck } from "./airline-check";
-import { DealCard } from "./deal-card";
 import { SplitCheck } from "./split-check";
+import { ResultItem } from "./result-item";
 import { AirportCompare, PriceCalendar } from "./trip-insights";
 import { EmptyState, input } from "./ui";
 
@@ -235,7 +235,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
             <ul className="grid gap-3 lg:grid-cols-2 xl:grid-cols-1">
               {group.items.map(({ deal, token, twin, onlyIn }, i) => (
                 <li key={deal.id}>
-                  <DealCard
+                  <ResultItem
                     deal={deal}
                     ribbon={priceRibbonFor(deal, {
                       sortByPrice: sort === "price",

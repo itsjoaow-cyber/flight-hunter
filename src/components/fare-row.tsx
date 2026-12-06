@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatDate, formatDuration, formatMoney } from "@/lib/format";
+import { formatDate, formatDuration, formatMoney, perTravellerAverage } from "@/lib/format";
 import type { Deal } from "@/lib/types";
-import { AirlineMark, ConnectionProtectionBadge, DataKindBadge, Freshness, priceLabel, returnLeg, stopsLabel } from "./deal-card";
+import { AirlineMark, BookingLink, ConnectionProtectionBadge, DataKindBadge, Freshness, priceLabel, returnLeg, stopsLabel } from "./deal-card";
 import { Badge } from "./ui";
 
 /** Departure or arrival column: time over airport, or the airport alone when the provider gave no times. */
@@ -50,9 +50,7 @@ function StopsLine({ deal }: { deal: Deal }) {
  * The warm savings badge appears only when `annotateNotable` set `deal.notable`.
  * `aside` and `footer` take the same booking-check and save controls as `DealCard`.
  */
-export function FareRow({ deal, href, aside, footer, selected = false }: { deal: Deal; href?: string; aside?: ReactNode; footer?: ReactNode; selected?: boolean }) {
-  const flight = deal.flightNumbers?.[0];
-  const leg = returnLeg(deal);
+export function FareRow({ deal, href, aside, footer, selected = false, ribbon }: { deal: Deal; href?: string; aside?: ReactNode; footer?: ReactNode; selected?: boolean; ribbon?: string }) {
   return (
     <article
       aria-current={selected || undefined}
@@ -60,6 +58,29 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
         selected ? "border-accent/50 bg-raised shadow-[inset_3px_0_0_var(--accent)]" : "border-line bg-surface"
       }`}
     >
+      <FareRowBody deal={deal} href={href} ribbon={ribbon} />
+      {aside && <div className="mt-3">{aside}</div>}
+      {footer && <div className="mt-3">{footer}</div>}
+    </article>
+  );
+}
+
+/**
+ * Everything inside a `FareRow` except the booking-check (`aside`) and save (`footer`) controls.
+ * Its columns respond to the nearest `@container` ancestor, so the wrapper must set one.
+ * `ribbon` is the `priceRibbonFor` claim, shown only where `DealCard` would show it.
+ */
+export function FareRowBody({ deal, href, ribbon }: { deal: Deal; href?: string; ribbon?: string }) {
+  const flight = deal.flightNumbers?.[0];
+  const leg = returnLeg(deal);
+  const perTraveller = perTravellerAverage(deal.priceTotal, deal.adults);
+  return (
+    <>
+      {ribbon && (
+        <p className="mb-2">
+          <span className="inline-block rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-on-accent">{ribbon}</span>
+        </p>
+      )}
       <h3 className="sr-only">
         {deal.carrier ? `${deal.carrier}, ` : ""}
         {deal.origin} to {deal.destination}, {formatDate(deal.departDate)}
@@ -68,7 +89,7 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
 
       <div
         data-fare-row-grid
-        className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 @md:grid-cols-[minmax(0,1.4fr)_auto_minmax(3.5rem,0.8fr)_auto_minmax(6.5rem,7.5rem)] @md:gap-x-3 @3xl:grid-cols-[minmax(9rem,1.2fr)_4.5rem_minmax(5rem,1fr)_4.5rem_minmax(9rem,13rem)] @3xl:gap-x-4"
+        className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 @md:grid-cols-[minmax(0,1.4fr)_auto_minmax(3.5rem,0.8fr)_auto_minmax(6.5rem,7.5rem)] @md:gap-x-3 @xl:grid-cols-[minmax(8rem,1.2fr)_auto_minmax(4rem,1fr)_auto_minmax(10rem,11.5rem)] @3xl:grid-cols-[minmax(9rem,1.2fr)_4.5rem_minmax(5rem,1fr)_4.5rem_minmax(9rem,13rem)] @3xl:gap-x-4"
       >
         <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 @md:col-span-1">
           <AirlineMark deal={deal} wrap />
@@ -93,6 +114,11 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
             <p className="text-xs text-muted">
               {priceLabel(deal)} · {deal.adults} {deal.adults > 1 ? "travellers" : "traveller"}
             </p>
+            {perTraveller != null && (
+              <p className="text-xs text-muted" title="Party total divided by travellers. Suppliers may price each traveller differently.">
+                {formatMoney(perTraveller, deal.currency)} avg each
+              </p>
+            )}
           </div>
           <div className="mt-1 hidden @md:block">
             <DataKindBadge deal={deal} />
@@ -121,10 +147,9 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
               Details
             </Link>
           )}
+          <BookingLink deal={deal} />
         </span>
       </div>
-      {aside && <div className="mt-3">{aside}</div>}
-      {footer && <div className="mt-3">{footer}</div>}
-    </article>
+    </>
   );
 }

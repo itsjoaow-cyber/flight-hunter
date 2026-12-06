@@ -138,10 +138,25 @@ export function AirlineMark({ deal, wrap = false }: { deal: Deal; wrap?: boolean
   );
 }
 
+/** Card chrome, shared with `ResultItem` so the results list keeps exactly this look below `xl`. */
+export const dealCardFrame = (ribbon?: string) =>
+  `h-full rounded-3xl border bg-surface p-4 shadow-lg shadow-black/20 transition-colors hover:border-accent/40 sm:p-5 ${ribbon ? "border-accent/40" : "border-line"}`;
+
 export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; href?: string; footer?: ReactNode; aside?: ReactNode; ribbon?: string }) {
+  return (
+    <article className={dealCardFrame(ribbon)}>
+      <DealCardBody deal={deal} href={href} ribbon={ribbon} />
+      {aside && <div className="mt-3">{aside}</div>}
+      {footer && <div className="mt-3">{footer}</div>}
+    </article>
+  );
+}
+
+/** Everything inside a `DealCard` except the booking-check (`aside`) and save (`footer`) controls. */
+export function DealCardBody({ deal, href, ribbon }: { deal: Deal; href?: string; ribbon?: string }) {
   const perTraveller = perTravellerAverage(deal.priceTotal, deal.adults);
   return (
-    <article className={`h-full rounded-3xl border bg-surface p-4 shadow-lg shadow-black/20 transition-colors hover:border-accent/40 sm:p-5 ${ribbon ? "border-accent/40" : "border-line"}`}>
+    <>
       <div className="mb-3 flex items-center justify-between gap-2">
         <AirlineMark deal={deal} />
         {ribbon && <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-on-accent">{ribbon}</span>}
@@ -192,8 +207,6 @@ export function DealCard({ deal, href, footer, aside, ribbon }: { deal: Deal; hr
           <BookingLink deal={deal} />
         </div>
       </div>
-      {aside && <div className="mt-3">{aside}</div>}
-      {footer && <div className="mt-3">{footer}</div>}
-    </article>
+    </>
   );
 }

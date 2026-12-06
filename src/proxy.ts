@@ -5,6 +5,14 @@ import { supabaseKey, supabaseUrl } from "@/lib/env";
 /** Upper bound on the cookie refresh, so a slow Supabase never stalls every page. */
 const REFRESH_TIMEOUT_MS = 5_000;
 
+/** Supabase's requests from the proxy are aborted at the timeout (with any caller signal kept), so none keep running. */
+const timedFetch: typeof fetch = (input, init) => {
+  const ctrl = new AbortController();
+  // Not cleared on response: the abort also bounds reading the body, and aborting a finished request is a no-op.
+  setTimeout(() => ctrl.abort(new DOMException(`timed out after ${REFRESH_TIMEOUT_MS} ms`, "TimeoutError")), REFRESH_TIMEOUT_MS);
+  return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, ctrl.signal]) : ctrl.signal });
+};
+
 /**
  * Refreshes the Supabase auth cookie on navigation. Authorization itself happens server-side per request (getSession()).
  * Fails secure: if Supabase errors, throws, or hangs, the request continues with its original cookies and no new auth
@@ -20,6 +28,7 @@ export async function proxy(request: NextRequest) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const sb = createServerClient(url, key, {
+      global: { fetch: timedFetch },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (list) => {
@@ -29,6 +38,7 @@ export async function proxy(request: NextRequest) {
         },
       },
     });
+    // The race is a backstop for anything the abort doesn't cover (e.g. a stuck lock before any request).
     await Promise.race([
       sb.auth.getUser(),
       new Promise<never>((_, reject) => {
@@ -46,6 +56,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // api/health is excluded so health probes never depend on (or call) Supabase.
-  matcher: ["/((?!_next/static|_next/image|icon.svg|brand/|manifest.webmanifest|api/health).*)"],
+  // api/health (exactly, or below it) is excluded so health probes never depend on (or call) Supabase; /api/healthz still matches.
+  matcher: ["/((?!_next/static|_next/image|icon.svg|brand/|manifest.webmanifest|api/health(?:/|$)).*)"],
 };

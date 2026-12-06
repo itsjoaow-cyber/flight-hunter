@@ -1,8 +1,9 @@
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type CookieList = { name: string; value: string; options?: Record<string, unknown> }[];
-type ClientOptions = { cookies: { getAll: () => unknown; setAll: (list: CookieList) => void } };
+type ClientOptions = { cookies: { getAll: () => unknown; setAll: (list: CookieList) => void }; global?: { fetch?: typeof fetch } };
 
 const getUser = vi.fn();
 const createServerClient = vi.fn((url: string, key: string, opts: ClientOptions) => {
@@ -75,6 +76,26 @@ describe("proxy fails securely when Supabase misbehaves", () => {
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 
+  it("gives Supabase a fetch that really aborts the request at the timeout", async () => {
+    vi.useFakeTimers();
+    getUser.mockResolvedValue({ data: { user: null }, error: null });
+    await proxy(req());
+    const timedFetch = createServerClient.mock.calls[0][2].global?.fetch;
+    expect(timedFetch).toBeTypeOf("function");
+    const seen: AbortSignal[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: unknown, init?: RequestInit) => (seen.push(init!.signal!), new Response("{}"))));
+    await timedFetch!("https://project.supabase.co/auth/v1/user", { headers: { a: "b" } });
+    expect(seen[0].aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(5_001);
+    expect(seen[0].aborted).toBe(true);
+    // A caller's own signal still works.
+    const caller = new AbortController();
+    await timedFetch!("https://project.supabase.co/auth/v1/user", { signal: caller.signal });
+    caller.abort();
+    expect(seen[1].aborted).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
   it("a successful refresh still forwards the refreshed cookies", async () => {
     getUser.mockImplementation(async (opts: ClientOptions) => {
       opts.cookies.setAll([{ name: "sb-access-token", value: "fresh", options: { path: "/" } }]);
@@ -86,12 +107,17 @@ describe("proxy fails securely when Supabase misbehaves", () => {
 });
 
 describe("proxy matcher", () => {
-  // Next's matcher here is a plain regular expression over the pathname.
-  const matches = (path: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
+  // Next's own matcher logic (next/experimental/testing/server), not a hand-rolled regex.
+  const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 
   it("never runs (or calls Supabase) for health probes", () => {
     expect(matches("/api/health")).toBe(false);
     expect(matches("/api/health/detail")).toBe(false);
+  });
+
+  it("is an exact exclusion: similar paths still run the proxy", () => {
+    expect(matches("/api/healthz")).toBe(true);
+    expect(matches("/api/healthcheck")).toBe(true);
   });
 
   it("still runs for pages and other API routes", () => {

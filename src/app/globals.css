@@ -190,3 +190,14 @@ h1, h2 { text-wrap: balance; letter-spacing: -.02em; font-family: var(--font-dis
     linear-gradient(90deg, rgb(79 211 255 / .035) 1px, transparent 1px) 0 0 / 64px 64px,
     var(--canvas);
 }
+
+/* Concept C desktop home (Figma 2:2): the header sits on the aurora with no bar. Scoped to the home page,
+   which is the only page rendering .concept-backdrop; other pages keep the sticky header. */
+@media (min-width: 80rem) {
+  body:has(.concept-backdrop) .site-header {
+    position: static;
+    background: transparent;
+    border-color: transparent;
+    backdrop-filter: none;
+  }
+}

@@ -7,6 +7,7 @@ import Image from "next/image";
 import heroPhoto from "@/assets/paris-night.jpg";
 import { Card } from "@/components/ui";
 import { home } from "@/components/desktop-home";
+import { CommandJump } from "@/components/command-jump";
 import { HomeDealFeed, HomePriceCalendar, HomeRouteCard, HomeTripSummary } from "@/components/home-panels";
 import { featuredTrip } from "@/lib/home/featured";
 import { getSession } from "@/lib/auth/session";
@@ -62,6 +63,8 @@ export default async function Home() {
             <span className="sr-only xl:hidden">: travel without limits</span>
             <span className="hidden text-display xl:block">Find flights</span>
           </h1>
+          {/* Command search (Figma 2:2): a desktop shortcut into the form's airport field, not a second search. */}
+          <CommandJump className={`hidden ${home.command}`} />
           <p className="-mt-2 text-xl xl:hidden font-medium italic tracking-tight sm:text-3xl">
             Hunt <span className="text-accent">smarter.</span> Fly <span className="text-accent">cheaper.</span> Live <span className="text-accent">more.</span>
           </p>

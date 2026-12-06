@@ -44,4 +44,41 @@ test.describe("desktop home composition", () => {
     await page.goto("/");
     await expect(page.getByText("Find flights", { exact: true })).toBeHidden();
   });
+
+  test("1440 header: centred pill nav with the current section, bell and sign-in pill at the right margin", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    const pills = (await nav.getByRole("list").boundingBox())!;
+    expect(Math.abs(pills.x + pills.width / 2 - 720)).toBeLessThanOrEqual(1);
+    await expect(nav.getByRole("link", { name: "Flights" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Deals" })).not.toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: /^Notifications/ })).toHaveAttribute("href", "/saved#nt");
+    const signIn = (await nav.getByRole("link", { name: "Sign in" }).boundingBox())!;
+    expect(Math.round(signIn.x + signIn.width)).toBe(1400);
+    const logo = (await nav.getByRole("link").first().boundingBox())!;
+    expect(Math.round(logo.x)).toBe(40);
+  });
+
+  test("command search: x300, 560px wide, and Ctrl+K or a click focuses the form's destination field", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    const jump = page.getByRole("button", { name: /Jump to an airport or city/ });
+    const box = (await jump.boundingBox())!;
+    expect(Math.round(box.x)).toBe(300);
+    expect(Math.round(box.width)).toBe(560);
+    await expect(page.locator("#to-add")).toBeVisible();
+    await page.locator("body").press("Control+k");
+    await expect(page.locator("#to-add")).toBeFocused();
+    await page.locator("body").click({ position: { x: 5, y: 1000 } });
+    await jump.click();
+    await expect(page.locator("#to-add")).toBeFocused();
+  });
+
+  test("below 1280 there is no command search and no bell", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: /Jump to an airport or city/ })).toBeHidden();
+    await expect(page.getByRole("link", { name: /^Notifications/ })).toBeHidden();
+  });
 });

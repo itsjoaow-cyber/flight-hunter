@@ -208,7 +208,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
             ))}
           </select>
         </Field>
-        <button type="submit" className={`${btn.primary} col-span-2 min-h-14 text-base @4xl:col-span-1 @4xl:mt-5 @4xl:px-6`}>
+        <button type="submit" className={`${btn.primary} col-span-2 min-h-14 text-base max-md:bg-ink max-md:text-canvas max-md:shadow-none @4xl:col-span-1 @4xl:mt-5 @4xl:px-6`}>
           <Icon name="search" className="size-5" /> Search flights
         </button>
       </div>

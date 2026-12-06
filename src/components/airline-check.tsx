@@ -64,7 +64,7 @@ function ReturnPicker({ state, token, action, currency, searchedPrice }: { state
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
     <li className="flex items-start gap-2">
-      <span aria-hidden className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${ok ? "bg-success text-[#021022]" : "bg-amber-400 text-[#021022]"}`}>{ok ? "✓" : "!"}</span>
+      <span aria-hidden className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${ok ? "bg-success text-on-accent" : "bg-amber-400 text-on-accent"}`}>{ok ? "✓" : "!"}</span>
       <span><span className="sr-only">{ok ? "Confirmed: " : "Not confirmed: "}</span>{children}</span>
     </li>
   );

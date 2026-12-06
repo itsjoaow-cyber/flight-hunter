@@ -5,7 +5,7 @@ import { OfflineBanner } from "@/components/offline-banner";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
-// Inter (body) and Exo 2 (display, logo) are SIL OFL 1.1 fonts; licences in src/fonts.
+// Inter (UI fallback until Satoshi lands) and Exo 2 (logo only) are SIL OFL 1.1 fonts; licences in src/fonts.
 const inter = localFont({ src: "../fonts/inter-latin-wght.woff2", variable: "--font-inter", weight: "100 900", display: "swap" });
 const exo2 = localFont({
   src: [
@@ -38,10 +38,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </a>
         <OfflineBanner />
         <SiteHeader />
-        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:py-10 md:pb-10">
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 sm:py-10 md:pb-10">
           {children}
         </main>
-        <footer className="border-t border-line px-4 py-6 pb-24 text-xs text-muted md:pb-6">
+        <footer className="border-t border-line px-4 py-6 pb-28 text-xs text-muted md:pb-6">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:justify-between">
             <p>
               NIP Hunter finds and compares fares. It does not sell tickets. Prices change constantly: always confirm the final price with the airline or booking site.

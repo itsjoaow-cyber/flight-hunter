@@ -105,7 +105,7 @@ function CodeBox({ code, metro }: { code: string; metro?: boolean }) {
   return (
     <span
       className={`grid h-11 min-w-14 shrink-0 place-items-center rounded-lg px-2 font-mono text-base font-bold tracking-wide ${
-        metro ? "bg-accent text-white" : "bg-soft text-ink"
+        metro ? "bg-accent text-on-accent" : "bg-soft text-ink"
       }`}
     >
       {code}
@@ -197,11 +197,14 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
               e.preventDefault();
             }
           }}
-          aria-label={`${label}: ${place.name}, ${place.code}. Activate to change.`}
+          // Self-reference: the name comes from the content below, not from the field's "From"/"To" <label>.
+          aria-labelledby={id}
           className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border bg-surface px-2.5 py-2 text-left transition-colors hover:border-accent ${
             error ? "border-red-500" : "border-line"
           }`}
         >
+          {/* Named by its own content plus screen-reader-only context, so the visible text stays inside the accessible name (WCAG 2.5.3). */}
+          <span className="sr-only">{label}: </span>
           <CodeBox code={place.code} metro={place.kind === "metro"} />
           <span className="min-w-0">
             <span className="block font-medium leading-snug">{place.name}</span>
@@ -209,6 +212,7 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
               <Sub p={place} />
             </span>
           </span>
+          <span className="sr-only">. Activate to change.</span>
         </button>
         {onRemove && (
           <button type="button" onClick={onRemove} aria-label={`Remove ${place.name} (${place.code})`} className="grid w-11 shrink-0 place-items-center rounded-xl border border-line text-lg text-muted hover:border-red-400 hover:text-red-600">

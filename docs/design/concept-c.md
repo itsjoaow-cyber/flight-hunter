@@ -76,7 +76,7 @@ Prices and dates use tabular numerals (set on `body`). Sentence case everywhere;
 
 | Export | Contract |
 | --- | --- |
-| `btn.primary` | One per view, `min-h-11`, pill. Concept C target is `bg-cta text-on-cta` (white pill); the restyle lands with the desktop layout PR, and it is cyan until then. |
+| `btn.primary` | One per view, `min-h-11`, pill, `bg-cta text-on-cta` (white Concept C CTA, issue #117). Cyan stays for focus, selection and the active segmented option. |
 | `btn.secondary` / `btn.ghost` | Surface or transparent; `text-ink` / `text-muted`. |
 | `btn.danger` | `text-danger`; destructive actions only. |
 | `input`, `fieldLabel` | Surface fill, `border-line`, focus `border-accent`, `aria-invalid` turns the border red. |
@@ -86,7 +86,12 @@ Prices and dates use tabular numerals (set on `body`). Sentence case everywhere;
 
 Planned desktop contracts (Team B, next PRs; Team C mirrors them on mobile with the same tokens):
 
-- **Desktop shell (≥1280px):** three panels: search and filters (left, ~320px), results and fare rows (center, fluid), route map and price calendar (right, ~360px). From 1024 to 1279px the right panel folds under the results. Below 1024px Team C's mobile layout applies.
+- **Desktop shell (≥1280px), implemented for `/search` in issue #117:** class contract in `src/components/search-shell.tsx` (`shell.root/title/panel/meta/main/rail`).
+  - At xl: columns `20rem / fluid / 20rem` (2xl `23rem / fluid / 22rem`). The shell widens past `max-w-6xl` up to 90rem and stays inside the viewport. The centre column is single-column fare cards.
+  - Left panel: the page's single `SearchForm` inside `SearchPanel` (`src/components/search-panel.tsx`). It's the "Edit search" disclosure, forced open from xl with the summary hidden. There is never a second form instance, so field IDs stay unique.
+  - Right rail (`aside`, "Trip overview"): `RouteMap` (decorative arc; codes and cities only, since we have no coordinates, so it shows no distance or routing) and a "This search" summary built from search inputs and the real result count. The price calendar moves here in a follow-up.
+  - 1024–1279px: the rail folds under the results as two cards. Below 1024px the rail isn't rendered, and Team C's mobile layout is unchanged.
+  - Screenshots: `docs/design/screenshots/117-desktop-shell-{1440,1280,1100,390}.png`.
 - **Fare row:** airline, times and stops, duration, price with its fare-only/all-in label, `dataKind`/freshness, savings badge only from `annotateNotable`, and a direct-booking action. Selected row is `bg-raised` with a cyan left edge.
 - **Price calendar:** builds on `.trip-calendar`. Weekend tint marks the day of the week, not price. Any price shown must come from a real search result, never interpolated.
 - **Route map:** decorative SVG of origin and destination airports with a great-circle arc. It does not imply a routing or a price.

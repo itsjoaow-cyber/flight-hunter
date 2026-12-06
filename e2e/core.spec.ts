@@ -18,7 +18,7 @@ test.describe("search", () => {
     const first = page.getByRole("listbox").getByRole("option").first();
     await expect(first).toContainText("New York — All airports");
     await from.press("Enter");
-    await expect(page.getByRole("button", { name: /From: New York — All airports, NYC/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /From: NYC New York — All airports/ })).toBeVisible();
   });
 
   test("exact search shows labelled sample fares from the metro's real airports", async ({ page }) => {

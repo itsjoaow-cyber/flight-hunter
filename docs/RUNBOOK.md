@@ -131,7 +131,7 @@ This works for a small private audience, but uptime then depends on your PC, you
 ## 9. Known limitations (candid)
 
 - **Price alerts are manual / on demand** ("Check now"). There is no background checker or notification channel.
-- **RLS pgTAP tests** pass in #136's workflow (`.github/workflows/rls.yml`, run 47712209004, 40/40) and run weekly once #136 merges. Until then they run only on PRs that touch `supabase/**`. They cover the scenarios written in `supabase/tests/`, not every possible query.
+- **RLS pgTAP tests** pass in #136's workflow (`.github/workflows/rls.yml`, run 47712209004, 40/40) Until #136 merges they run only on that PR; afterwards weekly and on PRs touching `supabase/**`. They cover the scenarios written in `supabase/tests/`, not every possible query.
 - **The public health status is configuration-only.** It does not detect a Supabase outage or a provider outage. Use the detailed view and the logs for those.
 - **The search result cache is per instance**, so the same search on two instances can make two provider requests (both counted against the budget).
 - **Duffel and Travelpayouts** still need credentialed production verification (README → providers).

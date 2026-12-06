@@ -9,7 +9,9 @@ import { Card } from "@/components/ui";
 import { home } from "@/components/desktop-home";
 import { CommandJump } from "@/components/command-jump";
 import { HomeDealFeed, HomeFareTrend, HomePriceCalendar, HomeRouteCard, HomeSurpriseRow, HomeTripSummary } from "@/components/home-panels";
+import { HomeShortlist, type HomeShortlistItem } from "@/components/home-shortlist";
 import { featuredTrip } from "@/lib/home/featured";
+import { airports } from "@/lib/airports/server";
 import { getSession } from "@/lib/auth/session";
 import { providerStatus } from "@/lib/providers";
 import { describeSearch, searchToParams } from "@/lib/search/schema";
@@ -33,10 +35,14 @@ export default async function Home() {
   const session = await getSession();
   // Only claim airline-direct handoffs when the source that provides them is configured.
   const direct = providerStatus().some((p) => p.id === "serpapi" && p.configured);
-  const [[groups, searches], trip] = await Promise.all([
-    session ? Promise.all([session.store.listGroups(), session.store.listSearches()]) : Promise.resolve([[], []] as const),
+  const [[groups, searches, deals], trip] = await Promise.all([
+    session ? Promise.all([session.store.listGroups(), session.store.listSearches(), session.store.listDeals()]) : Promise.resolve([[], [], []] as const),
     featuredTrip(),
   ]);
+  // Panel foot (Figma 2:2): the newest fare this traveller shortlisted, with real airport cities.
+  const newest = [...deals].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const city = (code: string) => airports.get(code)?.city ?? code;
+  const shortlist: HomeShortlistItem | null = newest ? { saved: newest, fromCity: city(newest.deal.origin), toCity: city(newest.deal.destination) } : null;
 
   return (
     <div className={home.root}>
@@ -76,6 +82,9 @@ export default async function Home() {
           <div className={`glass w-full rounded-3xl p-4 text-left sm:p-6 ${home.panel}`}>
             <h2 className="sr-only">Search flights</h2>
             <SearchForm layout="panel" />
+            <div className="hidden xl:block">
+              <HomeShortlist signedIn={!!session} item={shortlist} />
+            </div>
             <div className="mt-4 border-t border-line pt-3">
               <ProviderStatus />
             </div>

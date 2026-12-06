@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { exactSearch } from "./helpers";
 
 // Concept C desktop home (Figma 2:2): a 440px search panel at x40 on the 1440 canvas, a centre column and a right rail.
 test.describe("desktop home composition", () => {
@@ -137,5 +138,39 @@ test.describe("desktop home composition", () => {
     await page.goto("/");
     await expect(page.getByRole("button", { name: /Jump to an airport or city/ })).toBeHidden();
     await expect(page.getByRole("link", { name: /^Notifications/ })).toBeHidden();
+  });
+
+  test("panel foot: shortlisted fares (signed out empty state, then the newest saved fare with its labels)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    const block = page.getByRole("region", { name: "Shortlisted fares" });
+    await expect(block.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(block).not.toContainText(/\$\d/);
+    // Under the search panel's CTA, inside the 440px panel.
+    const cta = (await page.getByRole("button", { name: "Search flights" }).boundingBox())!;
+    const b = (await block.boundingBox())!;
+    expect(b.y).toBeGreaterThan(cta.y + cta.height);
+    expect(Math.round(b.x)).toBe(65);
+    expect(Math.round(b.width)).toBe(390);
+
+    await page.goto(`/login?next=${encodeURIComponent(exactSearch())}`);
+    await page.getByRole("button", { name: /Ana \(demo\)/ }).click();
+    const fareForm = page.locator("form").filter({ has: page.getByLabel("Save to") }).first();
+    await fareForm.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(fareForm.getByRole("status")).toBeVisible();
+    await page.goto("/");
+    const card = block.locator('a[href^="/deals/"]');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Sample data");
+    await expect(card).toContainText("as shortlisted");
+    await expect(block).not.toContainText(/tracked|below similar/i);
+    await expect(block.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/saved#sl");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  });
+
+  test("below xl the shortlist block is hidden (Team C lane unchanged)", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Shortlisted fares" })).toBeHidden();
   });
 });

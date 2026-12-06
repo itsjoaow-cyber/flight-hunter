@@ -17,9 +17,20 @@ This section supersedes older status, “work in progress,” branch, port, and 
 - **Stabilization:** production demo-auth safeguards, same-origin return-path validation, stable production secret requirements, log redaction, trusted visitor identity, provider-budget checkout reserve, crawler/prefetch protection, impossible-date validation, equal-source date comparisons, corrected price wording, and Playwright desktop/mobile coverage.
 - **Tracking evidence:** PR #70 (`f85af85`) preserves `all_in`, `fare_only`, and `unknown` coverage through price history, alerts, notifications, and flexible-date memory, and prevents cross-scope savings and target claims.
 - **Weekend Hunter:** issue #74 / PR #75 adds `/weekends`, a deterministic planner for upcoming U.S. federal-holiday long weekends (observed-day rules computed) and the next six ordinary weekends. Each one shows the best exact trip windows for 0, 1 or 2 weekdays off; the counts include travel days. With an airport selected, each window opens the existing exact-date `to=ANY` search, one user-initiated cached request. The planner makes no provider calls and shows no prices. Other countries' holidays and employer calendars are not covered.
+- **Reliability Phase 1 (issue #131, 2026-12-06, owner-approved):**
+  - #133: Supabase errors fail secure.
+  - #135: local rate-limit pruning fix.
+  - #137: SerpApi-gated search caps.
+  - #139: default Duffel and Travelpayouts budgets, 401 auth pause, provider error logs, startup provider-mode log.
+  - #134: `/api/health` with status-only public output and `HEALTH_TOKEN` detail.
+  - #136: Dependabot, nightly CI, and the RLS pgTAP workflow. This was the first RLS execution: 40/40 passed.
+  - #138: README fixes and `docs/RUNBOOK.md`.
+  - Manifest: `docs/handoffs/2026-12-06-reliability-131-phase1-manifest.md`.
 - **Presentation:** NIP Hunter brand system is active. Surprise Me destination cards now resolve to a place-relevant licensed photo with attribution or an explicit global fallback.
 
 ### Verified baseline
+
+**Current (2026-12-06):** main `6dd0b1c` passed CI. The Phase 1 code head `3aa1eba` passed [run 47714297732](https://github.com/itsjoaow-cyber/flight-hunter/actions/runs/47714297732): audit, lint, TypeScript, **41 unit test files**, the production build, and **43/43 Playwright browser tests**. Locally on `3aa1eba`, 368 unit tests passed. The RLS pgTAP tests passed 40/40 in [run 47712209004](https://github.com/itsjoaow-cyber/flight-hunter/actions/runs/47712209004). The paragraph below is the earlier baseline.
 
 PR #75 head `de30e15` passed [CI run 188](https://github.com/itsjoaow-cyber/flight-hunter/actions/runs/47258701417): production dependency audit with zero vulnerabilities, lint, TypeScript, **245 unit tests** in 30 files, the production build, and **16/16 Playwright browser tests** (desktop and mobile). The previous baseline (PR #70) was 235 unit and 15 browser tests. Treat future branch-local counts as branch evidence until merged and rechecked.
 

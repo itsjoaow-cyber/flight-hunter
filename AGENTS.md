@@ -17,6 +17,16 @@ This overrides every older roadmap, handoff, claim, task prompt and team lane co
 Before any design work read [the master reference manifest](docs/design/CONCEPT-C-MASTER.md) and actually open the relevant original PNG(s) from its pinned commit. No live Figma call is necessary for routine work. If references are absent, unreadable or conflict, STOP design edits and report the blocker; never substitute legacy UI or your own design. Team B owns complete desktop composition and shared foundations; Team C owns complete mobile home/results and responsive composition; Team A independently compares actual rendered screenshots to originals, reviews all eligible design PRs in dependency order, and enforces existing CI gates. Partial component changes are not evidence of full-screen fidelity. Do not mark redesign complete without owner visual approval.
 
 
+## Reliability baseline (owner-approved Phase 1, merged 2026-12-06, issue #131)
+
+Merged on `main`. These are protections: keep them, and never weaken or bypass them.
+- **Supabase failures fail secure.** Any auth or database error means signed out, never demo mode or another user's data (`src/proxy.ts`, `src/lib/auth/session.ts`).
+- **`/api/health`.** The public response is `{status}` only. Detailed output needs `HEALTH_TOKEN`. It never calls a provider.
+- **Provider safety.** Every provider has a default budget that can be changed: SerpApi 20/day and 230/month, Duffel 150 and 3000, Travelpayouts 400 and 8000. A provider that returns HTTP 401 is paused for `PROVIDER_AUTH_PAUSE_MINUTES`. Each provider runs only with its own credential: there is never a silent switch to another paid provider or to demo data.
+- **Search caps.** `SEARCH_VISITOR_DAILY_LIMIT` and `SEARCH_SITE_HOURLY_LIMIT` apply when SerpApi is configured.
+- **Operations.** See [`docs/RUNBOOK.md`](docs/RUNBOOK.md). RLS pgTAP tests run in `.github/workflows/rls.yml` (40/40 passing).
+- **Needs the owner.** Phase 2 (accounts, secrets, hosting, deployment) and any paid calls or billing need explicit owner approval.
+
 ## Engineering memory entrypoint
 
 Start with these concise, canonical documents. Code, CI, and provider responses are evidence; summaries are navigation, not proof.

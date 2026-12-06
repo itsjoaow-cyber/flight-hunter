@@ -25,7 +25,7 @@ export function MobileTabBar({ items }: { items: TabItem[] }) {
                 href={n.href}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex min-h-12 min-w-11 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[11px] font-medium leading-tight ${
-                  active ? "bg-accent-soft text-accent-strong" : "text-muted hover:text-accent-strong"
+                  active ? "bg-accent font-semibold text-on-accent" : "text-muted hover:text-accent-strong"
                 }`}
               >
                 <Icon name={n.icon} className="size-5" />

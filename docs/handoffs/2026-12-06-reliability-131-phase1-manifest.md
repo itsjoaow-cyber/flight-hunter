@@ -64,6 +64,29 @@ The live record for the owner-approved Phase 1 reliability work. Only the coordi
 - #123 and #115: `search/page.tsx`. We change one line.
 - **Shared file:** A3 and A4 both edit `.env.example`, which may need a trivial merge-order fix.
 
+## Merged (owner approved in chat, 2026-12-06)
+
+The owner approved merging. Every PR was squash-merged in this order. Each had green required CI on its head and an independent Claude review:
+
+| PR | Merge commit |
+| --- | --- |
+| #135 | `b7ceba9` |
+| #133 | `e95ab6c` |
+| #134 | `94d97d8` |
+| #139 | `4daed3f` |
+| #137 | `26abda0` |
+| #136 | `3c74256` |
+| #138 | `3aa1eba` |
+
+**Checks on merged main `3aa1eba`, run locally:**
+- lint: pass;
+- typecheck: no errors apart from the known local-only `e2e/a11y.spec.ts`;
+- unit tests: 41 files, **368 passed** (baseline 297).
+
+Main CI for `3aa1eba` is recorded in issue #131. CI runs for the intermediate merge commits were cancelled, as expected under the `main` concurrency group.
+
+**Codex review now happens after merge.** Use the Codex review package. Any findings go in new follow-up PRs.
+
 ## Blockers
 
 - RLS pgTAP tests need Docker and the Supabase CLI. B2 runs them in GitHub Actions only, never locally.

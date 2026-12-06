@@ -38,4 +38,10 @@ test("floating tab bar is inset, marks the active route and has 44px targets", a
     expect(box.x).toBeGreaterThanOrEqual(8);
     expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
   }
+  // Labels must be the short phone labels and must not be clipped (320px is the tightest case).
+  await expect(links.nth(3)).toHaveText("Groups");
+  for (let i = 0; i < 5; i++) {
+    const clipped = await links.nth(i).locator("span").first().evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(clipped).toBe(false);
+  }
 });

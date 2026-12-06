@@ -5,7 +5,7 @@ import { OfflineBanner } from "@/components/offline-banner";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
-// Inter (body) and Exo 2 (display, logo) are SIL OFL 1.1 fonts; licences in src/fonts.
+// Inter (UI fallback until Satoshi lands) and Exo 2 (logo only) are SIL OFL 1.1 fonts; licences in src/fonts.
 const inter = localFont({ src: "../fonts/inter-latin-wght.woff2", variable: "--font-inter", weight: "100 900", display: "swap" });
 const exo2 = localFont({
   src: [

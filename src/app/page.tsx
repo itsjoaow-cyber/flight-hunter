@@ -77,7 +77,7 @@ export default async function Home() {
           <h2 className="mt-1 font-display text-3xl font-bold italic tracking-tight">Surprise me.</h2>
           <p className="text-muted">Anywhere in the world. Let the price decide.</p>
         </div>
-        <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 font-semibold text-[#021022] shadow-md shadow-accent/25 group-hover:brightness-110">
+        <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 font-semibold text-on-accent shadow-md shadow-accent/25 group-hover:brightness-110">
           <Icon name="globe" className="size-5" /> Hunt the world
         </span>
       </Link>

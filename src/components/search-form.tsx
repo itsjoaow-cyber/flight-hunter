@@ -34,7 +34,7 @@ function Segmented<T extends string>({ legend, name, value, onChange, options }:
     <fieldset className="inline-flex rounded-full border border-line bg-soft/60 p-1">
       <legend className="sr-only">{legend}</legend>
       {options.map(([v, label]) => (
-        <label key={v} className={`inline-flex min-h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${value === v ? "bg-accent text-[#021022] shadow-sm" : "text-muted hover:text-ink"}`}>
+        <label key={v} className={`inline-flex min-h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${value === v ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink"}`}>
           <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
           {label}
         </label>

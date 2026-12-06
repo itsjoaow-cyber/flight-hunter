@@ -9,7 +9,7 @@ export const PLANE_PATH =
 export function Logo({ className = "", tagline = false, nip = "#f5f8fc" }: { className?: string; tagline?: boolean; nip?: string }) {
   const h = tagline ? 132 : 100;
   return (
-    <svg viewBox={`0 0 420 ${h}`} role="img" aria-label="NIP Hunter" className={className} style={{ fontFamily: "var(--font-display)" }}>
+    <svg viewBox={`0 0 420 ${h}`} role="img" aria-label="NIP Hunter" className={className} style={{ fontFamily: "var(--font-exo2), var(--font-inter), sans-serif" }}>
       <path d="M14 86C40 30 110 10 168 14" fill="none" stroke="#00bfff" strokeWidth="4" strokeLinecap="round" strokeDasharray="9 9" />
       <g transform="translate(160 -6) rotate(8) scale(2.3)">
         <path d={PLANE_PATH} fill="#00bfff" />

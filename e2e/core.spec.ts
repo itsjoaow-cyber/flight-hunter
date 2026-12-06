@@ -118,7 +118,7 @@ test.describe("security", () => {
   });
 
   test("development and admin pages are hidden in production", async ({ request }) => {
-    for (const path of ["/dev/checkout-preview", "/dev/discovery-preview", "/admin/usage"]) expect((await request.get(path)).status(), path).toBe(404);
+    for (const path of ["/dev/checkout-preview", "/dev/discovery-preview", "/dev/fare-row-preview", "/admin/usage"]) expect((await request.get(path)).status(), path).toBe(404);
   });
 
   test("security headers and crawler rules", async ({ request }) => {

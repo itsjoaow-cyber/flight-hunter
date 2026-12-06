@@ -5,6 +5,10 @@
 
 This is the shared coordination index for Teams A, B, and C. It stays short. Code, migrations, CI, provider responses, and linked evidence documents are authoritative; this page is not proof that a feature is live.
 
+## ACTIVE SCOPE — owner directive 2026-12-06
+
+Concept C redesign ONLY. See [master reference manifest](design/CONCEPT-C-MASTER.md) and the active directive in [AGENTS.md](../AGENTS.md). The older product priorities, lanes, claims and executable work below are historical context, suspended until the owner explicitly resumes them. For visual design the original Figma frames and pinned archived PNGs outrank legacy code. Team A reviews/integrates; Team B builds desktop and shared foundations; Team C builds mobile/tablet. No new backend or legacy UI work. Existing merge gates remain intact.
+
 ## Source-of-truth order
 
 1. Merged code and migrations on `main`.

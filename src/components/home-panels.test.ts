@@ -33,4 +33,17 @@ describe("desktop home panels", () => {
     expect(text(html(HomePriceCalendar, trip))).toContain("Sample data");
     expect(text(html(HomeTripSummary, trip))).toMatch(/from \$412\s+\(sample data\)/);
   });
+
+  it("deal feed is a compact table: every row keeps its data-kind badge, and price coverage is always stated", () => {
+    const mk = (id: string, extra: Partial<Deal> = {}) => ({ id, provider: "demo", providerName: "Demo data", dataKind: "sample", origin: "JFK", destination: "LIS", departDate: "2027-01-03", returnDate: "2027-01-10", priceTotal: 412, currency: "USD", adults: 2, cabin: "economy", stops: 0, durationMinutes: 435, fetchedAt: "2027-01-01T00:00:00Z", bookingUrl: "https://example.com", bookingLabel: "x", ...extra }) as Deal;
+    const trip = (deals: Deal[]): FeaturedTrip => ({ ...base, sample: { deals, days: [], currency: "USD" } });
+    const uniform = text(html(HomeDealFeed, trip([mk("a"), mk("b", { stops: 1 })])));
+    expect(uniform).toMatch(/Flight\s+Departs\s+Arrives\s+Fare/);
+    expect(uniform.match(/Sample data/g)!.length).toBe(3); // header badge + one per row
+    expect(uniform).toContain("Fares are the price total · coverage unknown · 2 travellers.");
+    // Mixed coverage: no shared footnote, each row says what its price covers.
+    const mixed = text(html(HomeDealFeed, trip([mk("a"), mk("b", { adults: 1 })])));
+    expect(mixed).not.toContain("Fares are the");
+    expect(mixed.match(/price total · coverage unknown/g)!.length).toBeGreaterThanOrEqual(4); // visible + sr-only heading per row
+  });
 });

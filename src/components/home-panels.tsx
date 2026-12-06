@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { CalendarDay, FeaturedTrip } from "@/lib/home/featured";
-import { FareRow } from "./fare-row";
+import type { Deal } from "@/lib/types";
+import { DataKindBadge, Freshness, priceLabel, stopsLabel } from "./deal-card";
+import { Endpoint, StopsLine } from "./fare-row";
 import { Icon } from "./icons";
 import { PLANE_PATH } from "./logo";
 import { Badge } from "./ui";
@@ -71,9 +73,52 @@ export function HomeRouteCard({ trip }: { trip: FeaturedTrip }) {
   );
 }
 
+/** Feed columns (Figma 2:2 deal feed, ~514px inner width at 1440): Flight, Departs, stops line, Arrives, Fare. */
+const feedCols = "grid grid-cols-[minmax(0,1.6fr)_4.25rem_minmax(3.5rem,0.9fr)_4.25rem_6rem] items-center gap-x-2 min-[90rem]:gap-x-3";
+
+/** One compact table row of the home deal feed. The data-kind badge stays on every row; coverage is in the footnote or on the row. */
+function FeedRow({ deal, showCoverage }: { deal: Deal; showCoverage: boolean }) {
+  const flight = deal.flightNumbers?.[0];
+  const code = flight?.split(" ")[0] ?? deal.carrier?.slice(0, 2).toUpperCase();
+  return (
+    <article className={`${feedCols} py-2.5`}>
+      <h3 className="sr-only">
+        {deal.carrier ? `${deal.carrier}, ` : ""}
+        {deal.origin} to {deal.destination}, {formatDate(deal.departDate)}
+        {deal.returnDate ? ` to ${formatDate(deal.returnDate)}` : ", one-way"}, {stopsLabel(deal.stops)}, {priceLabel(deal)}
+      </h3>
+      <div className="flex min-w-0 items-center gap-2 min-[90rem]:gap-3">
+        {code && (
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-soft font-display text-xs font-bold italic text-accent-strong ring-1 ring-line">
+            {code}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="line-clamp-2 text-body font-medium leading-tight break-words text-ink">{deal.carrier ?? code ?? "Airline not stated"}</p>
+          {flight && <p className="truncate text-label text-muted">{flight}</p>}
+        </div>
+      </div>
+      <Endpoint time={deal.departTime} airport={deal.origin} align="left" />
+      <StopsLine deal={deal} />
+      <Endpoint time={deal.arriveTime} airport={deal.destination} dayOffset={deal.arriveDayOffset} align="right" />
+      <div className="grid justify-items-end gap-1 text-right">
+        <p className="font-display text-xl font-bold leading-6 tracking-tight text-ink">
+          {deal.priceIsEstimate && deal.provider !== "serpapi" && <span className="text-base font-medium text-muted">≈</span>}
+          {formatMoney(deal.priceTotal, deal.currency)}
+        </p>
+        <DataKindBadge deal={deal} short />
+        {showCoverage && <p className="text-[11px] leading-3 text-muted">{priceLabel(deal)}</p>}
+      </div>
+    </article>
+  );
+}
+
 export function HomeDealFeed({ trip }: { trip: FeaturedTrip }) {
   const deals = trip.sample?.deals.slice(0, 4) ?? [];
   const href = `/search?${trip.query}`;
+  // One footnote states what the prices cover when every row agrees; otherwise each row carries its own label.
+  const labels = new Set(deals.map((d) => `${priceLabel(d)} · ${d.adults} ${d.adults > 1 ? "travellers" : "traveller"}`));
+  const uniform = labels.size === 1 ? [...labels][0] : null;
   return (
     <section aria-labelledby="home-feed-title" className={panel}>
       <div className="flex items-center justify-between gap-3">
@@ -86,16 +131,24 @@ export function HomeDealFeed({ trip }: { trip: FeaturedTrip }) {
       </div>
       {deals.length ? (
         <>
-          <p className="mb-3 text-label text-muted">
-            Cheapest sample fares for {trip.from.city} to {trip.to.city}. Demo data, not real prices.
-          </p>
-          <ul className="grid gap-2">
+          <div aria-hidden className={`${feedCols} border-b border-line pb-2 text-label text-muted`}>
+            <span>Flight</span>
+            <span>Departs</span>
+            <span />
+            <span className="text-right">Arrives</span>
+            <span className="text-right">Fare</span>
+          </div>
+          <ul className="divide-y divide-line">
             {deals.map((deal) => (
               <li key={deal.id}>
-                <FareRow deal={deal} />
+                <FeedRow deal={deal} showCoverage={!uniform} />
               </li>
             ))}
           </ul>
+          <p className="mt-1 border-t border-line pt-3 text-xs text-muted">
+            {uniform && <>Fares are the {uniform}. </>}
+            Cheapest sample fares for {trip.from.city} to {trip.to.city}: demo data, not real prices. <Freshness deal={deals[0]} />.
+          </p>
         </>
       ) : (
         <div className="mt-3 grid justify-items-start gap-3 rounded-control border border-dashed border-line p-5">

@@ -5,22 +5,26 @@ import { connectionProtectionLabel, connectionProtectionOf, isCurrentQuote, pric
 import type { Deal } from "@/lib/types";
 import { Badge } from "./ui";
 
-export function DataKindBadge({ deal }: { deal: Deal }) {
+/**
+ * What kind of price this is. `short` gives the compact wording of the Concept C deal feed (Figma 2:2: "Live offer",
+ * "Cached price"); the meaning is unchanged and the full wording stays in the tooltip.
+ */
+export function DataKindBadge({ deal, short = false }: { deal: Deal; short?: boolean }) {
   switch (deal.dataKind) {
     case "live":
       if (!isCurrentQuote(deal))
-        return <Badge tone="amber" title="The source returned a fare lead without confirming this amount as a current quote">Unverified price lead</Badge>;
+        return <Badge tone="amber" title="The source returned a fare lead without confirming this amount as a current quote">{short ? "Unverified lead" : "Unverified price lead"}</Badge>;
       return isStale(deal.fetchedAt) ? (
-        <Badge tone="amber" title="Airline prices change constantly">Stale: re-check price</Badge>
+        <Badge tone="amber" title="Airline prices change constantly">{short ? "Stale price" : "Stale: re-check price"}</Badge>
       ) : (
         <Badge tone="green" title="Bookable offer returned by the supplier">Live offer</Badge>
       );
     case "test":
-      return <Badge tone="amber" title="Provider sandbox. Prices and schedules are not real">Sandbox, not a real price</Badge>;
+      return <Badge tone="amber" title="Provider sandbox. Prices and schedules are not real">{short ? "Sandbox price" : "Sandbox, not a real price"}</Badge>;
     case "cached":
-      return <Badge tone="blue" title="Price seen earlier by the provider, not a live quote">Cached price, may have changed</Badge>;
+      return <Badge tone="blue" title="Price seen earlier by the provider, not a live quote. It may have changed">{short ? "Cached price" : "Cached price, may have changed"}</Badge>;
     case "sample":
-      return <Badge tone="red" title="Demo mode: generated sample data">Sample data, not a real fare</Badge>;
+      return <Badge tone="red" title="Demo mode: generated sample data, not a real fare">{short ? "Sample data" : "Sample data, not a real fare"}</Badge>;
   }
 }
 

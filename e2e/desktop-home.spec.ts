@@ -22,10 +22,14 @@ test.describe("desktop home composition", () => {
     await page.setViewportSize({ width: 1440, height: 1024 });
     await page.goto("/");
     const feed = page.locator("section", { has: page.getByRole("heading", { name: /Deal feed/ }) });
-    await expect(feed.getByText("Sample data", { exact: true })).toBeVisible();
+    await expect(feed.locator("#home-feed-title").getByText("Sample data", { exact: true })).toBeVisible();
     const rows = feed.locator("article");
     expect(await rows.count()).toBeGreaterThan(0);
-    for (const row of await rows.all()) await expect(row).toContainText(/sample/i);
+    for (const row of await rows.all()) {
+      await expect(row).toContainText(/sample/i);
+      // Compact table rows like the frame's feed (about 66px there), not stacked cards.
+      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(76);
+    }
     const cal = page.locator("section", { has: page.getByRole("heading", { name: "Price calendar" }) });
     await expect(cal.getByText("Sample data", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Search this trip/ })).toHaveAttribute("href", /origin=NYC&to=LIS/);

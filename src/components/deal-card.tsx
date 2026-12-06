@@ -33,7 +33,7 @@ function PriceCoverageBadge({ deal }: { deal: Deal }) {
   return <Badge tone="amber" title="The source did not state which charges or baggage the displayed amount includes">Price coverage unknown</Badge>;
 }
 
-function ConnectionProtectionBadge({ deal }: { deal: Deal }) {
+export function ConnectionProtectionBadge({ deal }: { deal: Deal }) {
   const label = connectionProtectionLabel(deal);
   if (!label) return null;
   const state = connectionProtectionOf(deal);
@@ -78,7 +78,7 @@ export function priceLabel(deal: Deal): string {
   return "price total · coverage unknown";
 }
 
-const stopsLabel = (n: number) => (n === 0 ? "Nonstop" : `${n} stop${n > 1 ? "s" : ""}`);
+export const stopsLabel = (n: number) => (n === 0 ? "Nonstop" : `${n} stop${n > 1 ? "s" : ""}`);
 
 /** Boarding-pass style outbound: times over airports, with duration and stops on the line between. */
 function Itinerary({ deal }: { deal: Deal }) {
@@ -126,7 +126,7 @@ function Itinerary({ deal }: { deal: Deal }) {
 }
 
 /** Airline monogram from the first flight number (no airline logos: those are trademarks). */
-function AirlineMark({ deal }: { deal: Deal }) {
+export function AirlineMark({ deal }: { deal: Deal }) {
   const code = deal.flightNumbers?.[0]?.split(" ")[0] ?? deal.carrier?.slice(0, 2).toUpperCase();
   if (!code) return null;
   return (

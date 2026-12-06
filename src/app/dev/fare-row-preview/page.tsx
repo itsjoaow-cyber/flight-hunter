@@ -52,6 +52,19 @@ export default async function FareRowPreview() {
           ))}
         </ul>
       </section>
+      <section aria-labelledby="feed-516" className="w-fit min-w-0 max-w-full rounded-panel border border-line bg-surface p-5">
+        <div className="mb-3 flex items-baseline justify-between gap-4">
+          <h2 id="feed-516" className="text-title">Desktop feed at Figma width</h2>
+          <span className="text-label text-muted">516px rows, Deal feed 2:2</span>
+        </div>
+        <ul className="grid w-[516px] max-w-full gap-2" data-figma-feed>
+          {rows.map((r) => (
+            <li key={r.deal.id} aria-label={`${r.label} (516px feed)`}>
+              <FareRow deal={r.deal} selected={r.selected} href="#" />
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

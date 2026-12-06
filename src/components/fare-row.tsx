@@ -56,7 +56,7 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
   return (
     <article
       aria-current={selected || undefined}
-      className={`rounded-control border px-4 py-3 transition-colors hover:border-line-strong ${
+      className={`@container rounded-control border px-4 py-3 transition-colors hover:border-line-strong ${
         selected ? "border-accent/50 bg-raised shadow-[inset_3px_0_0_var(--accent)]" : "border-line bg-surface"
       }`}
     >
@@ -66,23 +66,26 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
         {deal.returnDate ? ` to ${formatDate(deal.returnDate)}` : ", one-way"}, {stopsLabel(deal.stops)}
       </h3>
 
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(9rem,1.2fr)_4.5rem_minmax(5rem,1fr)_4.5rem_minmax(9rem,13rem)]">
-        <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 md:col-span-1">
-          <AirlineMark deal={deal} />
-          {flight && <span className="shrink-0 text-label text-muted md:hidden">{flight}</span>}
+      <div
+        data-fare-row-grid
+        className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 @md:grid-cols-[minmax(0,1.4fr)_auto_minmax(3.5rem,0.8fr)_auto_minmax(6.5rem,7.5rem)] @md:gap-x-3 @3xl:grid-cols-[minmax(9rem,1.2fr)_4.5rem_minmax(5rem,1fr)_4.5rem_minmax(9rem,13rem)] @3xl:gap-x-4"
+      >
+        <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 @md:col-span-1">
+          <AirlineMark deal={deal} wrap />
+          {flight && <span className="shrink-0 text-label text-muted @md:hidden">{flight}</span>}
         </div>
 
-        <div className="col-span-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 md:contents">
+        <div className="col-span-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 @md:contents">
           <Endpoint time={deal.departTime} airport={deal.origin} align="left" />
           <StopsLine deal={deal} />
           <Endpoint time={deal.arriveTime} airport={deal.destination} dayOffset={deal.arriveDayOffset} align="right" />
         </div>
 
-        <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 md:col-span-1 md:block md:text-right">
-          <div className="shrink-0 md:hidden">
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 @md:col-span-1 @md:block @md:text-right">
+          <div className="shrink-0 @md:hidden">
             <DataKindBadge deal={deal} />
           </div>
-          <div className="ml-auto min-w-[11rem] text-right">
+          <div className="ml-auto min-w-[11rem] text-right @md:min-w-0">
             <p className="font-display text-xl font-bold tracking-tight text-ink">
               {deal.priceIsEstimate && deal.provider !== "serpapi" && <span className="text-base font-medium text-muted">≈</span>}
               {formatMoney(deal.priceTotal, deal.currency)}
@@ -91,14 +94,14 @@ export function FareRow({ deal, href, aside, footer, selected = false }: { deal:
               {priceLabel(deal)} · {deal.adults} {deal.adults > 1 ? "travellers" : "traveller"}
             </p>
           </div>
-          <div className="mt-1 hidden md:block">
+          <div className="mt-1 hidden @md:block">
             <DataKindBadge deal={deal} />
           </div>
         </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line pt-2 text-xs text-muted">
-        {flight && <span className="hidden md:inline">{deal.flightNumbers?.join(" · ")}</span>}
+        {flight && <span className="hidden @md:inline">{deal.flightNumbers?.join(" · ")}</span>}
         <span>
           {formatDate(deal.departDate)}
           {deal.returnDate ? ` – ${formatDate(deal.returnDate)} · round trip` : " · one-way"}

@@ -126,13 +126,14 @@ function Itinerary({ deal }: { deal: Deal }) {
 }
 
 /** Airline monogram from the first flight number (no airline logos: those are trademarks). */
-export function AirlineMark({ deal }: { deal: Deal }) {
+/** `wrap` lets a long carrier name break onto two lines instead of truncating (narrow fare-row columns). */
+export function AirlineMark({ deal, wrap = false }: { deal: Deal; wrap?: boolean }) {
   const code = deal.flightNumbers?.[0]?.split(" ")[0] ?? deal.carrier?.slice(0, 2).toUpperCase();
   if (!code) return null;
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-soft font-display text-sm font-bold italic text-accent-strong ring-1 ring-line">{code}</span>
-      <span className="truncate text-sm font-semibold">{deal.carrier ?? code}</span>
+      <span className={`text-sm font-semibold ${wrap ? "line-clamp-2 leading-tight" : "truncate"}`}>{deal.carrier ?? code}</span>
     </div>
   );
 }

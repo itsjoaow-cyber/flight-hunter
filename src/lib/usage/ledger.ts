@@ -27,6 +27,9 @@ export interface UsageEvent {
 
 const SECRET_PARAM = /^(api_?key|key|token|access_token|secret|password|signature)$/i;
 
+/** True for query params that carry credentials (api_key, token, ...). */
+export const isCredentialParam = (name: string) => SECRET_PARAM.test(name);
+
 /** Removes credential query params so a URL is safe to log, display, or use as a dedupe key. */
 export function stripCredentials(raw: string): string {
   try {
@@ -57,7 +60,17 @@ export function redactForLog(raw: string): string {
 /** Supplier ids inside a path (Duffel "/air/offers/off_123") become a placeholder, so logs and per-kind counts don't carry them. */
 export const redactPath = (p: string) => p.replace(/\/(off|orq|ord|sea)_[A-Za-z0-9_-]+/g, "/$1_[redacted]");
 
-const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = { serpapi: { daily: 20, monthly: 230 } };
+/**
+ * Conservative ceilings so no configured provider is ever unbounded. SerpApi: the free plan (250/month).
+ * Duffel: searching is free up to a search-to-book ratio, then billed; up to 6 requests per uncached search, so 150/day
+ * is about 25 uncached searches. Travelpayouts: free cached-price API; up to 8 requests per search, so 400/day is about 50.
+ * Override with <PROVIDER>_DAILY_BUDGET / <PROVIDER>_MONTHLY_BUDGET.
+ */
+const DEFAULT_BUDGETS: Record<string, { daily?: number; monthly?: number }> = {
+  serpapi: { daily: 20, monthly: 230 },
+  duffel: { daily: 150, monthly: 3000 },
+  travelpayouts: { daily: 400, monthly: 8000 },
+};
 
 function envLimit(name: string, fallback?: number): number | undefined {
   const v = process.env[name];
@@ -66,7 +79,7 @@ function envLimit(name: string, fallback?: number): number | undefined {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
 }
 
-/** `<PROVIDER>_DAILY_BUDGET` / `<PROVIDER>_MONTHLY_BUDGET`; undefined means unlimited. */
+/** `<PROVIDER>_DAILY_BUDGET` / `<PROVIDER>_MONTHLY_BUDGET`, else the default; undefined means unlimited (no default and no env). */
 export function budgetFor(provider: string): { daily?: number; monthly?: number } {
   const p = provider.toUpperCase();
   const d = DEFAULT_BUDGETS[provider] ?? {};

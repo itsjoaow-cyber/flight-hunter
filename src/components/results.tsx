@@ -145,7 +145,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
       />
 
       {top && (
-        <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr] lg:items-start">
+        <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr] lg:items-start xl:grid-cols-1 2xl:grid-cols-[1.4fr_1fr]">
           <PriceCalendar deals={topDeals} kind={top.dataKind} currency={top.currency} selected={day} onSelect={setDay} />
           <AirportCompare deals={topDeals} kind={top.dataKind} currency={top.currency} selected={route} onSelect={setRoute} />
         </div>
@@ -231,7 +231,8 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
               {DATA_KIND_HEADING[group.dataKind]} · {group.currency} · {PRICE_COVERAGE_LABEL[group.priceCoverage]}
               {shown.length > 1 && <span className="font-normal"> ({group.items.length}, compared only with each other)</span>}
             </h2>
-            <ul className="grid gap-3 lg:grid-cols-2">
+            {/* Single column in the narrower centre panel of the xl three-panel shell. */}
+            <ul className="grid gap-3 lg:grid-cols-2 xl:grid-cols-1">
               {group.items.map(({ deal, token, twin, onlyIn }, i) => (
                 <li key={deal.id}>
                   <DealCard

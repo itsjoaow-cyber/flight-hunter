@@ -18,7 +18,7 @@ test.describe("search", () => {
     const first = page.getByRole("listbox").getByRole("option").first();
     await expect(first).toContainText("New York — All airports");
     await from.press("Enter");
-    await expect(page.getByRole("button", { name: /From: New York — All airports, NYC/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /From: NYC New York — All airports/ })).toBeVisible();
   });
 
   test("exact search shows labelled sample fares from the metro's real airports", async ({ page }) => {
@@ -28,6 +28,22 @@ test.describe("search", () => {
     const cards = page.locator("article");
     await expect(cards.first()).toBeVisible();
     await expect(cards.first()).toContainText(/JFK|LGA|EWR/); // an actual airport, never the metro code
+  });
+
+  test("desktop search panel keeps a long metro destination inside the panel", async ({ page }) => {
+    // Desktop Chrome is 1280px, so the search form is the 20rem left panel of the Concept C shell (#117).
+    await page.goto(exactSearch({ to: "PAR" }));
+    await expect(page.getByRole("button", { name: /Destination 1: PAR Paris/ })).toBeVisible();
+    const overflowing = await page.evaluate(() => {
+      const form = document.querySelector("form")!.getBoundingClientRect();
+      return [...document.querySelectorAll("form *")]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.right > form.right + 1;
+        })
+        .map((el) => el.outerHTML.slice(0, 80));
+    });
+    expect(overflowing).toEqual([]);
   });
 
   test("find cheaper dates: a batch fills cells and the count moves on", async ({ page }) => {

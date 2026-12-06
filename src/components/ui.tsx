@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 const base = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
 export const btn = {
-  // Electric cyan with midnight text (about 9:1 contrast).
-  primary: `${base} min-h-11 bg-accent px-5 py-2.5 text-on-accent shadow-md shadow-accent/25 hover:brightness-110`,
+  // Concept C primary CTA: white pill with midnight text (about 18:1). Cyan stays for focus and selection.
+  primary: `${base} min-h-11 bg-cta px-5 py-2.5 text-on-cta shadow-md shadow-black/30 hover:bg-accent-strong`,
   secondary: `${base} min-h-11 border border-line bg-surface px-4 py-2 font-medium text-ink hover:border-muted/50 hover:bg-soft`,
   ghost: `${base} min-h-11 px-2.5 py-2 font-medium text-muted hover:bg-soft hover:text-ink sm:px-3`,
   danger: `${base} min-h-11 px-3 py-2 font-medium text-danger hover:bg-red-950`,

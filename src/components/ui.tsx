@@ -5,10 +5,10 @@ const base = "inline-flex items-center justify-center gap-2 whitespace-nowrap ro
 
 export const btn = {
   // Electric cyan with midnight text (about 9:1 contrast).
-  primary: `${base} min-h-11 bg-accent px-5 py-2.5 text-[#021022] shadow-md shadow-accent/25 hover:brightness-110`,
+  primary: `${base} min-h-11 bg-accent px-5 py-2.5 text-on-accent shadow-md shadow-accent/25 hover:brightness-110`,
   secondary: `${base} min-h-11 border border-line bg-surface px-4 py-2 font-medium text-ink hover:border-muted/50 hover:bg-soft`,
   ghost: `${base} min-h-11 px-2.5 py-2 font-medium text-muted hover:bg-soft hover:text-ink sm:px-3`,
-  danger: `${base} min-h-11 px-3 py-2 font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950`,
+  danger: `${base} min-h-11 px-3 py-2 font-medium text-danger hover:bg-red-950`,
 };
 
 export const input =
@@ -28,6 +28,8 @@ const tones = {
   amber: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
   blue: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
   red: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+  // Concept C warm accent: only for verified savings (annotateNotable). Never for status or promotion.
+  saving: "border border-saving-line bg-saving-soft text-saving",
 };
 export function Badge({ children, tone = "neutral", title }: { children: ReactNode; tone?: keyof typeof tones; title?: string }) {
   return (

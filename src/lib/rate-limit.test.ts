@@ -56,6 +56,8 @@ describe("sharedKey", () => {
 
 describe("rateLimit (shared store)", () => {
   it("uses the database count and reset time when the shared store answers", async () => {
+    // Fixed secret: the stored key is then exactly predictable instead of depending on a random per-process secret.
+    vi.stubEnv("APP_SECRET", SECRET);
     const { client, calls } = fakeClient([
       { data: [{ hits: 3, retry_after_ms: 40_000 }], error: null },
       { data: [{ hits: 4, retry_after_ms: 39_001 }], error: null },
@@ -65,8 +67,20 @@ describe("rateLimit (shared store)", () => {
     expect(calls).toHaveLength(2);
     expect(calls[0].fn).toBe("rate_limit_hit");
     expect(calls[0].args.p_window_ms).toBe(60_000);
-    expect(String(calls[0].args.p_key)).toMatch(/^alert:/);
-    expect(String(calls[0].args.p_key)).not.toContain("u1");
+    expect(calls[0].args.p_key).toBe(sharedKey("alert:u1", SECRET));
+    expect(String(calls[0].args.p_key).split(":")).toEqual(["alert", expect.not.stringMatching(/^u1$/)]);
+  });
+
+  it("stores no raw identity segment even when the HMAC happens to contain the id's characters", async () => {
+    // This secret makes the base64url HMAC contain "u1": the old substring check failed on it (about 1.5% of random secrets).
+    const COLLIDING = "collide-000000000000000000000054";
+    vi.stubEnv("APP_SECRET", COLLIDING);
+    const { client, calls } = fakeClient([{ data: [{ hits: 1, retry_after_ms: 60_000 }], error: null }]);
+    await rateLimit("alert:u1", 3, 60_000, { client });
+    const stored = String(calls[0].args.p_key);
+    expect(stored).toBe(sharedKey("alert:u1", COLLIDING));
+    expect(stored.split(":")).toHaveLength(2);
+    expect(stored.split(":")).not.toContain("u1");
   });
 
   it("another instance's hits count: a fresh process sees the shared total, not its own zero", async () => {

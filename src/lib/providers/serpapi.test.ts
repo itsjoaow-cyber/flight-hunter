@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deal, SearchInput } from "@/lib/types";
 import { resetUsageLedger } from "@/lib/usage/ledger";
-import { mapExploreDestinations, BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, serpapiProvider } from "./serpapi";
+import { mapExploreDestinations, BOOKING_HANDOFF_TTL_MS, GOOGLE_BOOKING_URL, checkSerpBooking, handoffToken, listSerpReturns, mapSerpItinerary, parsePriceInsights, serpapiProvider } from "./serpapi";
 
 // Shapes recorded from a real NYC→AUA response on 2026-12-01 (tokens shortened).
 const seg = (flight: string, from: string, to: string, dep: string, arr: string) => ({
@@ -212,5 +212,48 @@ describe("mapExploreDestinations", () => {
       { name: "Over budget", destination_airport: { code: "LHR" }, start_date: "2027-03-06", end_date: "2027-03-08", flight_price: 2000 },
     ], { ...input, maxPrice: 1000 }, new Date("2026-12-01"));
     expect(leads.map((l) => [l.destination, l.price, l.departDate, l.returnDate])).toEqual([["LAX", 540, "2027-03-13", "2027-03-15"]]);
+  });
+});
+
+// Shape per SerpApi's Google Flights API docs (https://serpapi.com/google-flights-api, "Price insights").
+const insightsRaw = { lowest_price: 500, price_level: "low", typical_price_range: [620, 900], price_history: [[1733011200, 640], [1733097600, 610]] };
+
+describe("SerpApi price insights", () => {
+  it("parses Google's price level and typical range, and drops price history", () => {
+    expect(parsePriceInsights(insightsRaw, "USD")).toEqual({ source: "google_flights", priceLevel: "low", lowestPrice: 500, typicalRange: [620, 900], currency: "USD" });
+    expect(parsePriceInsights({ price_level: "High" }, "EUR")).toEqual({ source: "google_flights", priceLevel: "high", currency: "EUR" });
+  });
+
+  it("ignores missing or malformed insights instead of failing the search", () => {
+    expect(parsePriceInsights(undefined, "USD")).toBeUndefined();
+    expect(parsePriceInsights(null, "USD")).toBeUndefined();
+    expect(parsePriceInsights("low", "USD")).toBeUndefined();
+    expect(parsePriceInsights({ price_history: [[1, 2]] }, "USD")).toBeUndefined();
+    expect(parsePriceInsights({ price_level: "cheap", typical_price_range: [900, 620] }, "USD")).toBeUndefined();
+    expect(parsePriceInsights({ price_level: "typical", typical_price_range: ["620", 900], lowest_price: -1 }, "USD"))
+      .toEqual({ source: "google_flights", priceLevel: "typical", currency: "USD" });
+    expect(parsePriceInsights({ typical_price_range: [620, 900, 1000] }, "USD")).toBeUndefined();
+  });
+
+  it("attaches insights from the same search response with no extra request", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const oneWay = { ...input, oneWay: true, returnDate: undefined };
+    const body = { search_parameters: { currency: "USD" }, best_flights: [{ flights: [out], price: 500, booking_token: "booking_tok_500" }] };
+    const plain = stubSerp(body);
+    await serpapiProvider.search(oneWay, AbortSignal.timeout(1000));
+    resetUsageLedger();
+    const calls = stubSerp({ ...body, price_insights: insightsRaw });
+    const deals = await serpapiProvider.search(oneWay, AbortSignal.timeout(1000));
+    expect(calls).toHaveLength(plain.length);
+    expect(calls).toHaveLength(1);
+    expect(deals[0].priceInsights).toEqual({ source: "google_flights", priceLevel: "low", lowestPrice: 500, typicalRange: [620, 900], currency: "USD" });
+  });
+
+  it("labels insights with the currency SerpApi actually answered in", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "test-key");
+    const oneWay = { ...input, oneWay: true, returnDate: undefined };
+    stubSerp({ search_parameters: { currency: "EUR" }, price_insights: insightsRaw, best_flights: [{ flights: [out], price: 500, booking_token: "booking_tok_500" }] });
+    const deals = await serpapiProvider.search(oneWay, AbortSignal.timeout(1000));
+    expect(deals[0].priceInsights?.currency).toBe("EUR");
   });
 });

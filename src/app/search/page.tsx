@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { after } from "next/server";
 import { createAlert, saveSearch } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
-import { PriceInsight } from "@/components/price-insight";
+import { PriceInsight, withoutPriceInsights } from "@/components/price-insight";
 import { SearchCoverage } from "@/components/provider-status";
 import { Results } from "@/components/results";
 import { SearchForm } from "@/components/search-form";
@@ -99,7 +99,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const exploreError = explored && "error" in explored ? explored.error : null;
   const pairing = outcome && outcomeB ? pairMarkets(outcome.deals, outcomeB.deals) : null;
   // Signed so the save action can trust what it stores (no fabricated fares).
-  const sign = (deal: (typeof outcome & {})["deals"][number]) => signToken("deal", JSON.stringify(deal));
+  const sign = (deal: (typeof outcome & {})["deals"][number]) => signToken("deal", JSON.stringify(withoutPriceInsights(deal)));
   const items = [
     ...(outcome?.deals.map((deal) => {
       const twin = pairing?.twins.get(deal);

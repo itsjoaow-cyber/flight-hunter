@@ -22,9 +22,9 @@ Before any design work read [the master reference manifest](docs/design/CONCEPT-
 Merged on `main`. These are protections: keep them, and never weaken or bypass them.
 - **Supabase failures fail secure.** Any auth or database error means signed out, never demo mode or another user's data (`src/proxy.ts`, `src/lib/auth/session.ts`).
 - **`/api/health`.** The public response is `{status}` only. Detailed output needs `HEALTH_TOKEN`. It never calls a provider.
-- **Provider safety.** Every provider has a default budget that can be changed: SerpApi 20/day and 230/month, Duffel 150 and 3000, Travelpayouts 400 and 8000. A provider that returns HTTP 401 is paused for `PROVIDER_AUTH_PAUSE_MINUTES`. Each provider runs only with its own credential: there is never a silent switch to another paid provider or to demo data.
+- **Provider safety.** Each real provider has a default budget that can be changed: SerpApi 20/day and 230/month, Duffel 150 and 3000, Travelpayouts 400 and 8000. A provider that returns HTTP 401 is paused for `PROVIDER_AUTH_PAUSE_MINUTES`. Each provider runs only with its own credential: there is never a silent switch to another paid provider or to demo data.
 - **Search caps.** `SEARCH_VISITOR_DAILY_LIMIT` and `SEARCH_SITE_HOURLY_LIMIT` apply when SerpApi is configured.
-- **Operations.** See [`docs/RUNBOOK.md`](docs/RUNBOOK.md). RLS pgTAP tests run in `.github/workflows/rls.yml` (40/40 passing).
+- **Operations.** See [`docs/RUNBOOK.md`](docs/RUNBOOK.md). RLS pgTAP tests run in `.github/workflows/rls.yml`; evidence is in `HANDOFF.md`.
 - **Needs the owner.** Phase 2 (accounts, secrets, hosting, deployment) and any paid calls or billing need explicit owner approval.
 
 ## Engineering memory entrypoint

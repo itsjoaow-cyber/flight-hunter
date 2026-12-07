@@ -1,7 +1,7 @@
 import type { DiscoveryConfig } from "./config";
-import type { Candidate, DealUpsert, HistorySnapshot, Snapshot, VerifyOutcome } from "./model";
+import type { CachedRefresh, Candidate, DealUpsert, ExistingDeal, HistorySnapshot, Snapshot, VerifyOutcome } from "./model";
 import { planRequests } from "./plan";
-import { buildDealRow } from "./publish";
+import { planDealWrite } from "./publish";
 import { scoreCandidates } from "./score";
 import { parseTpResponse, tpUrl } from "./snapshots";
 import { matchLive, serpParams, verifyOutcome } from "./verify";
@@ -23,9 +23,11 @@ export interface DiscoveryDeps {
   /** Stored snapshots for these routes fetched at or after `since`. */
   loadHistory(routes: { origin: string; destination: string }[], since: Date): Promise<HistorySnapshot[]>;
   saveSnapshots(rows: Snapshot[]): Promise<void>;
-  /** first_seen_at of existing deals by scope_key. */
-  firstSeen(keys: string[]): Promise<Map<string, Date>>;
+  /** Stored deals by scope_key (first seen time and status). */
+  existingDeals(keys: string[]): Promise<Map<string, ExistingDeal>>;
   upsertDeals(rows: DealUpsert[]): Promise<void>;
+  /** Updates only the given cached-side columns of existing deals (matched by scope_key). */
+  refreshCached(rows: CachedRefresh[]): Promise<void>;
   /** Marks deals whose expires_at has passed as expired and unpublished. */
   expireDeals(now: Date): Promise<void>;
   pruneSnapshots(before: Date): Promise<void>;
@@ -44,16 +46,18 @@ export interface RunSummary {
 }
 
 /** Budget refusals come back as rate_limited, a rejected credential as auth (see providerFetch). */
-function errorKind(e: unknown): "budget" | "auth" | "other" {
+function errorKind(e: unknown): "budget" | "auth" | "unavailable" | "other" {
   const kind = (e as { kind?: unknown } | null)?.kind;
   if (kind === "rate_limited") return "budget";
   if (kind === "auth") return "auth";
+  if (kind === "timeout" || kind === "unavailable") return "unavailable";
   return "other";
 }
 
 /**
  * One discovery run: expire → generate (cached) → score → verify (live, capped) → publish → prune.
- * Stops a step at the first budget refusal or rejected credential and reports why; never retries inside a run.
+ * Generation stops at the first budget refusal or rejected credential; verification stops at any failure (budget,
+ * credential, timeout, unavailable, anything else). The reason is reported; nothing is retried inside a run.
  */
 export async function runDiscovery(deps: DiscoveryDeps, ctx: { cfg: DiscoveryConfig; now: Date; runId: string; allowCached: boolean; marker?: string; clock?: () => Date }): Promise<RunSummary> {
   const { cfg, now, runId } = ctx;
@@ -110,28 +114,30 @@ export async function runDiscovery(deps: DiscoveryDeps, ctx: { cfg: DiscoveryCon
       outcomes.set(c, outcome);
       if (outcome.kind === "verified") summary.verified++;
     } catch (e) {
+      // Any failure stops verification for the rest of the run (design §3.4); candidates left stay unverified.
       const kind = errorKind(e);
       outcomes.set(c, { kind: "unverified" });
+      stopped = true;
       if (kind === "budget") {
         summary.reason ??= "budget_verify";
-        stopped = true;
         continue;
       }
       summary.serpRequests++;
       summary.failures++;
-      if (kind === "auth") {
-        summary.reason ??= "provider_auth";
-        stopped = true;
-      }
+      summary.reason ??= kind === "auth" ? "provider_auth" : "verify_unavailable";
     }
   }
 
   // Publish.
   if (candidates.length) {
-    const seen = await deps.firstSeen(candidates.map((c) => c.dealKey));
-    const rows = candidates.map((c) => buildDealRow(c, outcomes.get(c)!, { now, firstSeenAt: seen.get(c.dealKey), runId, allowCached: ctx.allowCached }));
-    await deps.upsertDeals(rows);
-    summary.published = rows.filter((r) => r.published).length;
+    const existing = await deps.existingDeals(candidates.map((c) => c.dealKey));
+    const writes = candidates.map((c) => planDealWrite(c, outcomes.get(c)!, { now, existing: existing.get(c.dealKey), runId, allowCached: ctx.allowCached }));
+    const upserts = writes.flatMap((w) => (w.kind === "upsert" ? [w.row] : []));
+    const refreshes = writes.flatMap((w) => (w.kind === "refresh" ? [w.row] : []));
+    if (upserts.length) await deps.upsertDeals(upserts);
+    if (refreshes.length) await deps.refreshCached(refreshes);
+    // A refreshed verified deal stays published.
+    summary.published = upserts.filter((r) => r.published).length + refreshes.length;
   }
 
   await deps.pruneSnapshots(new Date(now.getTime() - SNAPSHOT_RETENTION_DAYS * DAY));

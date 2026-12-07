@@ -73,6 +73,23 @@ export type VerifyOutcome =
   | { kind: "not_found" }
   | { kind: "unverified" };
 
+/** What a run needs to know about a deal it has stored before. */
+export interface ExistingDeal {
+  firstSeenAt: Date;
+  status: "cached" | "verified" | "stale" | "expired";
+}
+
+/**
+ * A cached-side refresh of an existing verified deal that this run could not recheck (no verification budget, cap
+ * reached, or verification stopped). Live columns, status and `published` are left as they are, so the card shows
+ * "Last verified X h ago" rather than being downgraded to cached.
+ */
+export type CachedRefresh = Pick<
+  DealUpsert,
+  "scope_key" | "cached_price" | "cached_fetched_at" | "cached_price_coverage" | "cached_booking_url" | "carrier" |
+  "history_points" | "history_days" | "history_median" | "cached_percent_below" | "updated_at" | "expires_at" | "run_id"
+>;
+
 /** The row the engine upserts into `discovery_deals` (snake_case, as stored). */
 export interface DealUpsert {
   scope_key: string;

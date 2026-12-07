@@ -113,6 +113,8 @@ describe("Travelpayouts snapshots", () => {
       row({ link: "https://evil.example/x" }),
       row({ price: 0 }),
       row({ return_at: undefined }),
+      row({ transfers: undefined }), // a missing field is not evidence of nonstop
+      row({ return_transfers: undefined }),
     ];
     expect(parseTpResponse({ currency: "usd", data: bad }, ctx).snapshots).toEqual([]);
   });
@@ -284,13 +286,22 @@ describe("runDiscovery (mocked I/O)", () => {
     })),
   };
 
+  /** Two qualifying date pairs: 400 and 410 among 600s. */
+  const tpBodyTwoDeals = {
+    currency: "usd",
+    data: [10, 11, 12, 13, 14, 15].map((d, i) => ({
+      origin_airport: "EWR", destination_airport: "LIS", price: i === 0 ? 400 : i === 1 ? 410 : 600, departure_at: `2027-01-${d}`, return_at: `2027-01-${d + 7}`, transfers: 0, return_transfers: 0,
+    })),
+  };
+
   function deps(over: Partial<Record<keyof DiscoveryDeps, ReturnType<typeof vi.fn>>> = {}) {
     const defaults = {
       fetchTp: vi.fn<DiscoveryDeps["fetchTp"]>(async () => tpBody),
       serpSearch: vi.fn<DiscoveryDeps["serpSearch"]>(async () => serpBody(390)),
       loadHistory: vi.fn<DiscoveryDeps["loadHistory"]>(async () => history(Array(10).fill(600), 6)),
       saveSnapshots: vi.fn<DiscoveryDeps["saveSnapshots"]>(async () => {}),
-      firstSeen: vi.fn<DiscoveryDeps["firstSeen"]>(async () => new Map<string, Date>()),
+      existingDeals: vi.fn<DiscoveryDeps["existingDeals"]>(async () => new Map()),
+      refreshCached: vi.fn<DiscoveryDeps["refreshCached"]>(async () => {}),
       upsertDeals: vi.fn<DiscoveryDeps["upsertDeals"]>(async () => {}),
       expireDeals: vi.fn<DiscoveryDeps["expireDeals"]>(async () => {}),
       pruneSnapshots: vi.fn<DiscoveryDeps["pruneSnapshots"]>(async () => {}),
@@ -345,7 +356,42 @@ describe("runDiscovery (mocked I/O)", () => {
     expect(d.upsertDeals.mock.calls[0][0]).toEqual([expect.objectContaining({ status: "cached", published: false })]);
   });
 
-  it("stops after a rejected credential and keeps going past ordinary failures", async () => {
+  it("stops verifying at a timeout or unavailable error too (design §3.4)", async () => {
+    for (const kind of ["timeout", "unavailable"]) {
+      const serpSearch = vi.fn(async () => Promise.reject({ kind }));
+      const d = deps({ serpSearch, fetchTp: vi.fn(async () => tpBodyTwoDeals) });
+      const s = await run(d, { candidatesPerRun: 3 });
+      expect(s.candidates).toBe(2);
+      expect(serpSearch).toHaveBeenCalledTimes(1);
+      expect(s).toMatchObject({ status: "partial", reason: "verify_unavailable", failures: 1, verified: 0 });
+    }
+  });
+
+  it("keeps an existing verified deal (live columns, published) when a later run cannot verify it", async () => {
+    const first = new Date("2026-12-26T06:00:00Z");
+    const d = deps({
+      serpSearch: vi.fn(async () => Promise.reject({ kind: "rate_limited" })),
+      existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: first, status: "verified" as const }]))),
+    });
+    const s = await run(d);
+    expect(d.upsertDeals).not.toHaveBeenCalled();
+    const [refresh] = d.refreshCached.mock.calls[0][0];
+    expect(refresh).toMatchObject({ cached_price: 400, expires_at: "2026-12-29T06:00:00.000Z", run_id: RUN });
+    for (const k of ["status", "published", "live_price", "live_checked_at", "exceptional", "live_rule", "google_price_level"]) expect(refresh).not.toHaveProperty(k);
+    expect(s.published).toBe(1);
+  });
+
+  it("still replaces an existing verified deal when the recheck finds the fare gone", async () => {
+    const d = deps({
+      serpSearch: vi.fn(async () => serpBody(700)),
+      existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: NOW, status: "verified" as const }]))),
+    });
+    await run(d);
+    expect(d.refreshCached).not.toHaveBeenCalled();
+    expect(d.upsertDeals.mock.calls[0][0]).toEqual([expect.objectContaining({ status: "stale", published: false, live_price: null })]);
+  });
+
+  it("stops after a rejected credential and keeps going past ordinary Travelpayouts failures", async () => {
     const auth = deps({ serpSearch: vi.fn(async () => Promise.reject({ kind: "auth" })) });
     expect(await run(auth)).toMatchObject({ status: "partial", reason: "provider_auth", failures: 1 });
     const flaky = deps({ fetchTp: vi.fn().mockRejectedValueOnce({ kind: "timeout" }).mockResolvedValue(tpBody) });
@@ -362,7 +408,7 @@ describe("runDiscovery (mocked I/O)", () => {
 
   it("keeps the first-seen time when computing expiry", async () => {
     const first = new Date("2026-12-26T06:00:00Z");
-    const d = deps({ firstSeen: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, first]))) });
+    const d = deps({ existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: first, status: "cached" as const }]))) });
     await run(d);
     expect(d.upsertDeals.mock.calls[0][0][0].expires_at).toBe("2026-12-29T06:00:00.000Z");
   });

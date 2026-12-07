@@ -1,4 +1,4 @@
-import type { Candidate, DealUpsert, VerifyOutcome } from "./model";
+import type { CachedRefresh, Candidate, DealUpsert, ExistingDeal, VerifyOutcome } from "./model";
 import { decideExceptional } from "./verify";
 
 const HOUR = 3_600_000;
@@ -18,7 +18,7 @@ export function dealExpiry(c: Candidate, firstSeenAt: Date): Date {
 /**
  * The `discovery_deals` row for one candidate after verification. Cached and live prices stay in separate columns.
  * - verified: published (exceptional only per decideExceptional).
- * - stale or not found: stored unpublished, so the card never shows a price we know is gone.
+ * - stale or not found: stored with status "stale" and unpublished, so the card never shows a price we know is gone.
  * - unverified (no verification budget, or verification stopped): published as cached only when `allowCached`.
  */
 export function buildDealRow(c: Candidate, outcome: VerifyOutcome, ctx: { now: Date; firstSeenAt?: Date; runId: string; allowCached: boolean }): DealUpsert {
@@ -48,5 +48,27 @@ export function buildDealRow(c: Candidate, outcome: VerifyOutcome, ctx: { now: D
     updated_at: ctx.now.toISOString(),
     expires_at: dealExpiry(c, ctx.firstSeenAt ?? ctx.now).toISOString(),
     run_id: ctx.runId,
+  };
+}
+
+/**
+ * What to write for one candidate. An existing verified deal that this run only saw as cached (`unverified`) keeps its
+ * live columns, status and `published` flag: only the cached side, the history signal and the expiry are refreshed.
+ * A recheck that found the fare gone (stale or not found) still replaces it, because then we know the price is gone.
+ */
+export function planDealWrite(
+  c: Candidate,
+  outcome: VerifyOutcome,
+  ctx: { now: Date; existing?: ExistingDeal; runId: string; allowCached: boolean },
+): { kind: "upsert"; row: DealUpsert } | { kind: "refresh"; row: CachedRefresh } {
+  const row = buildDealRow(c, outcome, { now: ctx.now, firstSeenAt: ctx.existing?.firstSeenAt, runId: ctx.runId, allowCached: ctx.allowCached });
+  if (outcome.kind !== "unverified" || ctx.existing?.status !== "verified") return { kind: "upsert", row };
+  return {
+    kind: "refresh",
+    row: {
+      scope_key: row.scope_key, cached_price: row.cached_price, cached_fetched_at: row.cached_fetched_at, cached_price_coverage: row.cached_price_coverage,
+      cached_booking_url: row.cached_booking_url, carrier: row.carrier, history_points: row.history_points, history_days: row.history_days,
+      history_median: row.history_median, cached_percent_below: row.cached_percent_below, updated_at: row.updated_at, expires_at: row.expires_at, run_id: row.run_id,
+    },
   };
 }

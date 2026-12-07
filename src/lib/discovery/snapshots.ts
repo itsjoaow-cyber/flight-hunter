@@ -85,7 +85,8 @@ export function parseTpResponse(body: unknown, ctx: ParseContext): { snapshots: 
     if (Date.parse(departDate) < today + MIN_LEAD_DAYS * DAY) continue;
     const nights = Math.round((Date.parse(returnDate) - Date.parse(departDate)) / DAY);
     if (nights < MIN_NIGHTS || nights > MAX_NIGHTS) continue;
-    if ((r.transfers ?? 0) !== 0 || (r.return_transfers ?? 0) !== 0) continue;
+    // Nonstop must be stated for both directions: a missing field is not evidence of a nonstop flight.
+    if (r.transfers !== 0 || r.return_transfers !== 0) continue;
     const expires = str(r.expires_at);
     if (expires && !(Date.parse(expires) > ctx.now.getTime())) continue;
     const url = new URL(str(r.link) ?? `/search/${str(r.origin) ?? origin}${str(r.destination) ?? destination}`, "https://www.aviasales.com");

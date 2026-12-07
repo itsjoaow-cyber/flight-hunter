@@ -20,4 +20,13 @@
 - **Commands run (actual results):** see the PR body.
 - **Not run / known gaps:** no live calls; everything is mocked.
 - **Review/merge requirements:** green CI and independent review. Independent of #155 and #156 (no shared files).
+- **Review round 1 (approve with nits), fixed:**
+  - Verification stops at any failure, including timeout and unavailable (reason `verify_unavailable`).
+  - An existing verified deal that a later run cannot recheck is no longer downgraded. `planDealWrite` returns a `CachedRefresh` (cached columns, history, expiry, run id only) applied through the new `deps.refreshCached`. Live columns, status and `published` are kept. A recheck that finds the fare gone still replaces the deal. `deps.firstSeen` became `deps.existingDeals` (first seen and status).
+  - Travelpayouts rows need explicit `transfers === 0` and `return_transfers === 0`.
+  - `not_found` maps to status `stale`, as noted in `publish.ts`.
+  - Regression tests added (37 core tests).
+  - `origin/main` merged in.
+- **Carried to B5:** I/O modules must `import "server-only"`; the design doc §3 wording for these two behaviours gets updated there, avoiding a conflict with #155's doc edit.
+- **Carried to B6:** map rows to an honest data kind (live only when verified).
 - **Next steps:** B5, the run endpoint wiring deps, lease, slot and env. It depends on #155, #156 and this PR.

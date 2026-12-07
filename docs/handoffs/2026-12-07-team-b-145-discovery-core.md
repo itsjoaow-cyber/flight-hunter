@@ -1,0 +1,23 @@
+# Discovery engine core (2026-12-07, Team B, issue #145, PR B4)
+
+- **Problem:** the pure core of the discovery engine (`docs/discovery-engine.md` §3): candidate generation, history, scoring, verification decision, publish/expire.
+- **Change:** `src/lib/discovery/` modules:
+  - `config.ts`: env parsing, off by default.
+  - `model.ts`: types.
+  - `plan.ts`: slot = UTC date and hour; rotation = floor(hours since epoch / 6).
+  - `snapshots.ts`: Travelpayouts URL per origin/destination/month with `limit=100`, and row parsing and filters.
+  - `score.ts`: scope, history collapse, S1/S3.
+  - `verify.ts`: SerpApi parameters, match, insights, `le_cached` decision.
+  - `publish.ts`: row building and expiry.
+  - `run.ts`: orchestration with injected I/O.
+  - Tests: `core.test.ts` (34 tests).
+- **Decisions/assumptions:**
+  - The core does no I/O. `runDiscovery` takes `DiscoveryDeps`, which B5 wires to `providerFetch(..., { purpose: "background" })` (#156) and the service-role client.
+  - Travelpayouts requests use `direct=true`, so the 100-row limit is spent on nonstop rows. A response with 100 rows is treated as truncated and gives no cohort signal.
+  - Stale and not-found candidates are stored unpublished and never keep a live price.
+  - Verified deals priced above the cached price are published without the Exceptional badge (v1 uses `le_cached` only).
+  - Insights present without `price_level = low` means no badge.
+- **Commands run (actual results):** see the PR body.
+- **Not run / known gaps:** no live calls; everything is mocked.
+- **Review/merge requirements:** green CI and independent review. Independent of #155 and #156 (no shared files).
+- **Next steps:** B5, the run endpoint wiring deps, lease, slot and env. It depends on #155, #156 and this PR.

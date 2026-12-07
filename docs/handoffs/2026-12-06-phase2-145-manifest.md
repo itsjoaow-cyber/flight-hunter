@@ -19,14 +19,14 @@ This is the live record for the owner-approved Phase 2 direction. Only the coord
 
 | # | Item | Owner | Branch / PR | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Merge #144, the docs reconciliation, after review and green CI | coordinator | #144 | CI green; independent review in progress |
-| 2 | Concept C visual verification and resolution of #123 | coordinator | #123 | Conflict with #137 resolved (`44817e2`); CI green; visual check pending |
-| 3 | Defer major dependency upgrades; review minor ones | coordinator | #142 and #143 closed as deferred; #140 and #141 | Review of #140 and #141 in progress |
-| 4 | Turn off the unlicensed Flight Deal RSS feed; keep the Deals page in its Concept C design | Team A | `phase2/a1-disable-flightdeal-rss` | In progress |
-| 5 | Google price insights from existing SerpApi responses, with no extra requests | Team A | `phase2/a2-price-insights` | Pending, after A1 |
-| 6–8 | International exceptional-deal discovery engine: cached vs live labels, direct airline links first, background runs opt-in and off by default, daily and monthly budgets | Team B | `phase2/b1-discovery-design`, then implementation PRs | Design doc in progress; implementation waits for design review |
-| 9 | Railway deployment prep: Supabase, Resend, health monitoring, GitHub auto-deploy, rollback, spending safeguards | Team C | `phase2/c1-railway-config`, `phase2/c3-deploy-guide` | In progress |
-| 10 | Supabase Free backup and recovery. The repo is public, so backups are encrypted, and nothing goes in logs. | Team C | `phase2/c2-keepalive-backup` | In progress |
+| 1 | Merge #144, the docs reconciliation, after review and green CI | coordinator | #144 | **Merged** `33a036e` |
+| 2 | Concept C visual verification and resolution of #123 | coordinator | #123 | **Closed**: failed visual check against the master (320px panel, missing pill nav, deal-feed table, calendar rail and aurora). Superseded by #128 and #130; issue #117 stays open |
+| 3 | Defer major dependency upgrades; review minor ones | coordinator | #142 and #143 closed as deferred; #140 and #141 | Independent review recommends merging #140 and #141. Waiting for the owner's decision (#141 bumps Next to 16.5.0; check the destination photos) |
+| 4 | Turn off the unlicensed Flight Deal RSS feed; keep the Deals page in its Concept C design | Team A | #147, #153 (remove the publisher lead path), #154 (flaky test fix) | **Merged** `ad925a6`, `e628b74`, `92fc301` |
+| 5 | Google price insights from existing SerpApi responses, with no extra requests | Team A | #150 | **Merged** `42e8a21`; main CI green |
+| 6–8 | International exceptional-deal discovery engine: cached vs live labels, direct airline links first, background runs opt-in and off by default, daily and monthly budgets | Team B | Design #148 (**merged** `5ead85e`); #155 B2 schema and RLS, #156 B3 background budgets, #157 B4 engine core | B2–B4 under independent review. B5 (run endpoint), B6 (Deals page wiring) and B7 (gated schedule) still to come |
+| 9 | Railway deployment prep: Supabase, Resend, health monitoring, GitHub auto-deploy, rollback, spending safeguards | Team C | #149 (`railpack.json`; Railway's config-as-code is deprecated), #152 (`docs/DEPLOY-RAILWAY.md`) | **Merged** `d2a6bcb`, `3b4ad06` |
+| 10 | Supabase Free backup and recovery. The repo is public, so backups are encrypted, and nothing goes in logs. | Team C | #151 (keepalive, weekly encrypted backup, `docs/BACKUP-RECOVERY.md`) | **Merged** `2471cf0`. Inactive until the owner adds the secrets |
 
 ## File ownership
 
@@ -45,7 +45,7 @@ This is the live record for the owner-approved Phase 2 direction. Only the coord
   - `.env.example`
   - wiring discovery data into the Deals page, after A1 merges
 - **Team C:**
-  - `railway.json`
+  - `railpack.json` (replaces `railway.json`)
   - `package.json`, `engines` field only
   - `.github/workflows/keepalive.yml` and `backup.yml`
   - `docs/DEPLOY-RAILWAY.md` and `docs/BACKUP-RECOVERY.md`
@@ -55,10 +55,15 @@ This is the live record for the owner-approved Phase 2 direction. Only the coord
 
 ## Blockers and owner actions
 
-Every external account, secret and billing step belongs to the owner. The step-by-step instructions are in `docs/DEPLOY-RAILWAY.md` and `docs/BACKUP-RECOVERY.md`, which Team C is writing.
+Every external account, secret and billing step belongs to the owner. The step-by-step instructions are in `docs/DEPLOY-RAILWAY.md` and `docs/BACKUP-RECOVERY.md`, both now merged.
 
 ## Interruption log
 
 - **2026-12-06:** Agents were stopped at the usage limit and then resumed.
   - No partial work was pushed.
   - Team A's uncommitted A1 changes were kept in its worktree.
+- **2026-12-06, review results:**
+  - **#147, #150, #153 and #154:** approved by an independent reviewer and merged in dependency order after green CI.
+  - **#151:** changes were requested. Restoring a dump of `storage.buckets_vectors` fails, so the dump now excludes `-x storage.buckets_vectors -x storage.vector_indexes`; the reviewer confirmed this against Supabase's backup docs. The database URL is now visible only to the steps that use it.
+  - **#149 and #152:** approved with nits, fixed. `RAILPACK_NODE_VERSION=24` is required; billing is the greater of $5 and usage, with a hard cap of about $10.
+  - **Main CI** at `42e8a21` passed.

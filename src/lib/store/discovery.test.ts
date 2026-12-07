@@ -95,7 +95,9 @@ describe("toDiscoveryDeal", () => {
 function fakeClient(result: { data: unknown; error: { code: string } | null }) {
   const calls: Record<string, unknown[]> = {};
   const q: Record<string, (...a: unknown[]) => unknown> = {};
-  for (const m of ["select", "in", "gt", "order"]) q[m] = (...a: unknown[]) => ((calls[m] = a), q);
+  const orders: unknown[][] = [];
+  for (const m of ["select", "in", "gt"]) q[m] = (...a: unknown[]) => ((calls[m] = a), q);
+  q.order = (...a: unknown[]) => (orders.push(a), (calls.order = orders), q);
   q.limit = (...a: unknown[]) => ((calls.limit = a), Promise.resolve(result));
   const from = vi.fn(() => q);
   return { client: { from } as never, calls, from };
@@ -116,6 +118,8 @@ describe("readDiscoveryDeals", () => {
     expect(calls.select).toEqual([DISCOVERY_COLUMNS]);
     expect(calls.in).toEqual(["status", ["verified"]]);
     expect(calls.gt).toEqual(["expires_at", new Date(NOW).toISOString()]);
+    // Exceptional first in the query itself, so the 50-row limit can never cut an exceptional deal.
+    expect(calls.order).toEqual([["exceptional", { ascending: false }], ["status", { ascending: false }], ["updated_at", { ascending: false }]]);
     expect(deals).toHaveLength(1);
     const allowed = fakeClient({ data: [], error: null });
     await readDiscoveryDeals(allowed.client, NOW, true);

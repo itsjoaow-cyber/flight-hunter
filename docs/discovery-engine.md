@@ -222,12 +222,12 @@ When there are no rows, the engine is disabled, or the app is in demo mode, Team
 
 | PR | Scope | Files |
 |---|---|---|
-| B2 | Pure config, scope and scoring | `src/lib/discovery/{config,scope,score}.ts`, `historicalBaseline` in `notable.ts` (AGENTS.md line only if Q3 is approved) |
-| B3 | Migration and pgTAP | `supabase/migrations/…_discovery.sql`, `supabase/tests/discovery_test.sql`, README migration list |
-| B4 | `background` purpose, ceiling and token guard | `src/lib/usage/ledger.ts`, `src/lib/providers/types.ts` (shared; coordinate with Team A's a2) |
-| B5 | Generate, verify, run, store, route, env | `src/lib/discovery/*`, `src/app/api/discovery/run/route.ts`, `.env.example`, RUNBOOK section |
-| B6 | Deals page data and card states | `src/app/public-deals/page.tsx` and a card component, after Team A's a1 merges |
-| B7 | Health detail, admin run and dry run, guarded workflow | `src/lib/health/*`, `src/app/admin/usage/*`, `.github/workflows/discovery.yml` (coordinate with Team C) |
+| B2 (#155) | Storage, RLS, lease RPCs, pgTAP, public `listDiscoveryDeals` | `supabase/migrations/20261207000000_discovery.sql`, `supabase/tests/discovery_test.sql`, `src/lib/discovery/{types,visibility}.ts`, `src/lib/store/{discovery,public}.ts`, `DataStore`/`policy.ts`, README migration list |
+| B3 (#156, merged) | `background` purpose, `bg_*` budgets, ceiling clamp, booking-reference guard | `src/lib/usage/ledger.ts`, `src/lib/providers/types.ts` |
+| B4 (#157) | Engine core with injected I/O: config, plan, snapshots, scoring, verification decision, publish/expire, run | `src/lib/discovery/{config,model,plan,snapshots,score,verify,publish,run}.ts` |
+| B5 | Run endpoint: token, kill switch, lease and slot, dry run, server-only I/O wiring, `.env.example`, RUNBOOK section | `src/app/api/discovery/run/route.ts`, `src/lib/discovery/` I/O modules (`import "server-only"`), `.env.example` |
+| B6 | Deals page data and card states (honest cached vs live labels) | `src/app/public-deals/page.tsx` and a card component |
+| B7 | Guarded workflow (schedule present, job skipped unless the repo variable is set), health detail | `.github/workflows/discovery.yml`, `src/lib/health/*` (coordinate with Team C) |
 
 ## 10. Owner questions
 

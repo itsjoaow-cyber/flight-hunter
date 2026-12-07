@@ -1,7 +1,7 @@
 -- pgTAP tests for discovery storage (20261207000000_discovery.sql). Run with: supabase test db   (requires Supabase CLI + Docker)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(27);
 
 -- Seed as the migration owner. Common columns for a valid row.
 create temp table t_base as select
@@ -49,6 +49,7 @@ select throws_ok($$ select count(*) from public.discovery_snapshots $$, '42501',
 select throws_ok($$ select count(*) from public.discovery_runs $$, '42501', NULL, 'anon cannot read runs');
 select throws_ok($$ select count(*) from public.discovery_lease $$, '42501', NULL, 'anon cannot read the lease');
 select throws_ok($$ select public.discovery_lease_acquire(gen_random_uuid(), 60) $$, '42501', NULL, 'anon cannot take the lease');
+select throws_ok($$ select public.discovery_lease_release(gen_random_uuid()) $$, '42501', NULL, 'anon cannot release the lease');
 
 -- Signed-in users get exactly the same public view and nothing more.
 reset role;
@@ -74,6 +75,13 @@ update public.discovery_lease set until = now() - interval '1 second';
 set local role service_role;
 select is(public.discovery_lease_acquire((select a from t_holders), 60), true, 'an expired lease is reclaimed');
 select throws_ok($$ select public.discovery_lease_acquire(gen_random_uuid(), 5) $$, '22023', NULL, 'rejects a lease shorter than 10 seconds');
+
+-- The engine writes deals with the service role.
+select lives_ok($$ update public.discovery_deals set published = false where scope_key = 'pub-cached' $$, 'service_role can update deals');
+select lives_ok($$ insert into public.discovery_deals (scope_key, origin, destination, depart_date, return_date, adults, cabin, currency, market, stops,
+  cached_price, cached_fetched_at, cached_price_coverage, cached_booking_url, status, expires_at)
+  select 'service-insert', origin, destination, depart_date, return_date, adults, cabin, currency, market, stops,
+  cached_price, cached_fetched_at, cached_price_coverage, cached_booking_url, 'cached', now() + interval '1 day' from t_base $$, 'service_role can insert deals');
 
 -- Honest data: a verified row must carry its live price and check time; exceptional requires verified.
 reset role;

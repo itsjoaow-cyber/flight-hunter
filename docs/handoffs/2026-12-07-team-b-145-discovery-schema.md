@@ -23,4 +23,9 @@
 - **Commands run (actual results):** see the PR body.
 - **Not run / known gaps:** `supabase test db` was not run locally (no Docker). The RLS workflow runs it on this PR.
 - **Review/merge requirements:** green CI (including RLS pgTAP) and independent review. Security-relevant (RLS).
+- **Review round 1 (approve with nits):**
+  - The query now orders `exceptional desc, status desc, updated_at desc` before the 50-row limit, with a test.
+  - The §9 rollout table now matches the actual B2–B7 split.
+  - pgTAP: service_role can insert and update deals; anon cannot release the lease (27 tests).
+  - `origin/main` merged in.
 - **Next steps:** B3, the `background` ledger purpose and token guard.

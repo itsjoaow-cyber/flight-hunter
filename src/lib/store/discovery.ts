@@ -71,6 +71,10 @@ export async function readDiscoveryDeals(sb: Pick<SupabaseClient, "from">, now: 
     .select(DISCOVERY_COLUMNS)
     .in("status", allowCached ? ["cached", "verified"] : ["verified"])
     .gt("expires_at", new Date(now).toISOString())
+    // Same order as sortDiscoveryDeals, so the limit never cuts an exceptional deal for a newer ordinary one.
+    // status desc puts "verified" before "cached".
+    .order("exceptional", { ascending: false })
+    .order("status", { ascending: false })
     .order("updated_at", { ascending: false })
     .limit(DISCOVERY_LIST_LIMIT);
   if (error) {

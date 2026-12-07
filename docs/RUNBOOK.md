@@ -2,6 +2,11 @@
 
 For the owner running NIP Hunter (Flight Hunter) on Windows 11 who wants to start it once and then mostly monitor it. Commands are for PowerShell unless noted. Written 2026-12-06 for issue #131. Some features named here (search caps, provider auth pause, `[provider:…]` logs, the proxy skipping `/api/health`) arrive with the Phase 1 reliability PRs. Where that applies it says "after #131 merges". `/api/health` and `HEALTH_TOKEN` themselves arrive with #134; until it merges, the health and token steps below do not apply.
 
+## Railway deployment and backups (issue #145)
+
+- [DEPLOY-RAILWAY.md](DEPLOY-RAILWAY.md): step-by-step owner guide for Railway + Supabase Free + Resend SMTP, the uptime monitor, spending limits, rollback and monthly cost. Prepared only; nothing has been deployed.
+- [BACKUP-RECOVERY.md](BACKUP-RECOVERY.md) (arrives with Phase 2 PR C2): weekly age-encrypted Supabase backup, the daily keepalive that prevents Free-plan pausing, restore steps and the quarterly drill. On Railway, the section 4 Vercel steps are replaced by DEPLOY-RAILWAY.md, and section 7's "Supabase restore" by BACKUP-RECOVERY.md.
+
 ## 1. Prerequisites
 
 | Item | Needed? | Notes |

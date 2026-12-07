@@ -6,7 +6,7 @@ import { EmptyState } from "./ui";
 export function PublicDealsFeed() {
   return (
     <section className="grid gap-4">
-      <EmptyState title="Curated deal feed is paused while we line up licensed sources" action={{ href: "/search", label: "Search flights" }}>
+      <EmptyState title="Curated deal feed is paused until licensed sources are available" action={{ href: "/search", label: "Search flights" }}>
         Until then, search current fares for your own dates and party.
       </EmptyState>
     </section>

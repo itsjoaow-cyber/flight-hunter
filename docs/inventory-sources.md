@@ -19,6 +19,7 @@ Researched 2026-12-01 by an independent Claude research agent (web only, no sign
 | NDC/LCC aggregators (Verteil, Travelfusion, AirGateway, Mystifly, TPConnects) | Net NDC fares, LCCs | Not viable yet (entity, deposit, contract) |
 | FlightAPI.io | Unclear sourcing | Avoid |
 | Deal RSS / newsletters | Curated error fares | Case by case, headline + link only |
+| The Flight Deal RSS (theflightdeal.com) | Curated fare posts | **Disabled 2026-12-06**: all rights reserved, no feed licence; re-enable only with written permission (issue #145, docs/decisions.md) |
 
 ## Key details
 - **Duffel:**

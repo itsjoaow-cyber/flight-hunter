@@ -93,7 +93,45 @@ export function budgetFor(provider: string): { daily?: number; monthly?: number 
 export function checkoutReserve(provider: string): number {
   return envLimit(`${provider.toUpperCase()}_CHECKOUT_RESERVE`, provider === "serpapi" ? 4 : 0) ?? 0;
 }
-export type RequestPurpose = "discovery" | "checkout";
+/**
+ * "discovery": a traveller's search. "checkout": a booking check, which may use the checkout reserve.
+ * "background": the opt-in discovery engine (docs/discovery-engine.md). It never uses the reserve and also leaves
+ * DISCOVERY_PROVIDER_HEADROOM_PCT of every budget to travellers.
+ */
+export type RequestPurpose = "discovery" | "checkout" | "background";
+
+/** Share of each provider budget that background work never uses (`DISCOVERY_PROVIDER_HEADROOM_PCT`, default 50, clamped 0–100). */
+export function backgroundHeadroomPct(): number {
+  const v = process.env.DISCOVERY_PROVIDER_HEADROOM_PCT?.trim();
+  const n = v ? Number(v) : 50;
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.floor(n))) : 50;
+}
+
+/**
+ * The limit a request of this purpose may count up to. Checkout: the whole budget. Discovery: the budget minus the
+ * checkout reserve, which never exceeds a quarter of the budget. Background: additionally minus the headroom.
+ * Never negative, so the shared counter never sees a negative limit; 0 refuses every request.
+ */
+export function effectiveLimit(provider: string, limit: number, purpose: RequestPurpose): number {
+  if (purpose === "checkout") return limit;
+  const held = Math.min(checkoutReserve(provider), Math.floor(limit / 4));
+  const headroom = purpose === "background" ? Math.floor((limit * backgroundHeadroomPct()) / 100) : 0;
+  return Math.max(0, limit - held - headroom);
+}
+
+/** Counter key for the engine's own budget, separate from the provider budget: `bg_serpapi`, `bg_travelpayouts`. */
+export const backgroundKey = (provider: string) => `bg_${provider}`;
+
+/**
+ * The engine's own daily/monthly budget per provider, never more than what the provider budget leaves it.
+ * SerpApi: DISCOVERY_VERIFY_DAILY_LIMIT / _MONTHLY_LIMIT (default 0 = no live verification).
+ * Travelpayouts: DISCOVERY_TP_DAILY_LIMIT / _MONTHLY_LIMIT (default 48 / 1000). Any other provider: 0 (refused).
+ */
+export function backgroundBudgetFor(provider: string): { daily: number; monthly: number } {
+  if (provider === "serpapi") return { daily: envLimit("DISCOVERY_VERIFY_DAILY_LIMIT", 0)!, monthly: envLimit("DISCOVERY_VERIFY_MONTHLY_LIMIT", 0)! };
+  if (provider === "travelpayouts") return { daily: envLimit("DISCOVERY_TP_DAILY_LIMIT", 48)!, monthly: envLimit("DISCOVERY_TP_MONTHLY_LIMIT", 1000)! };
+  return { daily: 0, monthly: 0 };
+}
 
 export const utcDay = (d: Date) => d.toISOString().slice(0, 10);
 export const utcMonth = (d: Date) => d.toISOString().slice(0, 7);
@@ -182,8 +220,9 @@ export class UsageLedger {
     const { daily, monthly } = budgetFor(provider);
     if (daily === undefined && monthly === undefined) return () => {};
     // The reserve never takes more than a quarter of a budget, so a small budget still leaves room to search.
-    const held = (limit: number) => (purpose === "checkout" ? 0 : Math.min(checkoutReserve(provider), Math.floor(limit / 4)));
-    const label = (limit: number) => (held(limit) ? ` (the last ${held(limit)} are kept for booking checks)` : "");
+    const held = (limit: number) => limit - effectiveLimit(provider, limit, purpose);
+    const label = (limit: number) =>
+      !held(limit) ? "" : purpose === "background" ? ` (background searches stop ${held(limit)} short so travellers keep the rest)` : ` (the last ${held(limit)} are kept for booking checks)`;
     const db = this.db();
     if (db) {
       // Shared state: one atomic, row-locked counter per provider per UTC day and month, so instances can't overshoot together.
@@ -223,6 +262,31 @@ export class UsageLedger {
       if (!released) this.pending.set(provider, (this.pending.get(provider) ?? 1) - 1);
       released = true;
     };
+  }
+
+  /**
+   * Takes one slot of the engine's own budget for this provider (`bg_<provider>` counter in provider_budget). Needs the
+   * shared Supabase counter: without it background requests are refused, never counted per instance. A slot is spent
+   * once granted, even if the provider budget then refuses the request.
+   */
+  async reserveBackground(provider: string): Promise<void> {
+    const { daily, monthly } = backgroundBudgetFor(provider);
+    if (daily <= 0 || monthly <= 0) throw new BudgetError(`background budget for ${provider} is 0`);
+    const db = this.db();
+    if (!db) throw new BudgetError("background searches need the shared Supabase budget (SUPABASE_SERVICE_ROLE_KEY)");
+    const timeoutMs = this.opts.timeoutMs ?? BUDGET_TIMEOUT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { data, error } = await Promise.race([
+      db
+        .rpc("provider_budget_reserve", { p_provider: backgroundKey(provider), p_daily_limit: daily, p_monthly_limit: monthly } as never)
+        .abortSignal(AbortSignal.timeout(timeoutMs)),
+      new Promise<{ data: null; error: { message: string } }>((resolve) => {
+        timer = setTimeout(() => resolve({ data: null, error: { message: `timed out after ${timeoutMs} ms` } }), timeoutMs);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    const row = (Array.isArray(data) ? data[0] : data) as { allowed?: unknown; period?: unknown } | null;
+    if (error || typeof row?.allowed !== "boolean") throw new Error(`background budget check failed: ${error?.message ?? "unexpected response"}`);
+    if (!row.allowed) throw new BudgetError(`background ${row.period === "month" ? `monthly budget of ${monthly}` : `daily budget of ${daily}`} requests reached`);
   }
 
   record(e: UsageEvent): Promise<void> {

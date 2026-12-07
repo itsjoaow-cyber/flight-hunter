@@ -63,8 +63,8 @@ When any real provider is configured, demo fares are no longer used.
 ## Supabase setup
 1. Create a project at supabase.com (the free tier is fine).
 2. Apply **all** migrations, in order: `supabase link --project-ref <ref>` then `supabase db push`. They are:
-   `20261129000000_init.sql`, `20261201000000_provider_usage.sql`, `20261201000001_price_tracking.sql`, `20261203000002_price_coverage.sql`, `20261204000000_rate_limits.sql`, `20261204000001_provider_budget.sql`.
-   If you use the SQL editor instead, run every file in that order; applying only `init.sql` leaves the usage ledger, price tracking, shared rate limits and budgets without their tables.
+   `20261129000000_init.sql`, `20261201000000_provider_usage.sql`, `20261201000001_price_tracking.sql`, `20261203000002_price_coverage.sql`, `20261204000000_rate_limits.sql`, `20261204000001_provider_budget.sql`, `20261207000000_discovery.sql`.
+   If you use the SQL editor instead, run every file in that order; applying only `init.sql` leaves the usage ledger, price tracking, shared rate limits, budgets and discovery storage without their tables.
 3. Auth → URL configuration: add `<your origin>/auth/callback` to the redirect URLs. Email magic links are used (no passwords).
 4. Set the two `NEXT_PUBLIC_SUPABASE_*` variables. For a deployed site also set `SUPABASE_SERVICE_ROLE_KEY` **on the server only** (host environment variables, never `NEXT_PUBLIC_`, never in the repo): the shared rate limits and provider budgets use it. Without it they work per instance and reset on restart.
 5. Optional: `supabase test db` runs the pgTAP tests in `supabase/tests/` (needs Docker). They pass in #136's workflow (run 47712209004, 40/40) and run weekly once #136 merges.

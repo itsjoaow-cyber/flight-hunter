@@ -29,7 +29,7 @@ Status: **design only, revised after independent review (changes requested on #1
 
 | Source | Use | Terms and status |
 |---|---|---|
-| Travelpayouts Aviasales Data API, `GET /aviasales/v3/prices_for_dates` (already used in `travelpayouts.ts`) | Candidate generation and the cached-price history. One request per (origin, **destination**, month), `sorting=price`. | The legacy docs (https://travelpayouts.github.io/slate/, read 2026-12-06) say the data "is transferred from the cache" and is "recommended to use them to generate static pages". Prices past `expires_at` should not be used. The docs list no Data API rate limit and no explicit storage or attribution rule. The "no automatic collection" rule applies to the separate Search API, which we do not use. **Unverified:** the v3 endpoint's own terms, its row limit, its 600 request limit, and whether v3 returns `expires_at`/`found_at`. The help center returns 403 to automated reads. Publishing cached cards waits for Q1. |
+| Travelpayouts Aviasales Data API, `GET /aviasales/v3/prices_for_dates` (already used in `travelpayouts.ts`) | Candidate generation and the cached-price history. One request per (origin, **destination**, month), `sorting=price`, `limit=100` passed explicitly. | The legacy docs (https://travelpayouts.github.io/slate/, read 2026-12-06) say the data "is transferred from the cache" and is "recommended to use them to generate static pages". Prices past `expires_at` should not be used. The docs list no Data API rate limit and no explicit storage or attribution rule. The "no automatic collection" rule applies to the separate Search API, which we do not use. **Unverified:** the v3 endpoint's own terms, its row limit, its 600 request limit, and whether v3 returns `expires_at`/`found_at`. The help center returns 403 to automated reads. Publishing cached cards waits for Q1. |
 | Own history: `discovery_snapshots` (§4) | Route baselines | Our records of cached prices; no user data |
 | SerpApi Google Flights (`serpapi.ts`) | Live recheck: **one** `google_flights` request per candidate | Owner-approved exception, quota-capped. Free plan: 250 searches/month. Starter: $25 for 1,000. Cached, errored and failed searches are not counted (https://serpapi.com/pricing, read 2026-12-06). |
 | SerpApi `price_insights` (https://serpapi.com/google-flights-api) | Optional extra signal from the same recheck response | Parsed by Team A's `phase2/a2-price-insights`. Until that merges, insights are treated as absent. |
@@ -48,7 +48,7 @@ One run is one `POST /api/discovery/run` with body `{ "trigger": "scheduled" | "
 
    A dry run stops here and reports the planned requests and remaining budgets.
 2. **Generate (cached).**
-   - **Pairs:** the pairs come from `DISCOVERY_ORIGINS` × `DISCOVERY_DESTINATIONS`, where destinations are international airports only. Each run takes a fixed slice of the pair×month list, derived from the slot number, so no cursor is stored. The slice is capped at `DISCOVERY_TP_REQUESTS_PER_RUN`.
+   - **Pairs:** the pairs come from `DISCOVERY_ORIGINS` × `DISCOVERY_DESTINATIONS`, where destinations are international airports only. Each run takes a fixed slice of the pair×month list chosen by the slot number, `floor(hours since the Unix epoch / 6)`, so consecutive runs rotate through the list and no cursor is stored. The slice is capped at `DISCOVERY_TP_REQUESTS_PER_RUN`.
    - **Why per destination:** querying per destination avoids the bias of origin-only queries, where `sorting=price` with truncation favours the cheapest, often domestic, rows.
    - **Truncation:** a response that returns exactly the row limit is marked `truncated`.
    - **Mapping:** rows are mapped with the existing `mapTpRow` (adults 1, economy, `cached`, `observed_price`, `fare_only`, connection `unknown`).
@@ -80,7 +80,7 @@ One run is one `POST /api/discovery/run` with body `{ "trigger": "scheduled" | "
 5. **Decide.** All of these must hold:
    - **State:** `verified`.
    - **Signals:** S1 and S3. Both are cached-versus-cached-history checks.
-   - **Live versus cached:** live ≤ cached, **or** live ≤ median × (1 − drop). The second option is an explicitly documented live-versus-cached-history check. It is accepted because both amounts are per-adult, economy, `fare_only`, same currency and market. The card then says the comparison is against cached history.
+   - **Live versus cached (v1):** live ≤ cached (`live_rule = le_cached`). Comparing the live price with the cached history (`le_history`) is deferred to the owner questions as a later option.
    - **Google insights:** if present for the live response, `price_level` must be `low`. If absent, there is no requirement.
 
    A deal that passes is marked `exceptional`. Verified deals that fail this step are published as plain "verified" without a badge. Cached-only candidates are published only if `DISCOVERY_PUBLISH_CACHED=1`, which defaults to **0** until Q1 is answered.
@@ -99,7 +99,7 @@ One run is one `POST /api/discovery/run` with body `{ "trigger": "scheduled" | "
 | `discovery_snapshots` | `provider`, `origin`, `destination`, `depart_date`, `return_date`, `nights`, `adults`, `cabin`, `currency`, `market`, `price_coverage`, `connection_scope`, `stops`, `price`, `provider_expires_at`, `fetched_at`, `run_id`. Indexed on (`origin`, `destination`, `currency`, `market`, `fetched_at`). | RLS on, no policies; `revoke all from anon, authenticated` |
 | `discovery_runs` | `id`, `trigger`, `slot`, `dry_run`, `started_at`, `finished_at`, `status` (`running`/`ok`/`partial`/`skipped`/`failed`), `reason` (fixed codes), `tp_requests`, `serp_requests`, `candidates`, `verified`, `published` | Service role only |
 | `discovery_lease` | A single row: `holder`, `until` | Service role only |
-| `discovery_deals` | `scope_key` (unique), route and dates, `adults`, `cabin`, `currency`, `market`, `stops`, `carrier`. Cached side: `cached_price`, `cached_fetched_at`, `cached_booking_url` (Aviasales with marker). Live side: `live_price`, `live_price_is_estimate`, `live_checked_at`, `google_price_level`, `google_typical_low`, `google_typical_high`. Signals: `history_points`, `history_days`, `history_median`, `cached_percent_below`, `live_rule` (`le_cached`/`le_history`/null). Also `status` (`cached`/`verified`/`stale`/`expired`), `exceptional`, `first_seen_at`, `updated_at`, `expires_at`. | `select` granted to `anon, authenticated` on these columns, with policy `using (status in ('cached','verified') and expires_at > now())`. No write grants. |
+| `discovery_deals` | `scope_key` (unique), route and dates, `adults`, `cabin`, `currency`, `market`, `stops`, `carrier`. Cached side: `cached_price`, `cached_fetched_at`, `cached_booking_url` (Aviasales with marker). Live side: `live_price`, `live_price_is_estimate`, `live_checked_at`, `google_price_level`, `google_typical_low`, `google_typical_high`. Signals: `history_points`, `history_days`, `history_median`, `cached_percent_below`, `live_rule` (`le_cached`/null). Also `status` (`cached`/`verified`/`stale`/`expired`), `exceptional`, `first_seen_at`, `updated_at`, `expires_at`. | `select` granted to `anon, authenticated` on these columns, with policy `using (published and status in ('cached','verified') and expires_at > now())`. The server-only `published` flag and `run_id` are not granted. No write grants. |
 
 **RPCs.** `discovery_lease_acquire(p_holder uuid, p_ttl_seconds int)` and `discovery_lease_release(p_holder uuid)`. Both are `security invoker` with `search_path = ''`, and only `service_role` may execute them, following the `provider_budget_reserve` pattern.
 
@@ -173,7 +173,7 @@ When there are no rows, the engine is disabled, or the app is in demo mode, Team
 
 | State | Card copy (each time is an ISO `datetime` plus relative text) | Action |
 |---|---|---|
-| verified, within TTL | Live: "Nonstop fare found for these dates · from $405 · checked 14 min ago". Cached claim, kept separate: "Cached $398 recorded 3 h ago was 34% below the median of the cheapest cached prices we recorded on 12 days for EWR→LIS, May, 6–9 nights." If `live_rule = le_history`: "Live price is also 30% below that cached history." Google, when present: "Google: low for this route · typical $520–$690". | "Check airline booking" opens our search prefilled with the itinerary. The existing user-initiated check shows "Book with airline" only for a seller-confirmed airline option, because the handoff lasts 2 minutes. |
+| verified, within TTL | Live: "Nonstop fare found for these dates · from $405 · checked 14 min ago". Cached claim, kept separate: "Cached $398 recorded 3 h ago was 34% below the median of the cheapest cached prices we recorded on 12 days for EWR→LIS, May, 6–9 nights." Google, when present: "Google: low for this route · typical $520–$690". | "Check airline booking" opens our search prefilled with the itinerary. The existing user-initiated check shows "Book with airline" only for a seller-confirmed airline option, because the handoff lasts 2 minutes. |
 | verified, past TTL | "Last verified 5 h ago · price may have changed", plus the cached claim as above | Same |
 | cached (only if `DISCOVERY_PUBLISH_CACHED=1`) | "Cached price $398 · recorded 3 h ago · not yet verified · bags may cost extra", plus the cached claim | "Search live fares"; secondary "See on Aviasales" (affiliate) |
 
@@ -206,7 +206,7 @@ When there are no rows, the engine is disabled, or the app is in demo mode, Team
   - 5-day minimum
   - truncation disabling S3
   - the connection gate
-  - the decide table: `le_cached`, `le_history`, insights `low`/`typical`/`high`/absent
+  - the decide table: `le_cached` (live above cached → no badge), insights `low`/`typical`/`high`/absent
   - the verify matcher
   - TTL and expiry
   - config defaults off, bad values off
@@ -235,7 +235,8 @@ When there are no rows, the engine is disabled, or the app is in demo mode, Team
 2. **Cached-only cards.** After Q1, should cached-only "not yet verified" cards be published?
 3. **Claim-source rule.** May the AGENTS.md rule be amended so that `src/lib/deals/notable.ts` (`annotateNotable` and `historicalBaseline`) is the single source of savings claims, and may the Exceptional badge use the warm accent?
 4. **Plan and schedule.** Which SerpApi plan should the quota target: Free, or Starter at $25/month, which is above the $20 infrastructure cap? Do you approve GitHub Actions at 4 runs/day once enabled?
-5. **Initial scope.** Which origins (1–2), destination list (up to 20), currency and market should v1 start with?
+5. **Live-versus-history rule (later option).** May a verified deal also count as exceptional when the live price is above the cached price but still at least the drop below the cached-history median (`le_history`)? v1 uses `le_cached` only.
+6. **Initial scope.** Which origins (1–2), destination list (up to 20), currency and market should v1 start with?
 
 **Answered by engineering, recorded for review**
 - **Nonstop only.** Travelpayouts cannot prove connection protection, and the 2026-12-03 decision withholds trusted highlights when protection is unknown.

@@ -82,15 +82,29 @@ export function purposeOf(u: URL): RequestPurpose {
   return "discovery";
 }
 
+/** A programming error: a background (discovery engine) request must never be a booking check. */
+export class BackgroundPurposeError extends Error {}
+
+export interface ProviderFetchOptions {
+  /** Only "background" may be set by a caller; booking checks are recognized from the URL, never declared. */
+  purpose?: "background";
+}
+
 /**
  * The only way providers call out. Enforces the provider's usage budget, records every request in
  * the usage ledger, and shares one fetch between identical concurrent bodiless GETs (each caller
  * gets its own clone of the response).
  */
-export function providerFetch(url: string, init: RequestInit, providerName: string): Promise<Response> {
+export function providerFetch(url: string, init: RequestInit, providerName: string, opts: ProviderFetchOptions = {}): Promise<Response> {
   const provider = providerName.toLowerCase().replace(/[^a-z0-9]/g, "");
   const clean = stripCredentials(url);
   const parsed = new URL(url);
+  const background = opts.purpose === "background";
+  // Never re-purpose: a background call carrying a booking reference (departure_token, booking_token, a Duffel offer
+  // refresh) would spend the checkout reserve. Refused before any budget, pause or network step.
+  if (background && purposeOf(parsed) === "checkout")
+    return Promise.reject(new BackgroundPurposeError("background requests must not carry booking references"));
+  const purpose: RequestPurpose = background ? "background" : purposeOf(parsed);
   const kind = `${provider}:${parsed.searchParams.get("engine") ?? redactPath(parsed.pathname)}`;
   const pause = pauseKey(provider, parsed, init);
   const pausedUntil = pause ? pauses.get(pause) : undefined;
@@ -102,7 +116,8 @@ export function providerFetch(url: string, init: RequestInit, providerName: stri
     void ledger.record({ at: new Date().toISOString(), provider, kind, outcome, deduped, url: redactForLog(url) });
 
   // A body or a method other than GET could mean a different answer, so only plain GETs are shared.
-  const key = !init.body && (init.method ?? "GET").toUpperCase() === "GET" ? `${provider} ${clean}` : undefined;
+  // Background requests are never shared, so each one is counted against both budgets.
+  const key = !background && !init.body && (init.method ?? "GET").toUpperCase() === "GET" ? `${provider} ${clean}` : undefined;
   const shared = key ? inflight.get(key) : undefined;
   if (shared)
     return shared.then(
@@ -119,7 +134,9 @@ export function providerFetch(url: string, init: RequestInit, providerName: stri
   const sent = (async () => {
     let release: () => void;
     try {
-      release = await ledger.reserve(provider, new Date(), purposeOf(parsed));
+      // Background: the engine's own budget first (spent even if the provider budget then refuses), then the provider's.
+      if (background) await ledger.reserveBackground(provider);
+      release = await ledger.reserve(provider, new Date(), purpose);
     } catch (e) {
       if (!(e instanceof BudgetError)) {
         console.error("provider usage ledger unavailable", e);

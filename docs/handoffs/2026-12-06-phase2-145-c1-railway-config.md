@@ -21,6 +21,7 @@ What is committed instead:
   - Healthcheck path `/api/health`, timeout 120 s. Railway's default is 300 s (https://docs.railway.com/deployments/healthchecks).
   - Restart policy On Failure, max retries 10.
   - Replicas 1.
+  - **Required** service variable `RAILPACK_NODE_VERSION=24`. See "Node 24" below.
   - Service variable `RAILPACK_NODE_NPM_INSTALL=npm ci`. Railpack defaults to `npm install`, and this variable opts into `npm ci` (https://github.com/railwayapp/railpack/blob/main/docs/src/content/docs/config/recommendations.md).
 
 ## Why these settings
@@ -28,7 +29,7 @@ What is committed instead:
 - **`npm run start` honors `$PORT`.** Railway's troubleshooting page says Next needs `next start --port ${PORT-3000}`. Our installed CLI already reads `PORT`: `node_modules/next/dist/bin/next` defines the `start` command's `-p, --port` option with `.default(3000).env('PORT')`, and the hostname defaults to `0.0.0.0`. No script change is needed.
 - **Healthcheck `/api/health`.** The public view checks configuration only and makes no DB or provider call. It returns 503 when `APP_SECRET` is missing or short, or when `NEXT_PUBLIC_SITE_URL` is missing with Supabase on, so a misconfigured deploy fails its healthcheck and never goes live. `src/proxy.ts` excludes `api/health` from the proxy matcher, so Supabase being down cannot fail a deploy. Railway probes from host `healthcheck.railway.app`. The app has no host allowlist, so nothing needs changing.
 - **One replica.** The search result cache is per instance (RUNBOOK §9). Budgets and rate limits are shared through Supabase only when `SUPABASE_SERVICE_ROLE_KEY` is set.
-- **Node 24 via `railpack.json`.** Railpack's own precedence list (https://github.com/railwayapp/railpack/blob/main/docs/src/content/docs/languages/node.md) is: `RAILPACK_NODE_VERSION` env, then `devEngines.runtime`, then `engines.node`, then `.nvmrc`, then the default `lts`. The docs do not say where `railpack.json` `packages.node` falls in that order (**unverified**). An open range `>=20.9.0` alone could resolve to a newer non-LTS major. Fallback if the first build log does not show Node 24: set `RAILPACK_NODE_VERSION=24` as a service variable. That variable is documented as highest priority.
+- **Node 24 via `railpack.json`.** Railpack's own precedence list (https://github.com/railwayapp/railpack/blob/main/docs/src/content/docs/languages/node.md) is: `RAILPACK_NODE_VERSION` env, then `devEngines.runtime`, then `engines.node`, then `.nvmrc`, then the default `lts`. The docs do not say where `railpack.json` `packages.node` falls in that order (**unverified**). An open range `>=20.9.0` alone could resolve to a newer non-LTS major. So `RAILPACK_NODE_VERSION=24` is a **required** Railway service variable (changed after independent review of #149). It is documented as highest priority, so Node 24 no longer depends on the undocumented `packages.node` precedence. `packages.node` stays in `railpack.json` as a second pin for local `railpack` builds. The first build log should show Node 24.x.
 
 ## GitHub autodeploy and Wait for CI
 
@@ -58,7 +59,7 @@ What is committed instead:
 | Layer | Control | Source |
 |---|---|---|
 | Railway | Workspace → Usage → **Set Usage Limits**, Compute Usage: **Custom email alert $8**, **Hard limit $10**. The minimum hard limit is $10. At the hard limit **all workloads are taken offline**, with emails at 75 %, 90 % and 100 %. | https://docs.railway.com/pricing/cost-control |
-| Railway plan | Hobby is $5/month and includes $5 of usage. Free plan services sleep when idle. | https://docs.railway.com/pricing/plans |
+| Railway plan | Hobby is $5/month, and the subscription counts toward usage: the bill is the greater of $5 and actual usage. With the $10 hard limit, hosting is capped at about $10. Free plan services sleep when idle. | https://docs.railway.com/pricing/plans |
 | App | Per-provider budgets (`<PROVIDER>_DAILY_BUDGET` / `_MONTHLY_BUDGET`, with defaults even when unset), `SEARCH_VISITOR_DAILY_LIMIT`, `SEARCH_SITE_HOURLY_LIMIT` | `.env.example` |
 | SerpApi | The free plan stops at 250 searches/month. With no paid plan it cannot overbill. | `.env.example`, `docs/inventory-sources.md` |
 | Supabase Free | No overage billing. Limits are enforced instead (500 MB DB, 5 GB egress, pause after a week of low activity). | https://github.com/supabase/supabase/blob/master/packages/shared-data/plans.ts |

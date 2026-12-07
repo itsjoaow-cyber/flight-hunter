@@ -26,12 +26,14 @@ jobs:
     name: Dump, encrypt, upload ciphertext
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The database URL secret is passed only to the two steps that need it, never to third-party actions.
     env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
     steps:
       - name: Check configuration
         id: cfg
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           if [ -z "${SUPABASE_DB_URL}" ]; then
@@ -69,6 +71,8 @@ jobs:
 
       - name: Dump and encrypt
         if: steps.cfg.outputs.run == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           umask 077
@@ -78,6 +82,7 @@ jobs:
           trap 'rm -rf "$plain"' EXIT
 
           # Output is written to files and never printed: CLI messages can name the database host.
+          # --db-url works on the pinned CLI 3.5.0; it is deprecated in favour of --remote and removed in CLI v4.
           dump() {
             local name="$1"; shift
             if ! supabase db dump --db-url "$SUPABASE_DB_URL" -f "$plain/$name.sql" "$@" >"$plain/$name.log" 2>&1; then
@@ -92,7 +97,9 @@ jobs:
           }
           dump roles --role-only
           dump schema
-          dump data --data-only --use-copy
+          # Same exclusions as Supabase's own backup workflow: restoring these managed storage tables fails with
+          # "permission denied", which rolls back the whole single-transaction restore.
+          dump data --data-only --use-copy -x "storage.buckets_vectors" -x "storage.vector_indexes"
 
           stamp="$(date -u +%Y%m%dT%H%M%SZ)"
           file="$out/nip-hunter-db-$stamp.tar.gz.age"

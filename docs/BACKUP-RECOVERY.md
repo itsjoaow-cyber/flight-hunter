@@ -16,7 +16,7 @@ Written 2026-12-06 for issue #145. This is for the owner on Windows 11, and Powe
 |---|---|---|
 | `roles.sql` | Custom database roles | `supabase db dump --role-only` |
 | `schema.sql` | Your schemas (`public`: tables, RLS policies, functions). Supabase-managed schemas such as `auth` and `storage` are excluded. | `supabase db dump` |
-| `data.sql` | All rows, as `COPY`. Includes `auth.users`, so it holds **user emails**. | `supabase db dump --data-only --use-copy` |
+| `data.sql` | All rows, as `COPY`. Includes `auth.users`, so it holds **user emails**. | `supabase db dump --data-only --use-copy -x storage.buckets_vectors -x storage.vector_indexes` (those two Supabase-managed tables can't be restored: "permission denied" would roll back the whole restore) |
 
 - **Not backed up:**
   - Auth settings (redirect URLs, SMTP, rate limits). Section 6 lists them so they can be re-entered.
@@ -131,15 +131,20 @@ Remove-Item Env:PGURI
 ## 7. Manual backup alternative
 
 - **Before a risky change:** run the workflow by hand (Actions → Encrypted backup → Run workflow).
-- **From your PC:** this needs the Supabase CLI and Docker Desktop, both installs that need your approval. Then:
+- **From your PC:** this needs the Supabase CLI and Docker Desktop, both installs that need your approval. Work in a folder **outside the repo**, then:
 
   ```powershell
+  $env:PGURI = "<production Session pooler URI, section 4.3>"
   npx supabase db dump --db-url "$env:PGURI" -f roles.sql --role-only
   npx supabase db dump --db-url "$env:PGURI" -f schema.sql
-  npx supabase db dump --db-url "$env:PGURI" -f data.sql --data-only --use-copy
+  npx supabase db dump --db-url "$env:PGURI" -f data.sql --data-only --use-copy -x "storage.buckets_vectors" -x "storage.vector_indexes"
+  Remove-Item Env:PGURI
+  tar -czf backup.tar.gz roles.sql schema.sql data.sql
+  age -r "<your age1... public key>" -o backup.tar.gz.age backup.tar.gz
+  Remove-Item roles.sql, schema.sql, data.sql, backup.tar.gz
   ```
 
-  Encrypt the result with `age -r <age1...> -o backup.tar.gz.age` after packing it with `tar -czf`.
+  `--db-url` works on CLI v3 (the workflow pins 3.5.0). It is deprecated in favour of `--remote` and removed in CLI v4, so on v4 write `--remote "$env:PGURI"` instead (https://github.com/supabase/cli/blob/develop/apps/cli/docs/supabase/db/dump.md).
 - **Paused project past its restore window:** Supabase lets you download a backup of a paused project from the dashboard (https://supabase.com/docs/guides/local-development/restoring-downloaded-backup).
 - **Not available on Free:** dashboard daily backups and Point-in-Time Recovery.
 
@@ -163,5 +168,6 @@ Remove-Item Env:PGURI
   - It prints only the HTTP status and fixed messages, never the response body.
 - **The public `/api/health` that UptimeRobot calls does not query Supabase.** It does not prevent pausing.
 - **It needs the secrets `APP_URL` (the https origin) and `HEALTH_TOKEN`.** Without them it skips, with a notice.
+- **GitHub turns it off after 60 days without repository activity.** In a public repo, scheduled workflows (keepalive **and** backup) are disabled automatically when nothing has happened in the repository for 60 days (https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/disabling-and-enabling-a-workflow). GitHub emails you when it happens. To re-enable: Actions → the workflow → **Enable workflow**. If the repo will be quiet for two months, push any small commit before then.
 
 Supabase says a few requests a day is "usually enough", with no guarantee. Supabase emails you about a week before any pause, so read those emails.

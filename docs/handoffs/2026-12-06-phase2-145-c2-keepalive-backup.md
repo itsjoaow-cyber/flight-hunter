@@ -37,5 +37,10 @@
   - **Unverified:** whether `supabase db dump --db-url` on CLI 3.5.0 runs without `supabase init` in an empty directory. The owner's first manual dispatch tests it; the log withholds the CLI output on failure, so the fallback is to run it locally (BACKUP-RECOVERY §7).
   - Ubuntu's `age` package version on `ubuntu-latest` was not checked.
   - The PostgreSQL winget id is unverified.
+- **Review fixes (2026-12-06, after independent review of #151):**
+  - The data dump now excludes `storage.buckets_vectors` and `storage.vector_indexes`, in the workflow and in the manual commands. This matches Supabase's own backup workflow. Restoring those tables fails with "permission denied", which rolls back the single-transaction restore.
+  - `SUPABASE_DB_URL` moved from job-level `env` to only the config-check and dump steps, so `supabase/setup-cli` never receives it.
+  - BACKUP-RECOVERY §7 is self-contained: it sets and clears `PGURI` itself and packs and encrypts with explicit commands. It notes that `--db-url` is deprecated and removed in CLI v4.
+  - §9 documents GitHub's 60-day inactivity auto-disable for the scheduled workflows.
 - **Review/merge requirements:** green CI and independent review. Independent of C1 and C3.
 - **Next steps:** owner follows BACKUP-RECOVERY §4 (age key, DB URL secret, recipient variable) and adds the `APP_URL` and `HEALTH_TOKEN` secrets after the first deploy. Then dispatch both workflows once.

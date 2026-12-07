@@ -115,7 +115,7 @@ jobs:
 
       - name: Upload ciphertext
         if: steps.cfg.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nip-hunter-db-backup
           path: ${{ runner.temp }}/encrypted/*.age

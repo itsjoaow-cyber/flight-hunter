@@ -1,0 +1,32 @@
+# Railway deployment guide for the owner (2026-12-06, Phase 2 Team C, issue #145, PR C3)
+
+- **Problem:** #145 asks for exact owner steps to deploy on Railway with Supabase Free, Resend SMTP, monitoring, spending safeguards and rollback. The approval covers preparation only. No accounts, purchases or deploys.
+- **Change:**
+  - New `docs/DEPLOY-RAILWAY.md`: 14 numbered sections, each step marked OWNER ACTION or automated, with expected results.
+  - A short link section at the top of `docs/RUNBOOK.md`.
+  - This file.
+- **Decisions/assumptions:**
+  - Migrations are applied by pasting each file into the SQL editor in order. That needs no install. `supabase db push` would need the CLI, which is an install that needs approval.
+  - Healthcheck, restart, replicas and Wait for CI are dashboard settings. Railway Config as Code (`railway.json`) is deprecated and new services cannot use it (https://docs.railway.com/config-as-code). See PR C1 and its handoff for the details.
+  - Resend needs a verified domain, which is a purchase if the owner has none. The guide makes this the first owner decision and gives the private-test fallback: Supabase's built-in email, limited to team addresses.
+  - First deploy runs with no provider keys. Enabling any provider is a separate owner decision with small budgets first.
+  - The guide sets `TRUSTED_IP_HEADER=x-real-ip`, because Railway documents `X-Real-IP` as the client IP header. It does not edit `.env.example`, which Team B owns.
+- **Vendor facts checked 2026-12-06** (Context7 / web):
+  - Railway: Config as Code deprecation, healthcheck default of 300 s and host `healthcheck.railway.app`, Wait for CI semantics and requirements, rollback restoring image and variables, usage limits (email alert, hard limit minimum $10, workloads go offline at the limit), Hobby at $5 including $5, `X-Real-IP`, custom domain CNAME + TXT and 2 per service on Hobby.
+  - Railpack: Node version precedence, `RAILPACK_NODE_NPM_INSTALL`.
+  - Supabase: Free plan limits and pausing, custom SMTP with the 30/hour limit after save, Session pooler for IPv4.
+  - Resend: SMTP settings, Free plan 3,000/month and 100/day.
+  - UptimeRobot: Free plan 50 monitors, 5-minute interval, commercial use allowed.
+  - GitHub: scheduled workflows in public repos disabled after 60 days without activity.
+- **Unverified (marked in the doc):**
+  - whether the Railway hard limit counts the $5 subscription;
+  - Railway usage above the included $5;
+  - custom domain cost;
+  - whether Railway's edge overwrites a client-sent `X-Real-IP`;
+  - GitHub Actions cost for this account;
+  - where `railpack.json` `packages.node` falls in Railpack's precedence;
+  - whether UptimeRobot Free supports custom headers. Not needed, because the monitor uses the public URL.
+- **Commands run (actual results):** see the PR body (lint, `npx vitest run`, link-target check).
+- **Not run / known gaps:** none of the owner steps were executed, by design.
+- **Review/merge requirements:** green CI and independent review. The doc references `railpack.json` (C1) and the workflows and BACKUP-RECOVERY.md (C2). Merge C1 and C2 first, or together, so the links resolve.
+- **Next steps:** owner works through DEPLOY-RAILWAY.md once C1 and C2 are merged and the owner authorizes accounts and spending.

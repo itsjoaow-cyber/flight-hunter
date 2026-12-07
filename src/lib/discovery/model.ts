@@ -77,6 +77,8 @@ export type VerifyOutcome =
 export interface ExistingDeal {
   firstSeenAt: Date;
   status: "cached" | "verified" | "stale" | "expired";
+  /** The stored live price, present on verified deals. */
+  livePrice?: number;
 }
 
 /**
@@ -88,7 +90,11 @@ export type CachedRefresh = Pick<
   DealUpsert,
   "scope_key" | "cached_price" | "cached_fetched_at" | "cached_price_coverage" | "cached_booking_url" | "carrier" |
   "history_points" | "history_days" | "history_median" | "cached_percent_below" | "updated_at" | "expires_at" | "run_id"
->;
+> & {
+  /** Set only to clear the badge when the new cached price fell below the stored live price. */
+  exceptional?: false;
+  live_rule?: null;
+};
 
 /** The row the engine upserts into `discovery_deals` (snake_case, as stored). */
 export interface DealUpsert {

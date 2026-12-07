@@ -1,7 +1,7 @@
 import type { DiscoveryConfig } from "./config";
 import type { CachedRefresh, Candidate, DealUpsert, ExistingDeal, HistorySnapshot, Snapshot, VerifyOutcome } from "./model";
 import { planRequests } from "./plan";
-import { planDealWrite } from "./publish";
+import { DEAL_MAX_AGE_MS, planDealWrite } from "./publish";
 import { scoreCandidates } from "./score";
 import { parseTpResponse, tpUrl } from "./snapshots";
 import { matchLive, serpParams, verifyOutcome } from "./verify";
@@ -96,7 +96,14 @@ export async function runDiscovery(deps: DiscoveryDeps, ctx: { cfg: DiscoveryCon
   // Score against stored history (the current run is excluded inside scoreCandidates).
   const routes = [...new Map(snapshots.map((s) => [`${s.origin}-${s.destination}`, { origin: s.origin, destination: s.destination }])).values()];
   const history = routes.length ? await deps.loadHistory(routes, new Date(now.getTime() - 60 * DAY)) : [];
-  const candidates = scoreCandidates(snapshots, history, { cfg, runId, now, truncated }).slice(0, MAX_DEALS_PER_RUN);
+  const scored = scoreCandidates(snapshots, history, { cfg, runId, now, truncated }).slice(0, MAX_DEALS_PER_RUN);
+  // Look up stored deals before verifying: a deal past first seen + 72 h can never show again, so it gets no recheck
+  // (no SerpApi request is spent on it) and no write.
+  const existing = scored.length ? await deps.existingDeals(scored.map((c) => c.dealKey)) : new Map<string, ExistingDeal>();
+  const candidates = scored.filter((c) => {
+    const seen = existing.get(c.dealKey)?.firstSeenAt;
+    return !seen || seen.getTime() + DEAL_MAX_AGE_MS > now.getTime();
+  });
   summary.candidates = candidates.length;
 
   // Verify the best few live; the rest stay unverified.
@@ -130,13 +137,12 @@ export async function runDiscovery(deps: DiscoveryDeps, ctx: { cfg: DiscoveryCon
 
   // Publish.
   if (candidates.length) {
-    const existing = await deps.existingDeals(candidates.map((c) => c.dealKey));
     const writes = candidates.map((c) => planDealWrite(c, outcomes.get(c)!, { now, existing: existing.get(c.dealKey), runId, allowCached: ctx.allowCached }));
     const upserts = writes.flatMap((w) => (w.kind === "upsert" ? [w.row] : []));
     const refreshes = writes.flatMap((w) => (w.kind === "refresh" ? [w.row] : []));
     if (upserts.length) await deps.upsertDeals(upserts);
     if (refreshes.length) await deps.refreshCached(refreshes);
-    // A refreshed verified deal stays published.
+    // A refreshed verified deal stays published (verified rows are always published).
     summary.published = upserts.filter((r) => r.published).length + refreshes.length;
   }
 

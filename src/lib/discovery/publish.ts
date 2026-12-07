@@ -1,5 +1,5 @@
 import type { CachedRefresh, Candidate, DealUpsert, ExistingDeal, VerifyOutcome } from "./model";
-import { decideExceptional } from "./verify";
+import { VERIFY_TOLERANCE, decideExceptional } from "./verify";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -55,6 +55,10 @@ export function buildDealRow(c: Candidate, outcome: VerifyOutcome, ctx: { now: D
  * What to write for one candidate. An existing verified deal that this run only saw as cached (`unverified`) keeps its
  * live columns, status and `published` flag: only the cached side, the history signal and the expiry are refreshed.
  * A recheck that found the fare gone (stale or not found) still replaces it, because then we know the price is gone.
+ * The kept live price is re-checked against the new cached price with the same rules as a fresh verification:
+ * - live > new cached × 1.10: the deal is no longer the same fare, so it becomes stale and unpublished;
+ * - live > new cached: it stays verified but loses the Exceptional badge (v1 `le_cached` no longer holds);
+ * - otherwise: only the cached side, history and expiry change.
  */
 export function planDealWrite(
   c: Candidate,
@@ -62,10 +66,17 @@ export function planDealWrite(
   ctx: { now: Date; existing?: ExistingDeal; runId: string; allowCached: boolean },
 ): { kind: "upsert"; row: DealUpsert } | { kind: "refresh"; row: CachedRefresh } {
   const row = buildDealRow(c, outcome, { now: ctx.now, firstSeenAt: ctx.existing?.firstSeenAt, runId: ctx.runId, allowCached: ctx.allowCached });
-  if (outcome.kind !== "unverified" || ctx.existing?.status !== "verified") return { kind: "upsert", row };
+  const existing = ctx.existing;
+  if (outcome.kind !== "unverified" || existing?.status !== "verified") return { kind: "upsert", row };
+  const live = existing.livePrice;
+  // No stored live price, or it no longer matches the cached fare: replace with an unpublished stale row.
+  if (live === undefined || live > c.snapshot.price * (1 + VERIFY_TOLERANCE))
+    return { kind: "upsert", row: buildDealRow(c, { kind: "not_found" }, { now: ctx.now, firstSeenAt: existing.firstSeenAt, runId: ctx.runId, allowCached: ctx.allowCached }) };
+  const clearBadge = live > c.snapshot.price;
   return {
     kind: "refresh",
     row: {
+      ...(clearBadge ? { exceptional: false as const, live_rule: null } : {}),
       scope_key: row.scope_key, cached_price: row.cached_price, cached_fetched_at: row.cached_fetched_at, cached_price_coverage: row.cached_price_coverage,
       cached_booking_url: row.cached_booking_url, carrier: row.carrier, history_points: row.history_points, history_days: row.history_days,
       history_median: row.history_median, cached_percent_below: row.cached_percent_below, updated_at: row.updated_at, expires_at: row.expires_at, run_id: row.run_id,

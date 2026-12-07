@@ -371,7 +371,7 @@ describe("runDiscovery (mocked I/O)", () => {
     const first = new Date("2026-12-26T06:00:00Z");
     const d = deps({
       serpSearch: vi.fn(async () => Promise.reject({ kind: "rate_limited" })),
-      existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: first, status: "verified" as const }]))),
+      existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: first, status: "verified" as const, livePrice: 390 }]))),
     });
     const s = await run(d);
     expect(d.upsertDeals).not.toHaveBeenCalled();
@@ -381,10 +381,61 @@ describe("runDiscovery (mocked I/O)", () => {
     expect(s.published).toBe(1);
   });
 
+  describe("re-checks a kept live price against a falling cached price", () => {
+    /** Same body, with the cheap pair at `cheap`. */
+    const bodyWith = (cheap: number) => ({ ...tpBody, data: tpBody.data.map((row, i) => (i === 0 ? { ...row, price: cheap } : row)) });
+    const keep = (livePrice: number, cheap: number) =>
+      deps({
+        fetchTp: vi.fn(async () => bodyWith(cheap)),
+        serpSearch: vi.fn(async () => Promise.reject({ kind: "rate_limited" })),
+        existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: new Date("2026-12-27T06:00:00Z"), status: "verified" as const, livePrice }]))),
+      });
+
+    it("live 390 was exceptional against cached 398; cached falls to 350, so the deal becomes stale and unpublished", async () => {
+      const d = keep(390, 350);
+      const s = await run(d);
+      expect(d.refreshCached).not.toHaveBeenCalled();
+      expect(d.upsertDeals.mock.calls[0][0]).toEqual([expect.objectContaining({ status: "stale", published: false, exceptional: false, live_rule: null, live_price: null, cached_price: 350 })]);
+      expect(s.published).toBe(0);
+    });
+
+    it("cached falls just below live (within 10%): stays verified but loses the Exceptional badge", async () => {
+      const d = keep(390, 380);
+      await run(d);
+      expect(d.upsertDeals).not.toHaveBeenCalled();
+      const [refresh] = d.refreshCached.mock.calls[0][0];
+      expect(refresh).toMatchObject({ cached_price: 380, exceptional: false, live_rule: null });
+      expect(refresh).not.toHaveProperty("status");
+      expect(refresh).not.toHaveProperty("published");
+    });
+
+    it("cached stays at or above live: the badge is left alone", async () => {
+      const [refresh] = (await (async () => {
+        const d = keep(390, 395);
+        await run(d);
+        return d.refreshCached.mock.calls[0][0];
+      })());
+      expect(refresh).toMatchObject({ cached_price: 395 });
+      expect(refresh).not.toHaveProperty("exceptional");
+    });
+  });
+
+  it("spends no recheck and writes nothing for a deal past first seen + 72 h", async () => {
+    const d = deps({
+      existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: new Date("2026-12-25T05:59:00Z"), status: "verified" as const, livePrice: 390 }]))),
+    });
+    const s = await run(d);
+    expect(d.existingDeals).toHaveBeenCalledTimes(1);
+    expect(d.serpSearch).not.toHaveBeenCalled();
+    expect(d.upsertDeals).not.toHaveBeenCalled();
+    expect(d.refreshCached).not.toHaveBeenCalled();
+    expect(s).toMatchObject({ candidates: 0, serpRequests: 0, published: 0 });
+  });
+
   it("still replaces an existing verified deal when the recheck finds the fare gone", async () => {
     const d = deps({
       serpSearch: vi.fn(async () => serpBody(700)),
-      existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: NOW, status: "verified" as const }]))),
+      existingDeals: vi.fn(async (keys: string[]) => new Map(keys.map((k) => [k, { firstSeenAt: new Date("2026-12-27T06:00:00Z"), status: "verified" as const, livePrice: 390 }]))),
     });
     await run(d);
     expect(d.refreshCached).not.toHaveBeenCalled();

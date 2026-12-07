@@ -27,6 +27,11 @@
   - `not_found` maps to status `stale`, as noted in `publish.ts`.
   - Regression tests added (37 core tests).
   - `origin/main` merged in.
+- **Review round 2, fixed:**
+  - `ExistingDeal` carries the stored live price. When a verified deal is kept on a run that cannot recheck it, `planDealWrite` checks the stored live price against the new cached price. Live above cached × 1.10 writes a stale, unpublished row. Live above cached keeps it verified but clears `exceptional` and `live_rule`. Otherwise it is a plain cached refresh.
+  - Existing deals are looked up before verification. Deals past first seen + 72 h get no SerpApi recheck and no write.
+  - Regression tests: the 398 → 350 drop, the within-10% badge clear, the badge kept, and the aged-out skip (41 core tests).
+  - `origin/main` merged in (includes #155 and #156).
 - **Carried to B5:** I/O modules must `import "server-only"`; the design doc §3 wording for these two behaviours gets updated there, avoiding a conflict with #155's doc edit.
 - **Carried to B6:** map rows to an honest data kind (live only when verified).
 - **Next steps:** B5, the run endpoint wiring deps, lease, slot and env. It depends on #155, #156 and this PR.

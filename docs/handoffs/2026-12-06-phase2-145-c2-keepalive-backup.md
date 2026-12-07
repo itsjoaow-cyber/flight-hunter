@@ -1,0 +1,41 @@
+# Keepalive and encrypted backup workflows (2026-12-06, Phase 2 Team C, issue #145, PR C2)
+
+- **Problem:** Supabase Free pauses after a week of low activity and offers no downloadable daily backups. The repo is public, so any backup must be encrypted and kept out of logs.
+- **Change:**
+  - `.github/workflows/keepalive.yml`: runs daily and on manual dispatch. It calls the detailed `/api/health`.
+  - `.github/workflows/backup.yml`: runs weekly and on manual dispatch. It dumps the database, encrypts it with age and uploads only the ciphertext.
+  - `docs/BACKUP-RECOVERY.md`: owner steps for setup, decryption, restore, the quarterly drill and the manual alternative.
+  - This file.
+- **Decisions/assumptions:**
+  - **Keepalive.** I checked that the detailed path really queries Supabase:
+    - `respond.ts` `detailed()` calls `readLedger()`, which calls `usageLedger().load()`.
+    - With `SUPABASE_SERVICE_ROLE_KEY` and `NEXT_PUBLIC_SUPABASE_URL` set, `load()` runs `select … from provider_usage` through PostgREST (`ledger.ts` L142-160).
+    - It refreshes when the last load is more than 60 s old, and detail is cached 30 s, so a daily call always queries.
+    - Without the key, `load()` reads a local file instead. The workflow therefore also requires `shared_store: ok`, which uses the same env condition, and `usage_ledger: ok`.
+    - It prints only the HTTP status and fixed strings, never the body. The public view does not touch Supabase, so UptimeRobot does not keep it awake. No `src` change was needed.
+  - **Backup.**
+    - The recipient is a repository **variable** (`vars.BACKUP_AGE_RECIPIENT`), because it is a public key. The run fails closed unless it matches `^age1[0-9a-z]{58}$`.
+    - age comes from the Ubuntu apt archive, not a downloaded binary.
+    - The Supabase CLI is pinned to 3.5.0 through `supabase/setup-cli@v3`, the same as `rls.yml`. `--db-url` is used because it works in v3; it is deprecated in favour of `--remote` and removed in v4 (https://github.com/supabase/cli/blob/develop/apps/cli/docs/supabase/db/dump.md).
+    - CLI output goes to files that are deleted. Only fixed messages are printed. The password is additionally masked with `::add-mask::`, both raw and percent-decoded.
+    - Plaintext lives in `$RUNNER_TEMP/plain` (umask 077), which a trap removes. The upload path holds only `.age` files whose header was checked.
+    - Retention is 14 days. `actions/upload-artifact@v4` matches the repo's existing pin; #140 proposes v7.
+  - Neither workflow runs on push, so they never affect Railway's Wait for CI.
+- **Commands run (actual results):**
+  - `npm run lint`: clean.
+  - `npx vitest run`: 41 files and 368 tests passed.
+  - js-yaml parse of all four workflows: OK. Triggers are schedule and workflow_dispatch, and permissions are `contents: read`.
+  - `bash -n` on the extracted run scripts: OK.
+  - Local runs of the extracted scripts:
+    - Keepalive with no secrets: notice, exit 0.
+    - Keepalive with a non-https URL: error, exit 1.
+    - Backup with no DB URL: notice, `run=false`, exit 0.
+    - Backup with a DB URL but no recipient: error, exit 1.
+    - Backup with a valid recipient: masks emitted, `run=true`.
+- **Not run / known gaps:**
+  - Neither workflow has run on GitHub: they trigger only on schedule or dispatch, and no secrets exist.
+  - **Unverified:** whether `supabase db dump --db-url` on CLI 3.5.0 runs without `supabase init` in an empty directory. The owner's first manual dispatch tests it; the log withholds the CLI output on failure, so the fallback is to run it locally (BACKUP-RECOVERY §7).
+  - Ubuntu's `age` package version on `ubuntu-latest` was not checked.
+  - The PostgreSQL winget id is unverified.
+- **Review/merge requirements:** green CI and independent review. Independent of C1 and C3.
+- **Next steps:** owner follows BACKUP-RECOVERY §4 (age key, DB URL secret, recipient variable) and adds the `APP_URL` and `HEALTH_TOKEN` secrets after the first deploy. Then dispatch both workflows once.

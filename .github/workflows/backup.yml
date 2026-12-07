@@ -1,0 +1,117 @@
+# Weekly encrypted Supabase backup, issue #145. Recovery steps: docs/BACKUP-RECOVERY.md.
+#
+# Dumps roles, schema and data separately with the Supabase CLI, packs them, and encrypts the archive with age to the
+# public key in the BACKUP_AGE_RECIPIENT repository VARIABLE before anything is uploaded. Only the ciphertext is
+# uploaded as a 14-day artifact. PUBLIC REPO: artifacts of a public repository can be downloaded by other GitHub users,
+# so a plaintext dump must never be uploaded, and no dump output reaches the log.
+#
+# - SUPABASE_DB_URL secret unset: the job succeeds with a notice and does nothing (inert until the owner sets it).
+# - SUPABASE_DB_URL set but BACKUP_AGE_RECIPIENT missing or malformed: the job FAILS before dumping (fail closed).
+name: Encrypted backup
+
+on:
+  schedule:
+    - cron: "23 6 * * 0" # weekly, Sunday 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump, encrypt, upload ciphertext
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL}" ]; then
+            echo "::notice title=Backup skipped::SUPABASE_DB_URL repository secret is not set. Nothing was dumped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Fail closed: never dump without a place to encrypt to.
+          if ! printf '%s' "${BACKUP_AGE_RECIPIENT}" | grep -Eq '^age1[0-9a-z]{58}$'; then
+            echo "::error::BACKUP_AGE_RECIPIENT repository variable is missing or is not an age public key (age1...). Refusing to dump."
+            exit 1
+          fi
+          # The whole URL is already masked as a secret; also mask the password alone (raw and percent-decoded).
+          python3 - <<'PY'
+          import os, urllib.parse
+          pw = urllib.parse.urlsplit(os.environ["SUPABASE_DB_URL"]).password or ""
+          for v in {pw, urllib.parse.unquote(pw)} - {""}:
+              print(f"::add-mask::{v}")
+          PY
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      # age from the Ubuntu archive (signed apt repository), not a downloaded binary.
+      - name: Install age
+        if: steps.cfg.outputs.run == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age >/dev/null
+          age --version
+
+      - name: Install Supabase CLI
+        if: steps.cfg.outputs.run == 'true'
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Dump and encrypt
+        if: steps.cfg.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          plain="$RUNNER_TEMP/plain"
+          out="$RUNNER_TEMP/encrypted"
+          mkdir -p "$plain" "$out"
+          trap 'rm -rf "$plain"' EXIT
+
+          # Output is written to files and never printed: CLI messages can name the database host.
+          dump() {
+            local name="$1"; shift
+            if ! supabase db dump --db-url "$SUPABASE_DB_URL" -f "$plain/$name.sql" "$@" >"$plain/$name.log" 2>&1; then
+              echo "::error::supabase db dump ($name) failed. Output withheld (it can name the host). Run docs/BACKUP-RECOVERY.md, Manual backup, locally to see the error."
+              exit 1
+            fi
+            if [ ! -s "$plain/$name.sql" ]; then
+              echo "::error::supabase db dump ($name) produced an empty file."
+              exit 1
+            fi
+            echo "Dumped $name"
+          }
+          dump roles --role-only
+          dump schema
+          dump data --data-only --use-copy
+
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          file="$out/nip-hunter-db-$stamp.tar.gz.age"
+          tar -C "$plain" -cf - roles.sql schema.sql data.sql | gzip -9 | age -r "$BACKUP_AGE_RECIPIENT" -o "$file"
+
+          # Upload only a file that is really age ciphertext.
+          if [ "$(head -c 21 "$file")" != "age-encryption.org/v1" ]; then
+            rm -f "$file"
+            echo "::error::Encrypted file has no age header. Nothing uploaded."
+            exit 1
+          fi
+          echo "Encrypted archive: $(basename "$file") ($(stat -c %s "$file") bytes)"
+
+      - name: Upload ciphertext
+        if: steps.cfg.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nip-hunter-db-backup
+          path: ${{ runner.temp }}/encrypted/*.age
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

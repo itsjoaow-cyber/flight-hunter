@@ -37,6 +37,12 @@ export const can = {
   track: (target: Owned, userId: string) => target.groupId == null && target.ownerId === userId,
   /** Observations and notifications are visible to, and changeable by, their owner only. */
   ownRow: (row: { ownerId: string }, userId: string) => row.ownerId === userId,
+  /**
+   * Discovery deals are public, signed in or not. RLS (discovery_deals_public_read) allows published, unexpired cached
+   * or verified rows; the app is stricter and hides cached rows unless DISCOVERY_PUBLISH_CACHED=1.
+   */
+  viewDiscoveryDeal: (row: { published: boolean; status: string; expiresAt: string }, now: number, allowCached: boolean) =>
+    row.published && Date.parse(row.expiresAt) > now && (row.status === "verified" || (row.status === "cached" && allowCached)),
 };
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

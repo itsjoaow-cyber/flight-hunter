@@ -24,7 +24,7 @@ If C1 or C2 have not merged yet, wait for them before starting section 5.
 - You need a GitHub login with admin rights on `itsjoaow-cyber/flight-hunter`, a password manager, and Node.js 24 (`node -v`).
 - **Decide first: do you have a domain name?**
   - Resend (the sign-in email provider) only sends from a domain you verify. Without one, you can skip section 3. Supabase's built-in email then works only for your own team's addresses, with a very low hourly limit. That is enough for a private test with just you.
-  - Buying a domain is a purchase. That is your decision.
+  - **Two things here cost money: the Railway Hobby plan ($5 a month, section 5) and a domain, if you buy one.** Both are purchases, and both are your decision. Everything else in this guide is on free plans.
 
 ## 1. Create the Supabase project (OWNER ACTION)
 
@@ -80,7 +80,7 @@ Use the SQL editor. It needs nothing installed. `supabase db push` needs the Sup
    | Username | `resend` |
    | Password | the Resend API key |
 
-   Source: https://resend.com/docs/send-with-supabase-smtp. Port 465 is implicit TLS. 587 uses STARTTLS.
+   Source: https://resend.com/docs/send-with-supabase-smtp. Use port 465 (implicit TLS), the port Resend's Supabase guide lists.
 6. Click **Save**. Supabase then sets the email rate limit to 30 messages an hour (https://supabase.com/docs/guides/auth/auth-smtp). Keep that for a private beta. You can change it under **Authentication → Rate Limits**.
 
 ## 4. Generate the app secrets (OWNER ACTION, on your PC)
@@ -91,6 +91,8 @@ In PowerShell, run each line once. Each prints a different 64-character value:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # -> APP_SECRET
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # -> HEALTH_TOKEN
 ```
+
+Optional: to keep the value off the screen, add ` | Set-Clipboard` to the end of a line. The value then goes straight to the clipboard, and you can paste it into your password manager. Do one at a time.
 
 Save both in your password manager under these names. They must be different values. Never reuse them anywhere else.
 
@@ -103,7 +105,7 @@ Save both in your password manager under these names. They must be different val
    2. Under **Compute Usage**, set **Custom email alert** to `8` and **Hard limit** to `10`. The minimum hard limit is $10.
    3. Save.
 
-   At the hard limit **Railway takes all workloads offline**, and it emails you at 75 %, 90 % and 100 % (https://docs.railway.com/pricing/cost-control). Whether the $5 subscription counts toward the $10 is **unverified**. Check the wording in the modal.
+   At the hard limit **Railway takes all workloads offline**, and it emails you at 75 %, 90 % and 100 % (https://docs.railway.com/pricing/cost-control). The $5 Hobby subscription counts toward usage, so your bill is the greater of $5 and actual usage. With a $10 hard limit, hosting is capped at about $10 a month (https://docs.railway.com/pricing/plans).
 4. Click **New Project**, choose **Deploy from GitHub repo**, and pick `itsjoaow-cyber/flight-hunter`. If Railway asks, install its GitHub app **only for this repository**.
 5. **Stop the first build before it finishes.** It will fail its healthcheck anyway, because the variables are not set yet. Go straight to section 6, then redeploy.
 
@@ -139,6 +141,7 @@ Open the service, go to **Variables**, and use **New Variable** or **Raw Editor*
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **Required** | Section 1 |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Required** | Section 1. Shared budgets and rate limits, and the keepalive, need it. |
 | `ADMIN_EMAILS` | Recommended | Your email, for `/admin/usage` |
+| `RAILPACK_NODE_VERSION` | **Required** | `24`. The same Node major as CI. This variable has top priority in Railpack. Without it, `engines >=20.9.0` could resolve to a newer major. |
 | `RAILPACK_NODE_NPM_INSTALL` | Recommended | `npm ci`. Exact locked dependencies (Railpack defaults to `npm install`). |
 | `TRUSTED_IP_HEADER` | Recommended | `x-real-ip`. Railway's edge sends the client IP in `X-Real-IP` (https://docs.railway.com/networking/public-networking/specs-and-limits). Whether the edge overwrites a value a client sends is **unverified**. |
 | `SERPAPI_API_KEY`, `DUFFEL_ACCESS_TOKEN`, `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER` | **Leave unset for the first deploy** | Adding any of them is a separate owner decision (section 11) |
@@ -148,7 +151,7 @@ Then open **Deployments** and click **Deploy** (or ⌘K / Ctrl+K → "Deploy Lat
 
 - The build log shows Node `24.x` and `npm ci`.
 - The healthcheck passes and the deployment shows **Active**.
-- If the log shows a Node version other than 24, add the variable `RAILPACK_NODE_VERSION` = `24` and redeploy. That variable takes priority over everything else (https://github.com/railwayapp/railpack/blob/main/docs/src/content/docs/languages/node.md).
+- If the log shows a Node version other than 24, check that `RAILPACK_NODE_VERSION` is exactly `24`, then redeploy. That variable takes priority over everything else (https://github.com/railwayapp/railpack/blob/main/docs/src/content/docs/languages/node.md).
 
 ## 8. Supabase auth URLs (OWNER ACTION)
 
@@ -188,6 +191,8 @@ Then run each workflow once by hand: **Actions → Keepalive → Run workflow**,
 
 After that they run by themselves (**automated**): keepalive daily, backup weekly. Neither prints secrets or response bodies, and neither ever starts a flight search.
 
+In a public repo, GitHub **automatically disables scheduled workflows after 60 days with no repository activity** (https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/disabling-and-enabling-a-workflow). GitHub emails you when it does. Without the keepalive, Supabase can pause a week later. To re-enable: Actions → the workflow → **Enable workflow**. If the repo will be quiet for two months, push any small commit before then.
+
 ## 11. First smoke test (OWNER ACTION)
 
 Do this with demo mode off, which is automatic once the Supabase variables are set, and with **no provider keys**.
@@ -218,7 +223,7 @@ Do this with demo mode off, which is automatic once the Supabase variables are s
 
 | Item | Expected | Notes |
 |---|---|---|
-| Railway Hobby | $5 subscription, which includes $5 of usage | One small always-on Next.js service. Usage above $5 is billed. The hard limit is **$10**. |
+| Railway Hobby | $5 minimum (the subscription counts toward usage: you pay the greater of $5 and actual usage) | One small always-on Next.js service. The hard limit caps it at about **$10**. |
 | Railway usage above the included $5 | $0–5 (**unverified estimate**) | Depends on RAM and CPU. Check **Usage** after the first week. |
 | Supabase Free | $0 | No overage: limits are enforced instead |
 | Resend Free | $0 | 3,000 emails a month, 100 a day |

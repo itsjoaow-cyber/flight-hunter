@@ -19,13 +19,19 @@
   - UptimeRobot: Free plan 50 monitors, 5-minute interval, commercial use allowed.
   - GitHub: scheduled workflows in public repos disabled after 60 days without activity.
 - **Unverified (marked in the doc):**
-  - whether the Railway hard limit counts the $5 subscription;
   - Railway usage above the included $5;
   - custom domain cost;
   - whether Railway's edge overwrites a client-sent `X-Real-IP`;
   - GitHub Actions cost for this account;
   - where `railpack.json` `packages.node` falls in Railpack's precedence;
   - whether UptimeRobot Free supports custom headers. Not needed, because the monitor uses the public URL.
+- **Review fixes (2026-12-06, after independent review of #152):**
+  - `RAILPACK_NODE_VERSION=24` is now a required variable in §7.
+  - The Hobby wording is corrected: the subscription counts toward usage, the bill is the greater of $5 and actual usage, and hosting is capped at about $10.
+  - §0 says plainly that Hobby and a domain are the paid items.
+  - Resend is set to port 465 only.
+  - §4 offers an optional `| Set-Clipboard`.
+  - §10 documents GitHub's 60-day auto-disable of scheduled workflows.
 - **Commands run (actual results):** see the PR body (lint, `npx vitest run`, link-target check).
 - **Not run / known gaps:** none of the owner steps were executed, by design.
 - **Review/merge requirements:** green CI and independent review. The doc references `railpack.json` (C1) and the workflows and BACKUP-RECOVERY.md (C2). Merge C1 and C2 first, or together, so the links resolve.

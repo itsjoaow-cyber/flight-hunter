@@ -1,9 +1,10 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { airports } from "@/lib/airports/server";
 import { MAX_DAYS_AHEAD, datePairs } from "@/lib/search/schema";
 import type { DataPhoto } from "@/lib/destinations/photo-types";
-import { REGIONS, type Cabin, type Deal, type Market, type SearchInput } from "@/lib/types";
+import { REGIONS, type Cabin, type Deal, type Market, type PriceInsights, type SearchInput } from "@/lib/types";
 import { ProviderError, providerFetch, type FlightProvider } from "./types";
 
 /**
@@ -40,6 +41,7 @@ interface SerpResponse {
   search_parameters?: { adults?: number | string; currency?: string };
   booking_options?: { together?: SerpOption; separate_tickets?: boolean }[];
   selected_flights?: { flights: SerpSegment[] }[];
+  price_insights?: unknown;
 }
 
 async function serp(params: Record<string, string>, signal: AbortSignal): Promise<SerpResponse> {
@@ -58,6 +60,31 @@ async function serp(params: Record<string, string>, signal: AbortSignal): Promis
 }
 
 const minutes = (t: string) => t.slice(11, 16);
+
+const insightPrice = z.number().positive();
+const insightLevel = z.string().transform((v) => v.trim().toLowerCase()).pipe(z.enum(["low", "typical", "high"]));
+const insightRange = z.tuple([insightPrice, insightPrice]).refine(([lo, hi]) => lo <= hi);
+
+/**
+ * Google's price insights from a search response, field by field: a malformed field is dropped,
+ * never trusted. `price_history` is deliberately not kept. Returns undefined when neither a
+ * price level nor a typical range survives.
+ */
+export function parsePriceInsights(raw: unknown, currency: string): PriceInsights | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const level = insightLevel.safeParse(r.price_level);
+  const range = insightRange.safeParse(r.typical_price_range);
+  if (!level.success && !range.success) return undefined;
+  const lowest = insightPrice.safeParse(r.lowest_price);
+  return {
+    source: "google_flights",
+    ...(level.success && { priceLevel: level.data }),
+    ...(lowest.success && { lowestPrice: lowest.data }),
+    ...(range.success && { typicalRange: range.data }),
+    currency,
+  };
+}
 
 /** A mixed-cabin connection cannot satisfy a request for one cabin on every segment. */
 function matchesCabin(flights: SerpSegment[], cabin: Cabin): boolean {
@@ -136,9 +163,12 @@ export const serpapiProvider: FlightProvider = {
           signal,
         );
         const fetchedAt = new Date().toISOString();
+        // Same response, no extra request. Labelled with the currency SerpApi says it answered in.
+        const priceInsights = parsePriceInsights(body.price_insights, body.search_parameters?.currency ?? input.currency);
         return [...(body.best_flights ?? []), ...(body.other_flights ?? [])]
           .map((it) => mapSerpItinerary(it, { input, depart, ret, fetchedAt }))
-          .filter((d): d is Deal => d !== null);
+          .filter((d): d is Deal => d !== null)
+          .map((d) => (priceInsights ? { ...d, priceInsights } : d));
       }),
     );
     const ok = results.filter((r) => r.status === "fulfilled").flatMap((r) => r.value);

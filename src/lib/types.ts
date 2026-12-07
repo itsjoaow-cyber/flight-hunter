@@ -130,6 +130,23 @@ export interface Deal {
   bookingUrl: string;
   bookingLabel: string;
   notable?: Notable;
+  /** Google's own price rating for the searched trip, from the same SerpApi response. Never our savings claim. */
+  priceInsights?: PriceInsights;
+}
+
+/**
+ * Google Flights "price insights" for one searched route and date pair, parsed from the SerpApi
+ * search response that produced the deal (no extra request). Attributed to Google wherever shown,
+ * and never an input to `annotateNotable` or any "below similar" badge.
+ */
+export interface PriceInsights {
+  source: "google_flights";
+  priceLevel?: "low" | "typical" | "high";
+  lowestPrice?: number;
+  /** Google's typical price range for this trip, low to high. */
+  typicalRange?: [number, number];
+  /** Currency SerpApi answered in. */
+  currency: string;
 }
 
 /** A comparison we can actually justify from data in hand. */

@@ -1,0 +1,73 @@
+# Daily keepalive for the deployed app, issue #145.
+#
+# The authorized (detailed) GET /api/health reads the provider_usage table through PostgREST when the server has
+# SUPABASE_SERVICE_ROLE_KEY (src/lib/health/respond.ts -> usageLedger().load() in src/lib/usage/ledger.ts). That is a
+# real database query, which keeps a Supabase Free project from being paused for low activity. The public health view
+# (what UptimeRobot calls) is configuration-only and does NOT touch Supabase.
+#
+# Inert until the owner adds the APP_URL and HEALTH_TOKEN repository secrets (see docs/DEPLOY-RAILWAY.md); without
+# them the job succeeds with a notice and calls nothing. It never triggers a flight search or a provider request.
+# PUBLIC REPO: the response body, the URL and the token are never printed. Only the HTTP status and fixed strings are.
+name: Keepalive
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # daily, 09:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Detailed health check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call /api/health with the health token
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          HEALTH_TOKEN: ${{ secrets.HEALTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL}" ] || [ -z "${HEALTH_TOKEN}" ]; then
+            echo "::notice title=Keepalive skipped::APP_URL or HEALTH_TOKEN repository secret is not set. Nothing was called."
+            exit 0
+          fi
+          case "${APP_URL}" in
+            https://*) ;;
+            *) echo "::error::APP_URL must start with https://"; exit 1 ;;
+          esac
+
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+          # stderr is discarded: curl error messages can contain the host name.
+          status="$(curl -s -o "$body" -w '%{http_code}' --max-time 30 --retry 2 --retry-all-errors \
+            -H "Authorization: Bearer ${HEALTH_TOKEN}" "${APP_URL%/}/api/health" 2>/dev/null)" || status="000"
+          echo "HTTP status: ${status}"
+          if [ "${status}" != "200" ]; then
+            echo "::error::Health check did not return 200 (000 = no response). See docs/RUNBOOK.md, Troubleshooting."
+            exit 1
+          fi
+
+          # Read two fixed-string check levels; nothing from the body is echoed.
+          level() { jq -r --arg n "$1" '[.checks[]? | select(.name == $n) | .level][0] // "missing"' "$body" 2>/dev/null || echo "unparsable"; }
+          shared="$(level shared_store)"
+          ledger="$(level usage_ledger)"
+          if [ "${ledger}" = "missing" ] || [ "${ledger}" = "unparsable" ]; then
+            echo "::error::No detailed health returned. HEALTH_TOKEN does not match the server's, or is shorter than 32 characters there."
+            exit 1
+          fi
+          if [ "${shared}" != "ok" ]; then
+            echo "::error::Server has no SUPABASE_SERVICE_ROLE_KEY, so the ledger read does not reach Supabase and cannot prevent pausing."
+            exit 1
+          fi
+          if [ "${ledger}" != "ok" ]; then
+            echo "::error::Usage ledger read from Supabase failed or timed out. Check the Supabase project status."
+            exit 1
+          fi
+          echo "Supabase usage ledger: readable (database activity recorded)"

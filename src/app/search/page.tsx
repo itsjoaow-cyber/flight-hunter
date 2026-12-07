@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { after } from "next/server";
 import { createAlert, saveSearch } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
+import { PriceInsight } from "@/components/price-insight";
 import { SearchCoverage } from "@/components/provider-status";
 import { Results } from "@/components/results";
 import { SearchForm } from "@/components/search-form";
@@ -260,6 +261,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           )}
           {items.length ? (
             <>
+              <PriceInsight deals={outcome!.deals} currency={input_.currency} demo={outcome!.demo} />
               <Results items={items} groups={groups} signedIn={!!session} loginHref={loginHref} />
               <SearchCoverage coverage={outcome!.coverage} />
               <p className="text-xs text-muted">

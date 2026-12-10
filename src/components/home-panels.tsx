@@ -219,7 +219,10 @@ export function HomeTripSummary({ trip }: { trip: FeaturedTrip }) {
           {from ? (
             <>
               from {formatMoney(from.priceTotal, from.currency)}
-              <span className="sr-only"> (sample data)</span>
+              {/* Visible, not sr-only: sighted users must see this is a sample price even when the demo banner is offscreen. */}
+              <span data-testid="trip-summary-sample" className="rounded-full bg-on-accent/15 px-2 py-0.5 text-xs font-semibold">
+                sample
+              </span>
             </>
           ) : (
             <>

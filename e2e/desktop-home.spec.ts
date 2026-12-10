@@ -31,6 +31,21 @@ test.describe("desktop home composition", () => {
     await expect(page.getByRole("link", { name: /Search this trip/ })).toHaveAttribute("href", /origin=NYC&to=LIS/);
   });
 
+  test("demo mode: the trip-summary price keeps a visible sample qualifier without relying on the demo banner", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await page.goto("/");
+    // The demo banner lives in the sticky header today; hide it so the price has to stand on its own label.
+    const banner = page.getByText(/^Demo mode:/).first();
+    await banner.evaluate((el) => ((el as HTMLElement).style.display = "none"));
+    await expect(banner).toBeHidden();
+    const cta = page.getByRole("link", { name: /Search this trip/ });
+    await cta.scrollIntoViewIfNeeded();
+    const qualifier = cta.getByTestId("trip-summary-sample");
+    await expect(qualifier).toBeVisible();
+    await expect(qualifier).toHaveText("sample");
+    await expect(qualifier).toBeInViewport();
+  });
+
   test("1280: still three columns inside the viewport", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");

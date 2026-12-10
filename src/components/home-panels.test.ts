@@ -31,6 +31,9 @@ describe("desktop home panels", () => {
     const trip: FeaturedTrip = { ...base, sample: { deals: [d], days: [{ date: "2027-01-03", price: 412 }], currency: "USD" } };
     expect(text(html(HomeDealFeed, trip))).toContain("Sample data");
     expect(text(html(HomePriceCalendar, trip))).toContain("Sample data");
-    expect(text(html(HomeTripSummary, trip))).toMatch(/from \$412\s+\(sample data\)/);
+    const summary = html(HomeTripSummary, trip);
+    expect(text(summary)).toMatch(/from \$412\s+sample/);
+    // The qualifier must be visible to sighted users, not screen-reader-only.
+    expect(summary).toMatch(/data-testid="trip-summary-sample"(?![^>]*sr-only)/);
   });
 });

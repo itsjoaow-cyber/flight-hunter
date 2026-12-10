@@ -37,7 +37,7 @@ export async function SiteHeader() {
             {providerStatus().some((p) => p.configured)
               ? "Demo accounts: sign-in and saved items reset when the server restarts. "
               : "Demo mode: sample fares and demo accounts. "}
-            <Link href="/privacy#setup" className="text-ink underline">Setup</Link>
+            <Link href="/privacy#setup" className="relative text-ink underline after:absolute after:-inset-x-2 after:-inset-y-4 after:content-['']">Setup</Link>
           </p>
         )}
         <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2">

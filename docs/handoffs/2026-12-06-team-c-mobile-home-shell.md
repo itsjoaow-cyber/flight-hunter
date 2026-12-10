@@ -35,3 +35,12 @@ Flow driven with the sandbox Playwright against `next dev` (demo/sample data, no
 - 320px copies: `team-c-129-{home-filled,results,results-scrolled,fare-bar}-320.png`. Horizontal overflow 0 at 320 and 390 on home, results and fare-bar views.
 - 44px scan of interactive elements on the results page at 320 and 390 flagged: the demo banner "Setup" link (33×15; #120 gives it a larger pseudo-element hit area, not measured here), the inline "Sign in to save fares" text link (46×17, legacy, not fixed here), the 16×16 "Direct only" checkbox (inside a 44px label) and 1×1 sr-only radios/skip link. Not fixed in this PR.
 - The removed `team-c-results-shell-vs-reference.png` showed the error state; superseded by the files above.
+
+## 2026-12-10 third pass (Team A feedback on 2018df0)
+Changes (phones <768px only): results page order is Highlights, filters, sign-in line, fares; the date grid, price calendar and airport comparison move after the fare list (CSS `order`, no content removed). The Sort/Stops/Airline filters are one horizontally scrollable row. The sample-data warning is unchanged. The inline "Sign in to save fares" link has a 14px pseudo-element hit area above and below.
+Evidence (sandbox Playwright, `next dev`, demo data; autocomplete picks NYC and LIS, then blur dismisses the list; listbox confirmed hidden):
+- `team-c-129-home-closed-vs-5-182.png` (+ `-v2-320`): closed form. **Search flights is still below the floating nav at 390×844** (the legacy form is much taller than 5:182); that needs the phone form-body redesign and is not fixed here. It scrolls into reach and the page keeps its bottom padding.
+- `team-c-129-results-firstfare-vs-5-300.png` (+ `-v2-320`): first fare card starts at y=517 at 390 (y=605 at 320, viewport 844). At 390 its carrier, route, $244 total and the "Sample data, not a real fare" label are above the nav. Sample warning and filters visible/scrollable.
+- Hit test of the Sign in link (46×17 text box): `elementFromPoint` hits the link 12px above, at the top edge, centre, bottom edge and 12px below, at 320 and 390.
+- Overflow 0 at 320 and 390 on home and results. lint and typecheck clean; 483 unit tests pass. Playwright e2e not run locally (sandbox browser mismatch); CI to confirm.
+Not changed: still no route card with arc, no 5:300 fare card layout, no persistent bar with a real offer.

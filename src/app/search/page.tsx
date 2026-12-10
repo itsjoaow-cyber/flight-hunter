@@ -231,11 +231,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <MarketComparison a={input_.market ?? "us"} b={compare!} outcomeB={outcomeB} twins={pairing.twins} onlyA={pairing.onlyPrimary.length} onlyB={pairing.onlyOther.length} currency={input_.currency} />
           )}
           {matrixOk && outcome && (
-            <DateMatrix query={query} depart={input_.departDate!} ret={input_.returnDate} today={today} initialObs={seenObs} initialFlex={flexParam} autoCheck={!!flexParam} />
+            // Phones (Figma 5:300): fares come first; the date grid and price insight follow the fare list.
+            <div className="max-md:order-2 empty:hidden">
+              <DateMatrix query={query} depart={input_.departDate!} ret={input_.returnDate} today={today} initialObs={seenObs} initialFlex={flexParam} autoCheck={!!flexParam} />
+            </div>
           )}
           {items.length ? (
             <>
-              <PriceInsight deals={outcome!.deals} currency={input_.currency} demo={outcome!.demo} />
+              <div className="max-md:order-2 empty:hidden"><PriceInsight deals={outcome!.deals} currency={input_.currency} demo={outcome!.demo} /></div>
               <Results items={items} groups={groups} signedIn={!!session} loginHref={loginHref} />
               <SearchCoverage coverage={outcome!.coverage} />
               <p className="text-xs text-muted">

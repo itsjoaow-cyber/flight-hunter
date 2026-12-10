@@ -168,13 +168,15 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
       />
 
       {top && (
-        <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr] lg:items-start">
+        // Phones (Figma 5:300): fares first; the calendar and airport comparison follow the fare list.
+        <div className="grid gap-3 max-md:order-last lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <PriceCalendar deals={topDeals} kind={top.dataKind} currency={top.currency} selected={day} onSelect={setDay} />
           <AirportCompare deals={topDeals} kind={top.dataKind} currency={top.currency} selected={route} onSelect={setRoute} />
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      {/* Phones: one scrollable row so the first fare reaches the first screen; every filter stays reachable. */}
+      <div className="flex flex-wrap items-center gap-2 text-sm max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[&>*]:shrink-0">
         <label className="flex items-center gap-2">
           <span className="text-muted">Sort</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={compact}>
@@ -239,7 +241,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
 
       {!signedIn && (
         <p className="text-sm text-muted">
-          <a href={loginHref} className="font-semibold text-accent-strong hover:underline">Sign in</a> to save fares or share them with a group.
+          <a href={loginHref} className="relative font-semibold text-accent-strong after:absolute after:inset-x-0 after:-inset-y-3.5 hover:underline">Sign in</a> to save fares or share them with a group.
         </p>
       )}
 

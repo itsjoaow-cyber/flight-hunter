@@ -125,12 +125,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   ];
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 max-md:gap-3">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Flights</p>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="text-xl font-bold tracking-tight min-[400px]:text-2xl sm:text-3xl">
               {city(input_.origin)} <span aria-label="to" className="text-accent">→</span> {toTitle}
             </h1>
           </div>
@@ -147,7 +147,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <li key={c} className="shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm">{c}</li>
           ))}
         </ul>
-        <p className="text-xs text-muted" data-testid="searched-places">
+        <p className="text-xs text-muted max-md:sr-only" data-testid="searched-places">
           From {label(input_.origin)} to {input_.destinations[0] === "ANY" ? "anywhere" : input_.destinations.map(label).join("; ")}
         </p>
       </div>

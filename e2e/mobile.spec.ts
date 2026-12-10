@@ -160,3 +160,34 @@ test("persistent fare summary follows the active card, keeps its label and one t
   expect(barBox.x + barBox.width).toBeLessThanOrEqual(page.viewportSize()!.width - 8);
   await noHorizontalOverflow(page);
 });
+
+test("on a phone the airport comparison (and calendar) follow the fares, and keyboard focus follows the same order", async ({ page }) => {
+  await page.goto(exactSearch({ to: "LIS" }));
+  const firstFare = page.locator("[data-fare-id]").first();
+  const compare = page.getByTestId("airport-compare");
+  const pageY = (loc: import("@playwright/test").Locator) => loc.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  // The block moves after hydration: wait until it is below the first fare.
+  await expect(async () => expect(await pageY(compare)).toBeGreaterThan(await pageY(firstFare))).toPass({ timeout: 15_000 });
+  await expect(compare).toHaveCount(1);
+
+  // Start at Sort and Tab onward: each focus target must sit at or below the previous one, so focus never jumps down the page
+  // to the comparison and back up to the filters.
+  await page.getByLabel("Sort").focus();
+  let last = -1;
+  let reachedCompare = false;
+  const seen: string[] = [];
+  for (let i = 0; i < 40 && !reachedCompare; i++) {
+    const t = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const r = el.getBoundingClientRect();
+      return { y: r.top + window.scrollY, inCompare: !!el.closest('[data-testid="airport-compare"]'), label: (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 30) };
+    });
+    seen.push(`${t.label}@${Math.round(t.y)}`);
+    expect(t.y, `focus went back up at ${seen.join(" > ")}`).toBeGreaterThanOrEqual(last - 2);
+    last = t.y;
+    reachedCompare = t.inCompare;
+    await page.keyboard.press("Tab");
+  }
+  expect(reachedCompare, `airport comparison never reached: ${seen.join(" > ")}`).toBe(true);
+  expect(last).toBeGreaterThan(await pageY(firstFare));
+});

@@ -218,7 +218,7 @@ export function AirportPicker({ id, label, place, onChange, idx, failed, placeho
             </span>
           )}
           <span className={code ? "min-w-0 xl:max-w-full" : "min-w-0"}>
-            <span className={`block font-medium leading-snug ${code ? "xl:truncate xl:text-body xl:font-normal xl:text-muted" : ""}`}>
+            <span className={`block font-medium leading-snug max-md:line-clamp-2 max-md:text-[0.9375rem] ${code ? "xl:truncate xl:text-body xl:font-normal xl:text-muted" : ""}`}>
               {code ? (
                 <>
                   <span className="xl:hidden">{place.name}</span>

@@ -4,3 +4,6 @@
   - The calendar now has one `role="row"` per week (`weekRows()`), seven cells per row with empty pad cells, under the seven column headers.
   - Tests: a week-grouping unit test (Saturday start, 6 weeks of 7, plus 1 header row) and a configured-provider fixture (`SERPAPI_API_KEY` stubbed → real `featuredTrip()` → rendered calendar shows the results wording and no prices, and `fetch` is never called).
   - Results: `npm run check` passed and Playwright 48/48.
+- **Team A review 7583801920 (refresh from `main` @ `10fc85f`), on #128:**
+  - `main` now carries #122's describe-wide `Date` pin and teardown in `src/lib/store/discovery.test.ts`. I restored that file to `main`'s exact version, so this PR no longer touches it, and my earlier per-test pin is gone.
+  - Results on the merged head: `npm run check` passed (51 files / 468 tests, build). Full Playwright **59/59**, including the nine-width `e2e/concept-c-layout.spec.ts` matrix from #105 and the #120 mobile touch-target test, run with an uncommitted local config pointing at `/opt/pw-browsers` Chromium.

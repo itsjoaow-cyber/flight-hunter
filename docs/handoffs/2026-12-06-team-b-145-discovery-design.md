@@ -1,0 +1,31 @@
+# Discovery engine design, Stage 1 (2026-12-06, Team B, issue #145, PR #148)
+
+- **Problem:** Phase 2 needs international exceptional-deal discovery: Travelpayouts cached data, price history and capped SerpApi verification, opt-in and off by default.
+- **Change:** design document only: `docs/discovery-engine.md`. No code, migration, env or workflow change.
+- **Review round 1 (changes requested), addressed in commit 2:**
+  - **B1:** the cached claim is always worded about the cached price and its timestamp. Exceptional needs live ≤ cached, or the documented live-versus-cached-history check (`live_rule`).
+  - **B2:** queries are per destination from `DISCOVERY_DESTINATIONS`. Truncated responses give no cohort signal. History collapses to the minimum price per (date pair, UTC day), excludes the current run, and needs at least 5 distinct days. The baseline is worded as "cheapest cached prices we recorded".
+  - **B3:** `DISCOVERY_PUBLISH_CACHED` now defaults to 0 until Q1 is answered.
+  - **B4:** background ceiling = max(0, limit − min(reserve, limit/4) − headroom). Free gives 111/month and 6/day.
+  - **B5:** `providerFetch` throws on a background call that carries a booking or departure token; a test is planned.
+  - **Non-blocking items adopted:**
+    - `bg_*` counter keys
+    - the "nonstop fare found for these dates" wording
+    - insights must be `low` when present
+    - `trigger` input and date+hour slot
+    - rate limit dropped
+    - pruning at the end of each run
+    - neutral badge
+    - fixed-shape Actions summary
+    - v1 uses GitHub Actions only, 1–2 origins, no hard dependency on a2
+    - anonymous `listDiscoveryDeals`
+    - nonstop-only and "Check airline booking" marked as engineering-answered
+    - the user-data question dropped
+    - doc trimmed
+- **Commands run (actual results):**
+  - Fetched https://travelpayouts.github.io/slate/ and https://serpapi.com/pricing, plus the SerpApi Google Flights API page.
+  - support.travelpayouts.com returned 403.
+  - No npm, provider or Supabase commands were run.
+- **Not run / known gaps:** Travelpayouts v3 terms, row limit and `expires_at`/`found_at` fields are unverified.
+- **Review/merge requirements:** docs-only. Do not merge until independent re-review.
+- **Next steps:** after re-review and owner answers to §10, implement B2 to B7 in order (§9).

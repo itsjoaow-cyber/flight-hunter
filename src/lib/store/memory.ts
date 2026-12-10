@@ -2,6 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type {
   Deal, Group, GroupDetail, NewNotification, NewObservation, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
 } from "@/lib/types";
+import type { DiscoveryDealRecord } from "@/lib/discovery/types";
+import { publishCachedAllowed } from "@/lib/discovery/visibility";
+import { memoryDiscoveryDeals } from "./discovery";
 import { AuthzError, assertId, can } from "./policy";
 import type { DataStore } from "./types";
 
@@ -18,12 +21,14 @@ export interface MemDb {
   alerts: Map<string, PriceAlert>;
   observations: PriceObservation[];
   notifications: PriceNotification[];
+  /** Discovery deals, written only by the engine (service role in Supabase). Empty in demo mode. */
+  discoveryDeals: DiscoveryDealRecord[];
 }
 
 export const newInviteCode = () => randomBytes(8).toString("base64url");
 
 export function emptyDb(): MemDb {
-  return { users: new Map(), groups: new Map(), members: [], searches: new Map(), deals: new Map(), reactions: new Map(), alerts: new Map(), observations: [], notifications: [] };
+  return { users: new Map(), groups: new Map(), members: [], searches: new Map(), deals: new Map(), reactions: new Map(), alerts: new Map(), observations: [], notifications: [], discoveryDeals: [] };
 }
 
 const now = () => new Date().toISOString();
@@ -300,5 +305,9 @@ export class MemoryStore implements DataStore {
     if (id !== undefined && !mine.length) throw new AuthzError("not_found");
     const at = now();
     for (const n of mine) n.readAt ??= at;
+  }
+
+  async listDiscoveryDeals() {
+    return memoryDiscoveryDeals(this.db.discoveryDeals, Date.now(), publishCachedAllowed());
   }
 }

@@ -1,6 +1,7 @@
 import type {
   Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
 } from "@/lib/types";
+import type { DiscoveryDeal } from "@/lib/discovery/types";
 
 /** Data access for one signed-in user. Every method enforces that user's permissions. */
 export interface DataStore {
@@ -36,4 +37,7 @@ export interface DataStore {
   listNotifications(alertId?: string): Promise<PriceNotification[]>;
   /** Marks one notification read, or all of them when `id` is omitted. */
   markNotificationsRead(id?: string): Promise<void>;
+
+  /** Public discovery deals (same for every reader; anonymous visitors use src/lib/store/public.ts). */
+  listDiscoveryDeals(): Promise<DiscoveryDeal[]>;
 }

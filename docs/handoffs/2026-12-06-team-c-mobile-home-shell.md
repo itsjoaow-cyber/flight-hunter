@@ -25,3 +25,13 @@ Original `docs/design/concept-c/references/mobile-home.png` (390×844) against t
 
 ## 2026-12-10 refresh
 Re-rendered after merging main: lint, typecheck, 468 unit tests pass locally; no horizontal overflow at 320/375/390/430/768/1024. New comparisons: `team-c-home-shell-vs-reference.png` (vs 5:182) and `team-c-results-shell-vs-reference.png` (vs 5:300). The results render is still the legacy page and shows the full remaining gap; no results work is in this PR.
+
+## 2026-12-10 second refresh (Team A request): combined head with #130 (174d4fc)
+Merged main (#130); main's versions kept, my two-file change reapplied (diff vs main is only `page.tsx` + one class in `search-form.tsx`). Local: lint, typecheck clean; 483 unit tests pass.
+Flow driven with the sandbox Playwright against `next dev` (demo/sample data, no provider, no paid call): picked New York and Lisbon through the autocomplete options, default future dates (Sat Jan 9 – Sat Jan 16 2027), submitted, scrolled.
+- `team-c-129-home-filled-vs-5-182.png`: filled mobile home (left original, right render). Shows the open autocomplete list; the form still differs from 5:182 (see gaps above).
+- `team-c-129-results-top-vs-5-300.png`: populated results (not the error state). Does not match 5:300: no route card with arc, no chips row, fare cards are the legacy layout.
+- `team-c-129-results-farebar-synthetic-vs-5-300.png`: fare bar visible. **Synthetic evidence:** demo fares can never be checked, so the bar is hidden by design (honest). I injected the same `data-fare-cta` button the repo's e2e uses (`e2e/mobile.spec.ts`) into the first four cards. The bar then shows route, price, "price total · coverage unknown · 1 traveller" and the card's own "Sample data, not a real fare" label. No live offer or airline handoff was exercised.
+- 320px copies: `team-c-129-{home-filled,results,results-scrolled,fare-bar}-320.png`. Horizontal overflow 0 at 320 and 390 on home, results and fare-bar views.
+- 44px scan of interactive elements on the results page at 320 and 390 flagged: the demo banner "Setup" link (33×15; #120 gives it a larger pseudo-element hit area, not measured here), the inline "Sign in to save fares" text link (46×17, legacy, not fixed here), the 16×16 "Direct only" checkbox (inside a 44px label) and 1×1 sr-only radios/skip link. Not fixed in this PR.
+- The removed `team-c-results-shell-vs-reference.png` showed the error state; superseded by the files above.

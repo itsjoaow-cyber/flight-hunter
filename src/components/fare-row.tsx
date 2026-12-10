@@ -6,7 +6,7 @@ import { AirlineMark, ConnectionProtectionBadge, DataKindBadge, Freshness, price
 import { Badge } from "./ui";
 
 /** Departure or arrival column: time over airport, or the airport alone when the provider gave no times. */
-function Endpoint({ time, airport, dayOffset, align }: { time?: string; airport: string; dayOffset?: number; align: "left" | "right" }) {
+export function Endpoint({ time, airport, dayOffset, align }: { time?: string; airport: string; dayOffset?: number; align: "left" | "right" }) {
   return (
     <div className={align === "right" ? "text-right" : ""}>
       {time ? (
@@ -25,7 +25,7 @@ function Endpoint({ time, airport, dayOffset, align }: { time?: string; airport:
 }
 
 /** Duration above and stops below a line from a hollow origin dot to a cyan destination dot. */
-function StopsLine({ deal }: { deal: Deal }) {
+export function StopsLine({ deal }: { deal: Deal }) {
   const stops = Math.min(deal.stops, 3);
   return (
     <div className="min-w-16 text-center text-xs text-muted">

@@ -7,8 +7,11 @@ import Image from "next/image";
 import heroPhoto from "@/assets/paris-night.jpg";
 import { Card } from "@/components/ui";
 import { home } from "@/components/desktop-home";
-import { HomeDealFeed, HomePriceCalendar, HomeRouteCard, HomeTripSummary } from "@/components/home-panels";
+import { CommandJump } from "@/components/command-jump";
+import { HomeDealFeed, HomeFareTrend, HomePriceCalendar, HomeRouteCard, HomeSurpriseRow, HomeTripSummary } from "@/components/home-panels";
+import { HomeShortlist, type HomeShortlistItem } from "@/components/home-shortlist";
 import { featuredTrip } from "@/lib/home/featured";
+import { airports } from "@/lib/airports/server";
 import { getSession } from "@/lib/auth/session";
 import { providerStatus } from "@/lib/providers";
 import { describeSearch, searchToParams } from "@/lib/search/schema";
@@ -32,10 +35,14 @@ export default async function Home() {
   const session = await getSession();
   // Only claim airline-direct handoffs when the source that provides them is configured.
   const direct = providerStatus().some((p) => p.id === "serpapi" && p.configured);
-  const [[groups, searches], trip] = await Promise.all([
-    session ? Promise.all([session.store.listGroups(), session.store.listSearches()]) : Promise.resolve([[], []] as const),
+  const [[groups, searches, deals], trip] = await Promise.all([
+    session ? Promise.all([session.store.listGroups(), session.store.listSearches(), session.store.listDeals()]) : Promise.resolve([[], [], []] as const),
     featuredTrip(),
   ]);
+  // Panel foot (Figma 2:2): the newest fare this traveller shortlisted, with real airport cities.
+  const newest = [...deals].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const city = (code: string) => airports.get(code)?.city ?? code;
+  const shortlist: HomeShortlistItem | null = newest ? { saved: newest, fromCity: city(newest.deal.origin), toCity: city(newest.deal.destination) } : null;
 
   return (
     <div className={home.root}>
@@ -62,6 +69,8 @@ export default async function Home() {
             <span className="sr-only xl:hidden">: travel without limits</span>
             <span className="hidden text-display xl:block">Find flights</span>
           </h1>
+          {/* Command search (Figma 2:2): a desktop shortcut into the form's airport field, not a second search. */}
+          <CommandJump className={`hidden ${home.command}`} />
           <p className="-mt-2 text-xl xl:hidden font-medium italic tracking-tight sm:text-3xl">
             Hunt <span className="text-accent">smarter.</span> Fly <span className="text-accent">cheaper.</span> Live <span className="text-accent">more.</span>
           </p>
@@ -72,7 +81,10 @@ export default async function Home() {
           )}
           <div className={`glass w-full rounded-3xl p-4 text-left sm:p-6 ${home.panel}`}>
             <h2 className="sr-only">Search flights</h2>
-            <SearchForm />
+            <SearchForm layout="panel" />
+            <div className="hidden xl:block">
+              <HomeShortlist signedIn={!!session} item={shortlist} />
+            </div>
             <div className="mt-4 border-t border-line pt-3">
               <ProviderStatus />
             </div>
@@ -81,10 +93,14 @@ export default async function Home() {
       </section>
 
       <div className={home.rail}>
-      <div className="hidden xl:contents">
+      {/* Desktop rail (Figma 2:2): one panel holding the calendar, Surprise me, the fare chart, the trip summary and its CTA. */}
+      <div className="hidden xl:grid xl:min-w-0 xl:grid-cols-[minmax(0,1fr)] xl:content-start xl:gap-4 xl:rounded-panel xl:border xl:border-line xl:bg-surface/80 xl:p-5 xl:backdrop-blur min-[90rem]:p-6">
         <HomePriceCalendar trip={trip} />
+        <HomeSurpriseRow />
+        <HomeFareTrend trip={trip} />
+        <HomeTripSummary trip={trip} />
       </div>
-      <Link prefetch={false} href="/surprise" className="group glass relative grid gap-3 overflow-hidden rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7 xl:mt-0 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-4 xl:rounded-panel xl:p-5">
+      <Link prefetch={false} href="/surprise" className="group glass relative grid gap-3 overflow-hidden rounded-3xl p-5 transition-colors hover:border-accent sm:grid-cols-[1fr_auto] sm:items-center sm:p-7 xl:hidden">
         <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_50%,rgb(0_191_255/.22),transparent_55%)]" />
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong xl:text-label xl:font-normal xl:normal-case xl:tracking-normal xl:text-muted">Don&apos;t know where to go?</p>
@@ -106,9 +122,6 @@ export default async function Home() {
           <Icon name="calendar" className="size-5" /> <span className="xl:sr-only">Plan my weekends</span>
         </span>
       </Link>
-      <div className="hidden xl:contents">
-        <HomeTripSummary trip={trip} />
-      </div>
       </div>
 
       <div className={home.centre}>

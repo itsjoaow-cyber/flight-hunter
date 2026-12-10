@@ -11,7 +11,7 @@ export const home = {
   root: [
     "grid gap-10",
     // Break out of the site's max-w-6xl container: 40px margins up to 1440, centred and capped at 1360px beyond it.
-    "xl:relative xl:w-[min(85rem,calc(100vw-5rem))] xl:ml-[calc(50%-min(42.5rem,50vw-2.5rem))]",
+    "xl:relative xl:-mt-5.5 xl:w-[min(85rem,calc(100vw-5rem))] xl:ml-[calc(50%-min(42.5rem,50vw-2.5rem))]",
     "xl:grid-cols-[25rem_minmax(0,1fr)_18.75rem] xl:grid-rows-[auto_auto_1fr] xl:gap-x-4 xl:gap-y-4",
     "min-[90rem]:grid-cols-[27.5rem_minmax(0,1fr)_20.75rem]",
   ].join(" "),
@@ -21,6 +21,8 @@ export const home = {
   heroArt: "xl:hidden",
   /** "Find flights": left column, title row. */
   title: "xl:col-start-1 xl:row-start-1 xl:self-end xl:text-left",
+  /** Command search: x300 and 560px wide at 1440 (Figma 2:2), so it starts inside the left column's title row. */
+  command: "xl:col-span-2 xl:col-start-1 xl:row-start-1 xl:flex xl:self-end xl:ml-[16.25rem] xl:w-[35rem] xl:max-w-[calc(100%-16.25rem)]",
   /** Live-prices badge: right column, title row. */
   badge: "xl:col-start-3 xl:row-start-1 xl:self-center xl:justify-self-end",
   /** Search form panel (Figma 2:176). */
@@ -29,6 +31,6 @@ export const home = {
   below: "xl:col-start-1 xl:row-start-3 xl:grid-cols-1 xl:content-start xl:self-start",
   /** Route card and deal feed (desktop); trip ideas and features below xl: centre column. */
   centre: "contents xl:col-start-2 xl:row-span-2 xl:row-start-2 xl:grid xl:content-start xl:gap-4",
-  /** Price calendar, Surprise me, Weekend Hunter and the trip summary: right rail. */
+  /** Right rail: one panel (calendar, Surprise me, fare chart, trip summary and CTA), then Weekend Hunter below the fold. */
   rail: "contents xl:col-start-3 xl:row-span-2 xl:row-start-2 xl:grid xl:content-start xl:gap-4",
 } as const;

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscoveryDealRecord } from "@/lib/discovery/types";
 import { publishCachedAllowed } from "@/lib/discovery/visibility";
 import { DISCOVERY_COLUMNS, memoryDiscoveryDeals, readDiscoveryDeals, toDiscoveryDeal, type DiscoveryDealRow } from "./discovery";
@@ -137,7 +137,13 @@ describe("readDiscoveryDeals", () => {
 });
 
 describe("publicReader (anonymous visitors)", () => {
+  // publicReader reads the real clock; pin it so the fixture rows (which expire on a fixed date) stay unexpired.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     createClient.mockReset();
   });

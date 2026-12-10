@@ -195,3 +195,23 @@ describe("price tracking", () => {
     expect((await a.listNotifications(al.id))[0].readAt).not.toBeNull();
   });
 });
+
+describe("discovery deals", () => {
+  const base = {
+    scopeKey: "k", origin: "EWR", destination: "LIS", departDate: "2027-01-10", returnDate: "2027-01-17", adults: 1, cabin: "economy",
+    currency: "USD", market: "us", stops: 0, exceptional: false,
+    cached: { price: 398, fetchedAt: "2026-12-07T09:00:00Z", priceCoverage: "fare_only" as const, bookingUrl: "https://www.aviasales.com/x" },
+    firstSeenAt: "2026-12-07T09:00:00Z", updatedAt: "2026-12-07T09:00:00Z", expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  };
+  const live = { price: 390, isEstimate: true, checkedAt: "2026-12-07T09:30:00Z", priceCoverage: "fare_only" as const };
+
+  it("every user sees the same published verified deals, and never unpublished, expired or cached-only ones by default", async () => {
+    db.discoveryDeals.push(
+      { ...base, id: "v", status: "verified", live, published: true },
+      { ...base, id: "u", status: "verified", live, published: false },
+      { ...base, id: "e", status: "verified", live, published: true, expiresAt: new Date(Date.now() - 1000).toISOString() },
+      { ...base, id: "c", status: "cached", published: true },
+    );
+    for (const store of [a, b, c]) expect((await store.listDiscoveryDeals()).map((d) => d.id)).toEqual(["v"]);
+  });
+});

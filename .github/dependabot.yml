@@ -1,0 +1,48 @@
+# Dependency update PRs (issue #131). Every Dependabot PR still needs green CI and an independent review before merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 3
+    groups:
+      # One PR per week for all minor and patch bumps instead of one per package.
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Framework majors are planned upgrades (read node_modules/next/dist/docs first), never automatic.
+      - dependency-name: next
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint-config-next
+        update-types: [version-update:semver-major]
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react-dom"
+        update-types: [version-update:semver-major]
+      # CI runs Node 24; Node type majors follow a deliberate Node upgrade.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # Vitest is pinned to v3 on purpose: later majors pull in rolldown, whose unsigned native binary is blocked by
+      # Windows Application Control on the dev machine (AGENTS.md).
+      - dependency-name: vitest
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 2
+    groups:
+      github-actions:
+        patterns: ["*"]

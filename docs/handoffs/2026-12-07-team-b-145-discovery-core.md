@@ -1,0 +1,37 @@
+# Discovery engine core (2026-12-07, Team B, issue #145, PR B4)
+
+- **Problem:** the pure core of the discovery engine (`docs/discovery-engine.md` §3): candidate generation, history, scoring, verification decision, publish/expire.
+- **Change:** `src/lib/discovery/` modules:
+  - `config.ts`: env parsing, off by default.
+  - `model.ts`: types.
+  - `plan.ts`: slot = UTC date and hour; rotation = floor(hours since epoch / 6).
+  - `snapshots.ts`: Travelpayouts URL per origin/destination/month with `limit=100`, and row parsing and filters.
+  - `score.ts`: scope, history collapse, S1/S3.
+  - `verify.ts`: SerpApi parameters, match, insights, `le_cached` decision.
+  - `publish.ts`: row building and expiry.
+  - `run.ts`: orchestration with injected I/O.
+  - Tests: `core.test.ts` (34 tests).
+- **Decisions/assumptions:**
+  - The core does no I/O. `runDiscovery` takes `DiscoveryDeps`, which B5 wires to `providerFetch(..., { purpose: "background" })` (#156) and the service-role client.
+  - Travelpayouts requests use `direct=true`, so the 100-row limit is spent on nonstop rows. A response with 100 rows is treated as truncated and gives no cohort signal.
+  - Stale and not-found candidates are stored unpublished and never keep a live price.
+  - Verified deals priced above the cached price are published without the Exceptional badge (v1 uses `le_cached` only).
+  - Insights present without `price_level = low` means no badge.
+- **Commands run (actual results):** see the PR body.
+- **Not run / known gaps:** no live calls; everything is mocked.
+- **Review/merge requirements:** green CI and independent review. Independent of #155 and #156 (no shared files).
+- **Review round 1 (approve with nits), fixed:**
+  - Verification stops at any failure, including timeout and unavailable (reason `verify_unavailable`).
+  - An existing verified deal that a later run cannot recheck is no longer downgraded. `planDealWrite` returns a `CachedRefresh` (cached columns, history, expiry, run id only) applied through the new `deps.refreshCached`. Live columns, status and `published` are kept. A recheck that finds the fare gone still replaces the deal. `deps.firstSeen` became `deps.existingDeals` (first seen and status).
+  - Travelpayouts rows need explicit `transfers === 0` and `return_transfers === 0`.
+  - `not_found` maps to status `stale`, as noted in `publish.ts`.
+  - Regression tests added (37 core tests).
+  - `origin/main` merged in.
+- **Review round 2, fixed:**
+  - `ExistingDeal` carries the stored live price. When a verified deal is kept on a run that cannot recheck it, `planDealWrite` checks the stored live price against the new cached price. Live above cached × 1.10 writes a stale, unpublished row. Live above cached keeps it verified but clears `exceptional` and `live_rule`. Otherwise it is a plain cached refresh.
+  - Existing deals are looked up before verification. Deals past first seen + 72 h get no SerpApi recheck and no write.
+  - Regression tests: the 398 → 350 drop, the within-10% badge clear, the badge kept, and the aged-out skip (41 core tests).
+  - `origin/main` merged in (includes #155 and #156).
+- **Carried to B5:** I/O modules must `import "server-only"`; the design doc §3 wording for these two behaviours gets updated there, avoiding a conflict with #155's doc edit.
+- **Carried to B6:** map rows to an honest data kind (live only when verified).
+- **Next steps:** B5, the run endpoint wiring deps, lease, slot and env. It depends on #155, #156 and this PR.

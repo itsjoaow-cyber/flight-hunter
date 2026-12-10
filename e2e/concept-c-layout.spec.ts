@@ -25,7 +25,7 @@ for (const viewport of VIEWPORTS) {
     await page.goto("/");
 
     const from = page.getByRole("combobox", { name: "From" });
-    const submit = page.locator('button[type="submit"]').first();
+    const submit = page.getByRole("button", { name: "Search flights", exact: true });
     await expect(from).toBeVisible();
     await expect(submit).toBeVisible();
 

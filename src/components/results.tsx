@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
 import { DATA_KIND_HEADING, PRICE_COVERAGE_LABEL, groupComparable, hasPriceEvidence, hasProtectedConnectionEvidence, isCurrentQuote, priceCoverageOf } from "@/lib/deals/compare";
 import { priceRibbonFor } from "@/lib/deals/ribbon";
@@ -91,7 +91,24 @@ function Highlights({ items, onPick, active }: { items: SignedDeal[]; onPick: (k
   );
 }
 
+// Phones (Figma 5:300) show the fares first and the calendar/airport comparison after them. The block is rendered once, in
+// the DOM position that matches what is on screen, so keyboard focus follows the visual order. The server snapshot is the
+// desktop order; on a phone it moves after hydration.
+const PHONE_QUERY = "(max-width: 767.98px)";
+function usePhone() {
+  return useSyncExternalStore(
+    (notify) => {
+      const m = window.matchMedia(PHONE_QUERY);
+      m.addEventListener("change", notify);
+      return () => m.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 export function Results({ items, groups, signedIn, loginHref }: { items: SignedDeal[]; groups: GroupSummary[]; signedIn: boolean; loginHref: string }) {
+  const phone = usePhone();
   const [sort, setSort] = useState<Sort>("price");
   const [maxStops, setMaxStops] = useState<number>(9);
   const [provider, setProvider] = useState("all");
@@ -156,6 +173,13 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
     setRoute("all");
   };
 
+  const insights = top && (
+    <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr] lg:items-start">
+      <PriceCalendar deals={topDeals} kind={top.dataKind} currency={top.currency} selected={day} onSelect={setDay} />
+      <AirportCompare deals={topDeals} kind={top.dataKind} currency={top.currency} selected={route} onSelect={setRoute} />
+    </div>
+  );
+
   return (
     <section aria-label="Results" className="grid gap-4">
       <Highlights
@@ -167,13 +191,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
         }}
       />
 
-      {top && (
-        // Phones (Figma 5:300): fares first; the calendar and airport comparison follow the fare list.
-        <div className="grid gap-3 max-md:order-last lg:grid-cols-[1.4fr_1fr] lg:items-start">
-          <PriceCalendar deals={topDeals} kind={top.dataKind} currency={top.currency} selected={day} onSelect={setDay} />
-          <AirportCompare deals={topDeals} kind={top.dataKind} currency={top.currency} selected={route} onSelect={setRoute} />
-        </div>
-      )}
+      {!phone && insights}
 
       {/* Phones: one scrollable row so the first fare reaches the first screen; every filter stays reachable. */}
       <div className="flex flex-wrap items-center gap-2 text-sm max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[&>*]:shrink-0">
@@ -298,6 +316,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
           </section>
         ))
       )}
+      {phone && insights}
       {summaries.length > 0 && (
         <>
           <FareSummaryBar fares={summaries} />

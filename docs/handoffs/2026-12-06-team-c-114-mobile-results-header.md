@@ -17,3 +17,6 @@ Route card with arc, Cheapest/Fastest/Nonstop pill row, ticket cards and sticky 
 
 ## Next
 After #112 merges, mirror its fare-row contract on mobile and add the sticky fare bar. Restyle Highlights tiles as pills.
+
+## Refresh 2026-12-10
+Merged current `main` (5443005+) into the branch (no conflicts; merge commit, no rewrite). Header, sample-data notice and submitted values unchanged. Re-rendered 320/390 screenshots on the merged stack (the "N" badge over the tab bar is the Next.js dev indicator, absent in production). Local: lint and typecheck clean; `npm test` 454/455 — the one failure (`discovery.test.ts` publicReader) also fails on a clean `origin/main` in this sandbox, so it is not from this PR. Overflow probe 0px at 320/390/768.

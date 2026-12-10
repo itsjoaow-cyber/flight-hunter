@@ -46,7 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <p>
               NIP Hunter finds and compares fares. It does not sell tickets. Prices change constantly: always confirm the final price with the airline or booking site.
             </p>
-            <Link href="/privacy" className="shrink-0 underline">
+            <Link href="/privacy" className="inline-flex min-h-11 shrink-0 items-center underline">
               Privacy &amp; security
             </Link>
           </div>

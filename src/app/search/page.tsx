@@ -128,23 +128,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     <div className="grid gap-6">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Flights</p>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               {city(input_.origin)} <span aria-label="to" className="text-accent">→</span> {toTitle}
             </h1>
           </div>
-          <details className="group w-full sm:w-auto sm:max-w-xl [&[open]]:w-full">
-            <summary className={`${btn.secondary} cursor-pointer list-none`}>Edit search</summary>
+          <details className="group shrink-0 sm:max-w-xl [&[open]]:w-full">
+            <summary className={`${btn.secondary} min-h-11 cursor-pointer list-none`}>Edit search</summary>
             <Card className="mt-3">
               {/* Keyed by the query: after the date grid strips ?flex or a cell link changes dates, the form must not resubmit stale values. */}
               <SearchForm key={query} initial={raw} />
             </Card>
           </details>
         </div>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Search details">
+        <ul className="-mx-4 flex scroll-px-4 snap-x gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Search details" tabIndex={0}>
           {tripChips.map((c) => (
-            <li key={c} className="rounded-full border border-line bg-surface px-3 py-1 text-sm">{c}</li>
+            <li key={c} className="shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm">{c}</li>
           ))}
         </ul>
         <p className="text-xs text-muted" data-testid="searched-places">

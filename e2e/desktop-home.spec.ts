@@ -41,13 +41,14 @@ test.describe("desktop home composition", () => {
     await expect(trend).not.toContainText(/below similar|price history/i);
   });
 
-  test("demo mode: the Search this trip amount keeps a visible sample qualifier with the banner scrolled away", async ({ page }) => {
+  test("demo mode: the Search this trip amount keeps a visible sample qualifier without relying on the demo banner", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1024 });
     await page.goto("/");
+    // The demo banner sits in the sticky header, so hide it: the amount has to carry its own sample label.
+    const banner = page.getByText(/Demo mode: sample fares/).first();
+    await banner.evaluate((el) => ((el as HTMLElement).style.display = "none"));
+    await expect(banner).toBeHidden();
     const cta = page.getByRole("link", { name: /Search this trip/ });
-    await cta.scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollBy(0, 400));
-    await expect(page.getByText(/Demo mode: sample fares/)).not.toBeInViewport();
     await cta.scrollIntoViewIfNeeded();
     const price = cta.getByTestId("trip-cta-price");
     await expect(price.getByText(/^from \$\d/)).toBeVisible();

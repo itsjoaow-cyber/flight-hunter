@@ -51,3 +51,20 @@ Fix: no CSS `order` is used any more. `Results` renders the calendar/airport blo
 Regression test: `e2e/mobile.spec.ts` "on a phone the airport comparison … follow the fares, and keyboard focus follows the same order": starts at Sort, Tabs through, asserts each focus target's page Y never goes up, that focus reaches the Nearby airports summary, and that it sits below the first fare. **Run only through the sandbox Playwright script against `next dev` (the repo runner cannot launch a browser here):** phone: Sort > Stops > Airline > Sign in > Nearby airports (y 3514, first fare y 671 before the compaction). Desktop at 1024 is unchanged (block before the filters, as on main). CI runs the new test.
 Evidence: `team-c-129-results-firstfare-vs-5-300.png` (+ `-v2-320`): at 390 the first fare card starts at y=611 with carrier, route, $244 and sample label partly above the nav; at 320 it starts at y=727. The price sits at the nav's edge at 390; this is weaker than the previous pass (y=517) because the date-matrix card is back above the filters. Home Search flights is still below the nav (unchanged).
 lint, typecheck clean; 483 unit tests pass.
+
+## 2026-12-10 fifth pass (Team A: phone layout tightening)
+Changes (phones <768px only; each keeps every field, option and message reachable):
+- Home form: the trip-type / date-mode / flexibility / Anywhere / Direct-only pills are one horizontally scrollable row (`search-form.tsx`). Selected airport names clamp to two lines (`airport-picker.tsx`).
+- Results: title `text-xl` below 400px, section gap 12px, searched-places line and the closed "Find cheaper dates" heading and helper text are screen-reader-only (still in the DOM; `searched-places` test id kept), sign-in line `text-xs`.
+- The focus-order change from the previous pass is kept (calendar/airport block after the fares in DOM and on screen).
+Measured with the sandbox Playwright against `next dev` (demo data; floating nav top = 774 at 844px):
+| | 320 | 390 |
+|---|---|---|
+| Home, empty form: Search flights bottom | 664 | 648 |
+| Home, NYC→LIS picked via autocomplete, list dismissed: Search flights bottom | 766 | 737 |
+| Results: $244 amount bottom | 725 | 689 |
+| Results: "Sample data, not a real fare" label bottom | 770 | 721 |
+All above the nav (774); at 320 filled Home and the results label clear it by only 4–8px. Overflow 0 at both widths.
+Evidence: `team-c-129-g-{home-empty,home-filled}-vs-5-182.png`, `team-c-129-g-results-vs-5-300.png` (original left, render right) and `team-c-129-g-*-320.png`.
+Also re-ran the keyboard check logic: phone focus Sort > Stops > Airline > Sign in > Nearby airports, never upward; desktop unchanged. lint, typecheck clean; 483 unit tests pass. CI runs the Playwright suite.
+Still not parity: no large IATA codes, no swap-between-codes layout, no route card with arc, no 5:300 fare card or persistent real-offer bar, header still shows Sign in rather than the bell. Draft stays.

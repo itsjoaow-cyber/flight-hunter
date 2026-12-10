@@ -214,7 +214,8 @@ export function SearchForm({ initial = {}, serverErrors = {}, source, layout = "
           {toField}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Phones (Figma 5:182): one scrollable pill row, so the form and Search flights fit the first screen. Every option stays reachable. */}
+      <div className="flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 max-md:[&>*]:shrink-0">
         <Segmented legend="Trip type" name="tripType" value={oneWay ? "oneway" : "round"} onChange={(v) => setOneWay(v === "oneway")} options={[["round", "Round trip"], ["oneway", "One way"]]} />
         {oneWay && <input type="hidden" name="oneWay" value="1" />}
         <Segmented legend="Date type" name="dateMode" value={mode} onChange={setMode} options={[["exact", "Exact dates"], ["flexible", "Flexible window"]]} />

@@ -145,7 +145,7 @@ export function DateMatrix({ query, depart, ret, today, initialObs, initialFlex,
     <section aria-labelledby="dm-h" className="rounded-2xl border border-line bg-surface text-sm" data-testid="date-matrix">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div>
-          <h2 id="dm-h" className="font-semibold">Find cheaper dates</h2>
+          <h2 id="dm-h" className={`font-semibold ${open ? "" : "max-md:sr-only"}`}>Find cheaper dates</h2>
           {/* Phones keep this as a screen-reader hint while closed, so the first fare reaches the first screen (Figma 5:300). */}
           <p className={`text-xs text-muted ${open ? "" : "max-md:sr-only"}`}>{ret ? "Departure × return grid around your dates" : "Nearby departure dates"} · only prices a search returned</p>
         </div>

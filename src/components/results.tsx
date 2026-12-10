@@ -258,7 +258,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
       )}
 
       {!signedIn && (
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted max-md:text-xs">
           <a href={loginHref} className="relative font-semibold text-accent-strong after:absolute after:inset-x-0 after:-inset-y-3.5 hover:underline">Sign in</a> to save fares or share them with a group.
         </p>
       )}

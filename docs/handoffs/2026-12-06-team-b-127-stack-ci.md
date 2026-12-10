@@ -27,3 +27,13 @@ Satoshi blocked (#125). No visual parity or owner approval claimed.
 1. Team A reviews #128, then the stacked PR (merge #128 first; the stacked PR then retargets to main).
 2. Next Team B design task: right rail to 2:2 (price history card + trip summary + "Search this trip" CTA),
    using only real/labelled data.
+
+## 2026-12-10 follow-up: visible sample qualifier on the trip CTA (Team A comment 7580740548)
+- `src/components/home-panels.tsx`: `HomeTripSummary` shows "sample data" as visible text under the amount
+  (it was `sr-only`). The pill keeps one height and the arrow.
+- `src/components/home-panels.test.ts`: asserts visible "from $412 sample data" and no `sr-only` in the CTA.
+- `e2e/desktop-home.spec.ts`: new test scrolls the demo banner out of the viewport and asserts the qualifier is visible and in view.
+- Evidence: `docs/design/screenshots/127-trip-cta-sample-qualifier-1440.png` (DPR 2, banner scrolled away).
+- Commands (actual): lint and typecheck were clean, vitest 38 files / 320 passed, build OK. `desktop-home.spec.ts` (sandbox
+  Chromium): 11 passed and 1 failed. The failure is "1440 rail … inside the 1024 frame" (CTA bottom 1046 > 1024), and it fails
+  identically on `adc6c56` without this change, so it predates this fix. CI does not run e2e.

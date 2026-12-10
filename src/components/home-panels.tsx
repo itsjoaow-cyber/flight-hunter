@@ -395,10 +395,12 @@ export function HomeTripSummary({ trip }: { trip: FeaturedTrip }) {
         Search this trip
         <span className="inline-flex min-h-12 items-center gap-1 rounded-full bg-accent px-3 text-on-accent">
           {from ? (
-            <>
-              from {formatMoney(from.priceTotal, from.currency)}
-              <span className="sr-only"> (sample data)</span>
-            </>
+            // The qualifier stays visible beside the amount (not sr-only), so sighted users see it is a sample fare
+            // even when the demo banner is scrolled away.
+            <span data-testid="trip-cta-price" className="flex flex-col items-start leading-tight">
+              <span>from {formatMoney(from.priceTotal, from.currency)}</span>
+              <span className="text-[0.6875rem] font-medium">sample data</span>
+            </span>
           ) : (
             <>
               {trip.from.code} to {trip.to.code}

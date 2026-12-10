@@ -31,7 +31,10 @@ describe("desktop home panels", () => {
     const trip: FeaturedTrip = { ...base, sample: { deals: [d], days: [{ date: "2027-01-03", price: 412 }], currency: "USD" } };
     expect(text(html(HomeDealFeed, trip))).toContain("Sample data");
     expect(text(html(HomePriceCalendar, trip))).toContain("Sample data");
-    expect(text(html(HomeTripSummary, trip))).toMatch(/from \$412\s+\(sample data\)/);
+    const cta = html(HomeTripSummary, trip);
+    expect(text(cta)).toMatch(/from \$412\s+sample data/);
+    // The qualifier is visible text next to the amount, never screen-reader-only.
+    expect(cta).not.toContain("sr-only");
   });
 
   it("deal feed is a compact table: every row keeps its data-kind badge, and price coverage is always stated", () => {

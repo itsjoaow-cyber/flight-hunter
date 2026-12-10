@@ -41,6 +41,22 @@ test.describe("desktop home composition", () => {
     await expect(trend).not.toContainText(/below similar|price history/i);
   });
 
+  test("demo mode: the Search this trip amount keeps a visible sample qualifier with the banner scrolled away", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await page.goto("/");
+    const cta = page.getByRole("link", { name: /Search this trip/ });
+    await cta.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 400));
+    await expect(page.getByText(/Demo mode: sample fares/)).not.toBeInViewport();
+    await cta.scrollIntoViewIfNeeded();
+    const price = cta.getByTestId("trip-cta-price");
+    await expect(price.getByText(/^from \$\d/)).toBeVisible();
+    const qualifier = price.getByText("sample data", { exact: true });
+    await expect(qualifier).toBeVisible();
+    await expect(qualifier).toBeInViewport();
+    expect((await qualifier.boundingBox())!.width).toBeGreaterThan(20);
+  });
+
   test("1440 rail: calendar, Surprise me, fare chart and Search this trip fit in one panel inside the 1024 frame", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1024 });
     await page.goto("/");

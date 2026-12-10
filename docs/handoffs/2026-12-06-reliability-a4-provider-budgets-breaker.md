@@ -1,0 +1,54 @@
+# Provider budgets, auth-failure pause, error logging, startup mode log (2026-12-06, Reliability Team A, issue #131, PR A4)
+
+- **Problem:**
+  - Only SerpApi had a default request budget. A configured Duffel or Travelpayouts was unbounded.
+  - After a 401/403 the app kept calling the provider (and spending budget) on every search.
+  - Provider errors were not logged by provider.
+  - Nothing at startup said whether the app was serving live or demo data.
+- **Change:**
+  - `src/lib/usage/ledger.ts`:
+    - New `DEFAULT_BUDGETS`: `duffel` 150/day, 3000/month; `travelpayouts` 400/day, 8000/month. SerpApi is unchanged (20/230). The existing `<PROVIDER>_DAILY_BUDGET`/`_MONTHLY_BUDGET` envs still override them.
+    - New export `isCredentialParam()`.
+  - `src/lib/providers/types.ts`, `providerFetch`:
+    - **Auth pause:** after an `auth` ProviderError, requests with the same credential throw `ProviderError("auth")` immediately, with no fetch and no budget reservation (`reserve` is not called), for `PROVIDER_AUTH_PAUSE_MINUTES` (default 15; 0 = off). One `[provider:<id>] credentials rejected; pausing ...` warning per pause.
+    - **Logging:** every ProviderError from a real attempt or a budget refusal is logged as `[provider:<id>] <kind> on <provider:engine-or-redacted-path>: <our message>`. The log never includes URLs or keys.
+    - New `describeProviderMode()` and `resetProviderPauses()` (tests only).
+  - `src/instrumentation.ts`: after the secret check, logs `[startup] flight providers: live: ...; not configured: ...`, or "no flight provider is configured; searches use demo sample fares". Names only.
+  - `.env.example`: documents the default budgets, the Duffel/Travelpayouts budget vars and `PROVIDER_AUTH_PAUSE_MINUTES`.
+  - New tests: `src/lib/providers/provider-safety.test.ts`.
+  - **Deviation:** `src/lib/usage/ledger.test.ts` has a one-identifier change (see below).
+- **Decisions/assumptions:**
+  - **Pause key = provider + SHA-256 prefix of the credential** (from a credential query param, `Authorization`, `X-Access-Token` or `X-Api-Key`). Rotating the key lifts the pause at once. A request with no detectable credential is never paused. This is also why the existing `providers.test.ts` error-mapping cases (credential-less `https://x.test`, 401 then 422 for the same provider "P"; I may not edit that file) still pass. Every real adapter sends a credential, so every real adapter is covered.
+  - Paused refusals are not written to the usage ledger, because they would count as spend. Joiners of a shared in-flight request don't log twice.
+  - **Unlimited:** `envLimit` treats empty, negative or invalid values as "use the default", so with a default in place there is no way to set unlimited. No such setting was invented; `.env.example` says to set a larger number.
+  - **Never silently switching to a paid provider** (verified in code and locked in by tests):
+    - `activeProviders()` runs exactly the providers whose own `configured()` is true. Each `configured()` reads only its own credential (`SERPAPI_API_KEY`, `DUFFEL_ACCESS_TOKEN`, `TRAVELPAYOUTS_TOKEN`).
+    - `runSearch` never changes that set after a failure or a budget refusal: the failing source is reported as `failed`, no other provider runs and there is no demo fallback.
+    - Demo is used only when no provider is configured at all.
+  - **ledger.test.ts deviation:** `names the monthly budget and skips providers without one` used `reserve("duffel")` as its example of a provider with no budget. Duffel now has one, so the test failed. Changing the id to `"unbudgeted"` keeps the test's intent. No open PR touches that file (checked with `gh pr list`). The test name `leaves providers without a budget unlimited and counts errors` still uses Duffel and still passes (3 requests are below 150), but the name is now stale. Renaming it is left to the owner or reviewer.
+- **Commands run (actual results):**
+  - New tests: in a temporary copy that tolerated the missing exports, the result before the implementation was 14 failed / 5 passed. The 5 passing tests cover invariants that were already true: per-credential activation, no switch to another provider on budget exhaustion, env overrides, `0` disables the pause, one provider's pause doesn't affect another. Against the real file, all 19 failed because `resetProviderPauses` was missing.
+  - After the implementation: 19/19 passed.
+  - Before the `ledger.test.ts` edit, the full suite had 1 failure (that test). After it: `npx vitest run` 34 files, 316 tests passed.
+  - `npm run lint` passed.
+  - `npx tsc --noEmit`: only the known local `e2e/a11y.spec.ts` errors.
+  - `npm run build` failed for an environment reason (`Could not find the Next.js package (next/package.json)`, a node_modules junction issue). CI builds. That build also verifies that the `@/lib/providers` import in `instrumentation.ts` (which uses `server-only`) bundles. Next aliases `server-only` to an empty module for server compilers (`create-compiler-aliases.js`), but that was not proven locally.
+- **Not run / known gaps:** Playwright not run. No real provider calls (fetch mocked). The startup log was not observed in a real `next start`.
+- **Review/merge requirements:** Do not merge until CI is green on the exact head and an independent reviewer (not Reliability Team A) has approved. The reviewer should explicitly accept or reject the `ledger.test.ts` one-line change. A3 and A4 touch separate parts of `.env.example`. If both merge, A3's caps apply whenever any real provider is configured.
+- **Next steps:** Independent review. The owner should confirm the Duffel/Travelpayouts default budgets.
+
+## Review follow-up (2026-12-06, independent review: APPROVE WITH NITS; `ledger.test.ts` id change accepted)
+- **`ledger.test.ts`, "leaves providers without a budget unlimited and counts errors".** It now uses an unbudgeted provider (`Unbudgeted`, `https://api.unbudgeted.test/...`) instead of Duffel, which now has a default budget. The reviewer authorized this edit.
+- **Pause on 401 only.** `ProviderError` has a new optional `status` field, which `mappedFetch` sets for 401/403. A 403 still maps to kind `auth` and is logged as `[provider:<id>] auth ...`, but it never pauses, because a Duffel 403 can be a permission or resource problem rather than a bad credential. `.env.example` and the code comment say so.
+- **Expired pauses are deleted when read,** so the pauses map does not grow.
+- **Tests:**
+  - New: `a 403 is logged as auth but does not pause (...)`.
+  - New: an `HTTP 403 logs a tagged auth warning ...` row.
+  - "one warning per pause" now uses a 401.
+  - "lifts after PROVIDER_AUTH_PAUSE_MINUTES" now also asserts the map is empty after expiry.
+  - Before the fix: 2 failed / 37 passed (`provider-safety` + `ledger` files). After: 39/39.
+- **Commands (actual):**
+  - `npm run lint` passed.
+  - `npx tsc --noEmit`: only the known `e2e/a11y.spec.ts` errors.
+  - `npx vitest run`: 34 files / 318 tests passed.
+- **Not done (non-blocking, per review):** a lighter provider check in `instrumentation.ts`.

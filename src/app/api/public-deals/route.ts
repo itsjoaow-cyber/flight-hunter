@@ -1,19 +1,9 @@
-const feed = "https://www.theflightdeal.com/feed/";
-
+// The third-party RSS feed this route used to republish is disabled: the
+// publisher reserves all rights and grants no feed licence, so it is not an
+// authorized source (see docs/decisions.md, 2026-12-06). This route makes no
+// outbound request. It will serve our own verified deals once they exist.
 export async function GET() {
-  try {
-    const response = await fetch(feed, {
-      headers: { Accept: "application/rss+xml, application/xml, text/xml" },
-      next: { revalidate: 900 },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) throw new Error("Feed unavailable");
-    const xml = await response.text();
-    if (!/<rss[\s>]/i.test(xml)) throw new Error("Unexpected feed format");
-    return Response.json({ xml }, {
-      headers: { "Cache-Control": "public, max-age=300" },
-    });
-  } catch {
-    return Response.json({ error: "Feed unavailable" }, { status: 503 });
-  }
+  return Response.json({ status: "paused", deals: [] }, {
+    headers: { "Cache-Control": "public, max-age=300" },
+  });
 }

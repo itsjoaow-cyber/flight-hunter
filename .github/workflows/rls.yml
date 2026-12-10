@@ -1,0 +1,43 @@
+# pgTAP tests for the Supabase RLS policies and shared provider budget (supabase/tests/*.sql), issue #131.
+# Not a required check. A failure here is a finding about the policies or the tests: fix the cause, never weaken a test.
+name: RLS (pgTAP)
+
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/rls.yml"
+  schedule:
+    - cron: "0 8 * * 1" # weekly, Monday 08:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rls-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgtap:
+    name: Supabase pgTAP tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+      # The repo has no committed Supabase config, only supabase/migrations and supabase/tests. Create a default local
+      # config in the runner; existing folders are left alone. Nothing here is linked to a hosted project.
+      - name: Create a local Supabase config
+        run: supabase init
+      # Only Postgres, auth (owns the auth schema the tests insert into), the REST API and its gateway are needed.
+      - name: Start the local stack
+        run: supabase start -x studio,postgres-meta,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,mailpit,supavisor
+      - name: Apply all migrations to a fresh database
+        run: supabase db reset --no-seed
+      - name: Run pgTAP tests
+        run: supabase test db

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Deal feed" };
 export default function PublicDealsPage() {
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Deal feed" subtitle="Recent fare posts from The Flight Deal. They are leads, not checked prices: open one to search current fares for your dates and party." />
+      <PageHeader title="Deal feed" subtitle="Exceptional fares from licensed and verified sources will appear here. In the meantime, use flight search for current fares." />
       <PublicDealsFeed />
     </div>
   );

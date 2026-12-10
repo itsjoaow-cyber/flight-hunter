@@ -7,4 +7,8 @@ export async function register() {
     console.error(`[startup] ${problem}. See .env.example.`);
     throw new Error(problem);
   }
+  // Never silent about data mode: which providers are live and which are not configured (names only, no values).
+  const { providerStatus } = await import("@/lib/providers");
+  const { describeProviderMode } = await import("@/lib/providers/types");
+  console.info(`[startup] ${describeProviderMode(providerStatus())}`);
 }

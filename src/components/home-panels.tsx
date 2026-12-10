@@ -113,8 +113,43 @@ export function HomeDealFeed({ trip }: { trip: FeaturedTrip }) {
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
+/** Days laid out in Monday-first weeks of seven; null pads the first and last week. */
+export function weekRows(days: CalendarDay[]): (CalendarDay | null)[][] {
+  const cells: (CalendarDay | null)[] = [...Array<null>(mondayIndex(days[0].date)).fill(null), ...days];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}
+
 /** Monday-first offset of a YYYY-MM-DD date. */
 const mondayIndex = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+function CalendarCell({ day, low, sample, fmt }: { day: CalendarDay; low: boolean; sample: FeaturedTrip["sample"]; fmt: (iso: string, o: Intl.DateTimeFormatOptions) => string }) {
+  return (
+    <div
+      role="cell"
+      className={`grid min-h-11 place-content-center rounded-control border text-sm ${
+        low ? "border-accent bg-accent-soft" : day.price != null ? "border-line bg-surface" : "border-dashed border-line/70 text-muted"
+      }`}
+    >
+      <span className="sr-only">{fmt(day.date, { weekday: "long", month: "long", day: "numeric" })}: </span>
+      <span aria-hidden>{Number(day.date.slice(8))}</span>
+      <span className={`text-[10px] leading-3 ${low ? "font-semibold text-accent-strong" : "text-muted"}`}>
+        {day.price != null ? (
+          <>
+            {day.price}
+            <span className="sr-only"> {sample?.currency} sample fare</span>
+          </>
+        ) : (
+          <>
+            <span aria-hidden>–</span>
+            {/* Without sample data nothing was priced here, so don't claim "no fare". */}
+            <span className="sr-only">{sample ? "no sample fare" : "not priced here"}</span>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
 
 export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
   const days: CalendarDay[] =
@@ -151,30 +186,20 @@ export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
             </span>
           ))}
         </div>
-        <div role="row" className="contents">
-          {Array.from({ length: mondayIndex(days[0].date) }, (_, i) => (
-            <span key={`pad-${i}`} aria-hidden />
-          ))}
-          {days.map((d) => {
-            const low = d.price != null && d.price === lowest;
-            return (
-              <div
-                role="cell"
-                key={d.date}
-                className={`grid min-h-11 place-content-center rounded-control border text-sm ${
-                  low ? "border-accent bg-accent-soft" : d.price != null ? "border-line bg-surface" : "border-dashed border-line/70 text-muted"
-                }`}
-              >
-                <span className="sr-only">{fmt(d.date, { weekday: "long", month: "long", day: "numeric" })}: </span>
-                <span aria-hidden>{Number(d.date.slice(8))}</span>
-                <span className={`text-[10px] leading-3 ${low ? "font-semibold text-accent-strong" : "text-muted"}`}>
-                  {d.price != null ? <>{d.price}<span className="sr-only"> {trip.sample?.currency}</span></> : <><span aria-hidden>–</span><span className="sr-only">no fare</span></>}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        {/* One ARIA row per week, so assistive tech reads each day under its weekday header. */}
+        {weekRows(days).map((week, w) => (
+          <div role="row" key={w} className="contents">
+            {week.map((d, i) =>
+              d ? (
+                <CalendarCell key={d.date} day={d} low={d.price != null && d.price === lowest} sample={trip.sample} fmt={fmt} />
+              ) : (
+                <span role="cell" key={`pad-${w}-${i}`} />
+              ),
+            )}
+          </div>
+        ))}
       </div>
+      {trip.sample ? (
       <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {lowest != null && (
           <span className="inline-flex items-center gap-1.5">
@@ -185,7 +210,12 @@ export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
           <span aria-hidden className="size-2 rounded-full border border-muted" /> No fare
         </span>
       </p>
-      {!trip.sample && <p className="mt-2 text-label text-muted">Prices fill in after you search this route.</p>}
+      ) : (
+        // Home never shows real fares (it makes no provider call), so say where they do appear.
+        <p data-testid="calendar-live-empty" className="mt-3 text-label text-muted">
+          The home page doesn&apos;t price these days. Search this route to see available fares in the results.
+        </p>
+      )}
     </section>
   );
 }

@@ -37,3 +37,12 @@ Satoshi blocked (#125). No visual parity or owner approval claimed.
 - Commands (actual): lint and typecheck were clean, vitest 38 files / 320 passed, build OK. `desktop-home.spec.ts` (sandbox
   Chromium): 11 passed and 1 failed. The failure is "1440 rail … inside the 1024 frame" (CTA bottom 1046 > 1024), and it fails
   identically on `adc6c56` without this change, so it predates this fix. CI does not run e2e.
+
+## 2026-12-10 CI fix: rail overflow depended on the date
+- CI on `832dcc5` failed "1440 rail … inside the 1024 frame" (CTA bottom 1046). Root cause: the price calendar's 31-day
+  window starts 30 days from today, so it spans 5 or 6 week rows depending on the start weekday. On Dec 7 (start Wed 6 Jan)
+  it was 5 rows and passed; from about Dec 10 (start Sat 9 Jan) it is 6 rows and overflows by 22px. This was not caused by the qualifier change.
+- Fix: `HomePriceCalendar` uses `min-h-9` cells when the window needs 6 rows (the maximum for 31 days), `min-h-10` otherwise.
+  Unit test covers both cases.
+- Commands (actual): lint/typecheck clean; vitest 38 files / 321 passed; build OK; Playwright desktop 39/39 and mobile 16/16
+  (sandbox Chromium, today's date = 6-row worst case).

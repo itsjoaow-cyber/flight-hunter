@@ -227,6 +227,9 @@ export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
   const priced = days.filter((d) => d.price != null).map((d) => d.price!);
   const lowest = priced.length ? Math.min(...priced) : null;
   const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
+  // A 31-day window spans 5 or 6 week rows depending on its start weekday (which moves with today's date). Six rows use
+  // shorter cells so the rail, and its "Search this trip" CTA, stays inside the 1024px frame whatever the date.
+  const sixRows = mondayIndex(days[0].date) + days.length > 35;
   const range = `${fmt(days[0].date, { month: "short", day: "numeric" })} – ${fmt(days.at(-1)!.date, { month: "short", day: "numeric" })}`;
   return (
     <section aria-labelledby="home-cal-title">
@@ -258,7 +261,7 @@ export function HomePriceCalendar({ trip }: { trip: FeaturedTrip }) {
               <div
                 role="cell"
                 key={d.date}
-                className={`grid min-h-10 place-content-center rounded-control border text-sm ${
+                className={`grid ${sixRows ? "min-h-9" : "min-h-10"} place-content-center rounded-control border text-sm ${
                   low ? "border-accent bg-accent-soft" : d.price != null ? "border-line bg-surface" : "border-dashed border-line/70 text-muted"
                 }`}
               >

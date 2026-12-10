@@ -69,6 +69,17 @@ describe("desktop home panels", () => {
   });
 });
 
+describe("home price calendar height", () => {
+  // 2027-01-09 is a Saturday: 5 pad cells + 31 days = 6 week rows. 2027-01-06 is a Wednesday: 2 + 31 = 5 rows.
+  const window = (start: string, end: string): FeaturedTrip => ({ ...base, windowStart: start, windowEnd: end });
+  it("uses shorter cells only when the 31-day window needs six week rows, so the rail fits the 1024 frame on any date", () => {
+    expect(html(HomePriceCalendar, window("2027-01-09", "2027-02-08"))).toContain("min-h-9");
+    expect(html(HomePriceCalendar, window("2027-01-09", "2027-02-08"))).not.toContain("min-h-10");
+    expect(html(HomePriceCalendar, window("2027-01-06", "2027-02-05"))).toContain("min-h-10");
+    expect(html(HomePriceCalendar, window("2027-01-06", "2027-02-05"))).not.toContain("min-h-9");
+  });
+});
+
 describe("home route card", () => {
   const mk = (id: string, extra: Partial<Deal> = {}) => ({ id, provider: "demo", providerName: "Demo data", dataKind: "sample", origin: "JFK", destination: "LIS", departDate: "2027-01-03", returnDate: "2027-01-10", priceTotal: 412, currency: "USD", adults: 2, cabin: "economy", stops: 1, durationMinutes: 600, fetchedAt: "2027-01-01T00:00:00Z", bookingUrl: "https://example.com", bookingLabel: "x", ...extra }) as Deal;
   const trip = (deals: Deal[]): FeaturedTrip => ({ ...base, sample: { deals, days: [], currency: "USD" } });

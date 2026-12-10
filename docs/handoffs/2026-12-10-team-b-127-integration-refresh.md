@@ -18,3 +18,9 @@
   - Mobile Home at 390 is still far from 5:182. That is Team C's lane (#129 draft; #115/#120/#122 conflicted).
   - Satoshi (#125).
 - **Next:** Team A reviews #128 then #130 at these heads. Then Team B does the empty-state swap and panel height against 2:176.
+- **Team A review 7582234478 (calendar honesty and ARIA), on #128:**
+  - The live-mode empty state "Prices fill in after you search this route." was false, because home never reads search results. It now says "The home page doesn't price these days. Search this route to see available fares in the results." (`data-testid="calendar-live-empty"`).
+  - In live mode the legend is hidden, and empty cells read "not priced here" instead of "no fare".
+  - The calendar now has one `role="row"` per week (`weekRows()`), seven cells per row with empty pad cells, under the seven column headers.
+  - Tests: a week-grouping unit test (Saturday start, 6 weeks of 7, plus 1 header row) and a configured-provider fixture (`SERPAPI_API_KEY` stubbed → real `featuredTrip()` → rendered calendar shows the results wording and no prices, and `fetch` is never called).
+  - Results: `npm run check` passed and Playwright 48/48.

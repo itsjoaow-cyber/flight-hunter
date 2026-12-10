@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscoveryDealRecord } from "@/lib/discovery/types";
 import { publishCachedAllowed } from "@/lib/discovery/visibility";
 import { DISCOVERY_COLUMNS, memoryDiscoveryDeals, readDiscoveryDeals, toDiscoveryDeal, type DiscoveryDealRow } from "./discovery";
@@ -137,16 +137,18 @@ describe("readDiscoveryDeals", () => {
 });
 
 describe("publicReader (anonymous visitors)", () => {
+  // publicReader reads the real clock; pin it so the fixture rows (which expire on a fixed date) stay unexpired.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.useRealTimers();
+    vi.unstubAllEnvs();
     createClient.mockReset();
   });
 
   it("uses the publishable key with no session when Supabase is configured", async () => {
-    // publicReader filters on the real clock; pin it to the fixture's NOW so the row's fixed expires_at stays in the future.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(NOW);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "pk");
     const fake = fakeClient({ data: [row()], error: null });

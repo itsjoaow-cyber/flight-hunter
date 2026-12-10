@@ -6,7 +6,7 @@ import { Icon, type IconName } from "./icons";
 
 export type TabItem = { href: string; label: string; icon: IconName; badge?: number };
 
-const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
 /** Concept C floating bottom navigation for phones: inset pill, safe-area aware, 44px+ targets. */
 export function MobileTabBar({ items }: { items: TabItem[] }) {

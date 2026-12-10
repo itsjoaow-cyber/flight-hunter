@@ -14,6 +14,10 @@ export interface FareSummary {
   priceLabel: string;
   /** Short honest data label ("Sample data", "Live offer", ...). */
   kindLabel: string;
+  /** Party size, so a party total is never read as per-person. */
+  travellers: number;
+  /** Names the card's own check control (it can spend one supplier request). */
+  actionLabel: string;
   /** True for a price shown as an approximation. */
   approx: boolean;
 }
@@ -104,14 +108,16 @@ export function FareSummaryBar({ fares }: { fares: FareSummary[] }) {
             {formatMoney(fare.price, fare.currency)}
           </p>
           {/* The honest price label is never truncated. */}
-          <p className="text-xs font-medium leading-4 opacity-80">{fare.priceLabel}</p>
+          <p className="text-xs font-medium leading-4 opacity-80">
+            {fare.priceLabel} · {fare.travellers} {fare.travellers > 1 ? "travellers" : "traveller"}
+          </p>
         </div>
         {/* The provenance label always stays visible; an unverified or stale fare keeps its warning next to the action. */}
         <div className="flex max-w-[48%] shrink-0 flex-col items-end gap-1">
           <span data-testid="fare-summary-kind" className="rounded-full bg-on-cta/10 px-3 py-1 text-center text-xs font-semibold leading-4">{fare.kindLabel}</span>
           {actionable && (
-            <button type="button" onClick={press} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-bold text-on-accent">
-              Check price
+            <button type="button" onClick={press} aria-label={`${fare.actionLabel}: ${fare.title}`} className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-4 py-1 text-center text-sm font-bold leading-4 text-on-accent">
+              {fare.actionLabel}
             </button>
           )}
         </div>

@@ -115,14 +115,14 @@ test("persistent fare summary follows the active card, keeps its label and one t
     await expect(bar.getByTestId("fare-summary-kind")).toHaveText(want.badge);
     // Actionable fare: the label stays beside the button, and one tap reaches only this card's control.
     const before = await pressesOf();
-    await bar.getByRole("button", { name: "Check price" }).click();
+    await bar.getByRole("button", { name: /^Check (airline booking|current price)/ }).click();
     const after = await pressesOf();
     expect(after[want.id]).toBe((before[want.id] ?? 0) + 1);
     expect(Object.keys(after).filter((k) => k !== want.id).every((k) => after[k] === before[k])).toBe(true);
   }
   // A card without a control has no button but still shows its label.
   await centre(0);
-  await expect(bar.getByRole("button", { name: "Check price" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: /^Check (airline booking|current price)/ })).toHaveCount(0);
   await expect(bar.getByTestId("fare-summary-kind")).toBeVisible();
   const barBox = (await bar.locator("> div").boundingBox())!;
   const tabBox = (await page.getByRole("navigation", { name: "Sections" }).locator("ul").boundingBox())!;

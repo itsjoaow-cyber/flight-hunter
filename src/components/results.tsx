@@ -140,6 +140,8 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
       currency: deal.currency,
       priceLabel: priceLabel(deal),
       kindLabel: shortKindLabel(deal),
+      travellers: deal.adults,
+      actionLabel: deal.provider === "serpapi" ? "Check airline booking" : "Check current price",
       approx: Boolean(deal.priceIsEstimate && deal.provider !== "serpapi"),
     })),
   );

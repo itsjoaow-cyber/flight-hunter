@@ -21,3 +21,10 @@
 - e2e: two cards get a synthetic check control; for each, the bar's complete amount, route, carrier and label are compared with that card's own, and one tap increments only that card's control. A card without a control shows the label and no button.
 - Fractional totals: the bar uses `formatMoney`; new `src/lib/format-money.test.ts` pins cents (618.68, 1,234.50). Demo fixtures have only whole prices, so no fractional card is rendered in the browser test.
 - Verification: `npm run check` exit 0; mobile Playwright 17/17 (emulation, not physical).
+
+## Refresh against main (Team A, 2026-12-10)
+- Merged current `origin/main` into this branch (merge commit, no conflicts; includes #116 fare row, #110, #126).
+- Carried Team B's non-blocking notes: bar now shows the traveller count after the price label (party total is not read as per-person); the action is named after the card's own control (`Check airline booking` for SerpApi, `Check current price` otherwise) with a route-aware `aria-label`. `press()` still scrolls the card into view before clicking.
+- Screenshots `team-c-fare-summary-{320,390}.png` re-captured at 2 adults with the floating nav visible; the check control shown is a synthetic injected button (demo mode has no live provider), the price/label/travellers are real demo data. Not a physical device.
+- Verification: `npm run check` exit 0; mobile Playwright 17/17 (Pixel 7 emulation).
+- Not done: shared `dataKindLabel` + agreement test (needs Team B's export); full mobile Home/results rebuild remains next once the review queue clears.

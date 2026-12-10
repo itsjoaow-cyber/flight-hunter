@@ -27,10 +27,8 @@ export const home = {
   panel: "xl:col-start-1 xl:row-start-2 xl:self-start xl:rounded-panel xl:p-6",
   /** Signed-in groups and saved searches: under the search panel. */
   below: "xl:col-start-1 xl:row-start-3 xl:grid-cols-1 xl:content-start xl:self-start",
-  /** Trip ideas and features: centre column. */
+  /** Route card and deal feed (desktop); trip ideas and features below xl: centre column. */
   centre: "contents xl:col-start-2 xl:row-span-2 xl:row-start-2 xl:grid xl:content-start xl:gap-4",
-  /** Surprise me and Weekend Hunter: right rail. */
+  /** Price calendar, Surprise me, Weekend Hunter and the trip summary: right rail. */
   rail: "contents xl:col-start-3 xl:row-span-2 xl:row-start-2 xl:grid xl:content-start xl:gap-4",
-  /** Shared desktop panel surface for centre and rail sections. */
-  surface: "xl:rounded-panel xl:border xl:border-line xl:bg-surface/80 xl:p-5 xl:backdrop-blur",
 } as const;

@@ -25,7 +25,7 @@ function Field({ label, name, error, children, className = "" }: { label: string
   );
 }
 
-const chip = "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink";
+const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink";
 
 function Segmented<T extends string>({ legend, name, value, onChange, options }: {
   legend: string; name: string; value: T; onChange: (v: T) => void; options: [T, string][];
@@ -93,7 +93,7 @@ export function SearchForm({ initial = {}, serverErrors = {}, source }: {
           <label className={`${chip} cursor-pointer`}>
             <span className="sr-only">Date flexibility</span>
             {/* Unnamed when off, so exact searches don't carry an empty ?flex= */}
-            <select name={flex ? "flex" : undefined} value={flex} onChange={(e) => setFlex(e.target.value)} className="cursor-pointer bg-transparent outline-none">
+            <select name={flex ? "flex" : undefined} value={flex} onChange={(e) => setFlex(e.target.value)} className="-my-px min-h-11 cursor-pointer bg-transparent outline-none">
               <option value="">Exact dates only</option>
               <option value="1">± 1 day</option>
               <option value="2">± 2 days</option>

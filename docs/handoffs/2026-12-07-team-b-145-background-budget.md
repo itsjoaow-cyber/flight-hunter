@@ -1,0 +1,22 @@
+# Background request purpose and budgets (2026-12-07, Team B, issue #145, PR B3)
+
+- **Problem:** the discovery engine must never exceed provider budgets, never use the SerpApi checkout reserve, and never turn a background call into a booking check (`docs/discovery-engine.md` §5).
+- **Change:**
+  - `src/lib/usage/ledger.ts`:
+    - new `RequestPurpose` value `"background"`
+    - `effectiveLimit` = max(0, limit − min(reserve, floor(limit/4)) − floor(limit × headroom%))
+    - `backgroundHeadroomPct` (`DISCOVERY_PROVIDER_HEADROOM_PCT`, default 50, clamped 0–100)
+    - `backgroundBudgetFor`, `backgroundKey` and `UsageLedger.reserveBackground`. The `bg_<provider>` counters reuse `provider_budget_reserve` and require the shared Supabase counter (refused per instance).
+  - `src/lib/providers/types.ts`:
+    - `providerFetch(url, init, name, { purpose: "background" })`
+    - `BackgroundPurposeError` is thrown when a background call carries `booking_token`/`departure_token` or is a Duffel offer refresh
+    - background calls are never deduplicated with in-flight requests
+  - Tests: `src/lib/usage/background-budget.test.ts` (16 tests).
+- **Decisions/assumptions:**
+  - Defaults: SerpApi background budget 0/0 (no live verification), Travelpayouts 48/1000, other providers 0.
+  - Nothing calls `purpose: "background"` yet; the engine comes in B4/B5.
+  - The `.env.example` entries come with B5 (the run endpoint).
+- **Commands run (actual results):** see the PR body.
+- **Not run / known gaps:** no live provider or database calls (all mocked).
+- **Review/merge requirements:** green CI and independent review. Budget and safety code.
+- **Next steps:** B4, the engine core in `src/lib/discovery/*`.

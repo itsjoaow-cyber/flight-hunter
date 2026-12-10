@@ -2,14 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { refreshOffer, saveDeal } from "@/app/actions";
-import { DATA_KIND_HEADING, PRICE_COVERAGE_LABEL, groupComparable, hasPriceEvidence, hasProtectedConnectionEvidence, priceCoverageOf } from "@/lib/deals/compare";
+import { DATA_KIND_HEADING, PRICE_COVERAGE_LABEL, groupComparable, hasPriceEvidence, hasProtectedConnectionEvidence, isCurrentQuote, priceCoverageOf } from "@/lib/deals/compare";
 import { priceRibbonFor } from "@/lib/deals/ribbon";
 import { VALUE_CURRENCIES, VALUE_PER_EXTRA_HOUR, VALUE_PER_STOP, valueScores } from "@/lib/deals/value";
-import { formatDuration, formatMoney } from "@/lib/format";
+import { formatDuration, formatMoney, isStale } from "@/lib/format";
 import { MARKET_LABELS, type Deal, type GroupSummary, type Market } from "@/lib/types";
 import { ActionForm, Submit } from "./action-form";
 import { AirlineCheck } from "./airline-check";
-import { DealCard } from "./deal-card";
+import { DealCard, priceLabel } from "./deal-card";
+import { FareSummaryBar, type FareSummary } from "./fare-summary-bar";
 import { SplitCheck } from "./split-check";
 import { AirportCompare, PriceCalendar } from "./trip-insights";
 import { EmptyState, input } from "./ui";
@@ -23,6 +24,15 @@ export interface SignedDeal {
   twin?: { token: string; price: number; market: Market };
   /** Set when this fare was only found in the comparison market. */
   onlyIn?: Market;
+}
+
+/** Short phone label that mirrors `DataKindBadge`: never softer than the card's own badge. */
+function shortKindLabel(deal: Deal): string {
+  if (deal.dataKind === "sample") return "Sample data, not a real fare";
+  if (deal.dataKind === "test") return "Sandbox, not a real price";
+  if (deal.dataKind === "cached") return "Cached price, may have changed";
+  if (!isCurrentQuote(deal)) return "Unverified price lead";
+  return isStale(deal.fetchedAt) ? "Stale: re-check price" : "Live offer";
 }
 
 const compact = `${input} w-auto min-h-11 py-2`;
@@ -122,6 +132,19 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
     });
   }, [items, sort, maxStops, provider, dest, airline, day, route]);
   const shownCount = shown.reduce((n, g) => n + g.items.length, 0);
+  const summaries: FareSummary[] = shown.flatMap((g) =>
+    g.items.map(({ deal }) => ({
+      id: deal.id,
+      title: `${deal.origin} → ${deal.destination}${deal.carrier ? ` · ${deal.carrier}` : ""}`,
+      price: deal.priceTotal,
+      currency: deal.currency,
+      priceLabel: priceLabel(deal),
+      kindLabel: shortKindLabel(deal),
+      travellers: deal.adults,
+      actionLabel: deal.provider === "serpapi" ? "Check airline booking" : "Check current price",
+      approx: Boolean(deal.priceIsEstimate && deal.provider !== "serpapi"),
+    })),
+  );
   const highlight = sort === "duration" ? "duration" : sort === "price" ? (maxStops === 0 ? "nonstop" : "price") : "";
 
   const reset = () => {
@@ -233,7 +256,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
             </h2>
             <ul className="grid gap-3 lg:grid-cols-2">
               {group.items.map(({ deal, token, twin, onlyIn }, i) => (
-                <li key={deal.id}>
+                <li key={deal.id} data-fare-id={deal.id}>
                   <DealCard
                     deal={deal}
                     ribbon={priceRibbonFor(deal, {
@@ -260,7 +283,7 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
                       ) : (
                         deal.provider === "duffel" && deal.dataKind === "live" && (
                           <ActionForm key={token} action={refreshOffer} hidden={{ token }}>
-                            <Submit variant="secondary" pendingLabel="Checking price…">Check current price</Submit>
+                            <Submit variant="secondary" data-fare-cta pendingLabel="Checking price…">Check current price</Submit>
                           </ActionForm>
                         )
                       )
@@ -272,6 +295,13 @@ export function Results({ items, groups, signedIn, loginHref }: { items: SignedD
             </ul>
           </section>
         ))
+      )}
+      {summaries.length > 0 && (
+        <>
+          <FareSummaryBar fares={summaries} />
+          {/* Keeps the last fare clear of the floating summary bar on phones. */}
+          <div aria-hidden className="h-24 md:hidden" />
+        </>
       )}
     </section>
   );

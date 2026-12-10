@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { after } from "next/server";
 import { createAlert, saveSearch } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
+import { PriceInsight, withoutPriceInsights } from "@/components/price-insight";
 import { SearchCoverage } from "@/components/provider-status";
 import { Results } from "@/components/results";
 import { SearchForm } from "@/components/search-form";
@@ -14,12 +15,11 @@ import { exploreSerp, serpapiProvider, type ExploreLead } from "@/lib/providers/
 import { Discovery } from "@/components/discovery";
 import { pairMarkets } from "@/lib/deals/market-compare";
 import { MarketComparison } from "@/components/market-comparison";
-import { publishedRoute, publisherPost } from "@/lib/search/published-lead";
 import { describeSearch, parseSearch, searchToParams } from "@/lib/search/schema";
 import { formatDate, formatMoney } from "@/lib/format";
 import { MARKET_LABELS } from "@/lib/types";
 import { recordMatchingChecks } from "@/lib/tracking";
-import { limitVisitor } from "@/lib/visitor";
+import { limitSearch } from "@/lib/visitor";
 import { withPhotos } from "@/lib/destinations/photos";
 import { DateMatrix } from "@/components/date-matrix";
 import { MAX_FLEX, cellKey, matrixCells, parseFlex, presetFlex, type Observation } from "@/lib/deals/date-matrix";
@@ -27,32 +27,8 @@ import { getObservation, obsKey } from "@/lib/observations";
 
 export const metadata: Metadata = { title: "Search deals", robots: { index: false, follow: false } };
 
-function PublishedSource({ source }: { source: string }) {
-  return (
-    <p className="text-sm text-muted">
-      Published fares may have changed. <a href={source} className="underline">View the original post</a>
-    </p>
-  );
-}
-
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])) as Record<string, string>;
-  const source = publisherPost(raw.source);
-  if (source && raw.lead) {
-    const route = publishedRoute(raw.lead, airports);
-    return (
-      <div className="mx-auto grid max-w-3xl gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">Check this trip</h1>
-        <PublishedSource source={source} />
-        <Card>
-          <SearchForm initial={route} source={source} serverErrors={{
-            origin: route.origin ? undefined : "Choose a departure airport for this lead.",
-            to: route.to ? undefined : "Choose a destination airport for this lead.",
-          }} />
-        </Card>
-      </div>
-    );
-  }
   const parsed = parseSearch(raw, new Date(), airports);
   const session = await getSession();
 
@@ -62,13 +38,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <h1 className="text-2xl font-bold tracking-tight">Refine your search</h1>
         <Notice tone="warning">A few details need fixing before we can search.</Notice>
         <Card>
-          <SearchForm initial={raw} serverErrors={parsed.errors} source={source} />
+          <SearchForm initial={raw} serverErrors={parsed.errors} />
         </Card>
       </div>
     );
 
   const input_ = parsed.value;
-  const limit = await limitVisitor("search", 20, 60_000);
+  const limit = await limitSearch();
   const query = searchToParams(input_).toString();
   const loginHref = `/login?next=${encodeURIComponent(`/search?${query}`)}`;
 
@@ -98,7 +74,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const exploreError = explored && "error" in explored ? explored.error : null;
   const pairing = outcome && outcomeB ? pairMarkets(outcome.deals, outcomeB.deals) : null;
   // Signed so the save action can trust what it stores (no fabricated fares).
-  const sign = (deal: (typeof outcome & {})["deals"][number]) => signToken("deal", JSON.stringify(deal));
+  const sign = (deal: (typeof outcome & {})["deals"][number]) => signToken("deal", JSON.stringify(withoutPriceInsights(deal)));
   const items = [
     ...(outcome?.deals.map((deal) => {
       const twin = pairing?.twins.get(deal);
@@ -152,29 +128,28 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     <div className="grid gap-6">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Flights</p>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               {city(input_.origin)} <span aria-label="to" className="text-accent">→</span> {toTitle}
             </h1>
           </div>
-          <details className="group w-full sm:w-auto sm:max-w-xl [&[open]]:w-full">
-            <summary className={`${btn.secondary} cursor-pointer list-none`}>Edit search</summary>
+          <details className="group shrink-0 sm:max-w-xl [&[open]]:w-full">
+            <summary className={`${btn.secondary} min-h-11 cursor-pointer list-none`}>Edit search</summary>
             <Card className="mt-3">
               {/* Keyed by the query: after the date grid strips ?flex or a cell link changes dates, the form must not resubmit stale values. */}
-              <SearchForm key={query} initial={raw} source={source} />
+              <SearchForm key={query} initial={raw} />
             </Card>
           </details>
         </div>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Search details">
+        <ul className="-mx-4 flex scroll-px-4 snap-x gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Search details" tabIndex={0}>
           {tripChips.map((c) => (
-            <li key={c} className="rounded-full border border-line bg-surface px-3 py-1 text-sm">{c}</li>
+            <li key={c} className="shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm">{c}</li>
           ))}
         </ul>
         <p className="text-xs text-muted" data-testid="searched-places">
           From {label(input_.origin)} to {input_.destinations[0] === "ANY" ? "anywhere" : input_.destinations.map(label).join("; ")}
         </p>
-        {source && <PublishedSource source={source} />}
       </div>
 
       {session && limit.ok && (
@@ -216,7 +191,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       )}
 
       {!limit.ok ? (
-        <Notice tone="warning">You&apos;re searching very quickly. Please wait {limit.retryAfterS}s and try again.</Notice>
+        <Notice tone="warning">{limit.message}</Notice>
       ) : (
         <>
           {outcome!.demo && (
@@ -260,6 +235,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           )}
           {items.length ? (
             <>
+              <PriceInsight deals={outcome!.deals} currency={input_.currency} demo={outcome!.demo} />
               <Results items={items} groups={groups} signedIn={!!session} loginHref={loginHref} />
               <SearchCoverage coverage={outcome!.coverage} />
               <p className="text-xs text-muted">

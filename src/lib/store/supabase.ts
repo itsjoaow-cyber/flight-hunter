@@ -3,6 +3,8 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type {
   DataKind, Deal, Group, GroupDetail, GroupSummary, NewNotification, NewObservation, PriceAlert, PriceCoverage, PriceNotification, PriceObservation, Role, SavedDeal, SavedSearch, SearchInput,
 } from "@/lib/types";
+import { publishCachedAllowed } from "@/lib/discovery/visibility";
+import { readDiscoveryDeals } from "./discovery";
 import { AuthzError, assertId, can } from "./policy";
 import type { DataStore } from "./types";
 
@@ -303,5 +305,9 @@ export class SupabaseStore implements DataStore {
       q = q.eq("id", id);
     }
     check(await q.select("id"));
+  }
+
+  async listDiscoveryDeals() {
+    return readDiscoveryDeals(this.sb, Date.now(), publishCachedAllowed());
   }
 }

@@ -1,0 +1,31 @@
+# Discovery storage, RLS and public read (2026-12-07, Team B, issue #145, PR B2)
+
+- **Problem:** the discovery engine (`docs/discovery-engine.md`) needs storage with strict RLS and a way for anyone, signed in or not, to read published deals.
+- **Change:**
+  - `supabase/migrations/20261207000000_discovery.sql` adds four tables:
+    - `discovery_snapshots`, `discovery_runs` and `discovery_lease`: server only.
+    - `discovery_deals`: public column-level read of published, unexpired cached or verified rows; writes by the service role only.
+  - The same migration adds two lease RPCs, `discovery_lease_acquire` and `discovery_lease_release`, executable by the service role only.
+  - `supabase/tests/discovery_test.sql`: 24 pgTAP tests.
+  - `src/lib/discovery/{types,visibility}.ts`.
+  - `src/lib/store/discovery.ts`: shared readers.
+  - `src/lib/store/public.ts`: anonymous reader using the publishable key with no session.
+  - `DataStore.listDiscoveryDeals` added in `types.ts`, `memory.ts` and `supabase.ts`.
+  - `can.viewDiscoveryDeal` added in `policy.ts`.
+  - Tests in `src/lib/store/discovery.test.ts` and `memory.test.ts`.
+  - README migration list.
+  - Design doc updated with the three reviewer items: explicit `limit=100`, slot = floor(hours since epoch / 6), v1 uses `le_cached` only (`le_history` moved to the owner questions).
+- **Decisions/assumptions:**
+  - RLS allows published cached or verified rows. The app is stricter: cached rows stay hidden unless `DISCOVERY_PUBLISH_CACHED=1` (default off, pending owner Q1).
+  - The engine (a later PR) sets `published` per row.
+  - The database refuses `exceptional` unless a row is verified with a `live_rule`, and refuses `verified` without a live price and check time.
+  - Demo mode reads an empty in-memory list, so fixtures never appear as deals.
+- **Commands run (actual results):** see the PR body.
+- **Not run / known gaps:** `supabase test db` was not run locally (no Docker). The RLS workflow runs it on this PR.
+- **Review/merge requirements:** green CI (including RLS pgTAP) and independent review. Security-relevant (RLS).
+- **Review round 1 (approve with nits):**
+  - The query now orders `exceptional desc, status desc, updated_at desc` before the 50-row limit, with a test.
+  - The §9 rollout table now matches the actual B2–B7 split.
+  - pgTAP: service_role can insert and update deals; anon cannot release the lease (27 tests).
+  - `origin/main` merged in.
+- **Next steps:** B3, the `background` ledger purpose and token guard.

@@ -1,6 +1,6 @@
 # Team C: Concept C mobile home shell (partial, frame 5:182)
 
-**Not visual parity.** This is the first step of the mobile home. Depends on #128 (Team B desktop home); this branch has its head merged in (merge commit), so it must merge after #128.
+**Not visual parity.** This is the first step of the mobile home. #128 has merged; this branch is refreshed on main (2026-12-10, merge commit; main's versions taken for #128 files, my two-file change reapplied). #120 and #122 are in main and untouched. #130 may overlap `search-form.tsx` (one class on the submit button).
 
 ## Opened and compared
 Original `docs/design/concept-c/references/mobile-home.png` (390×844) against the rendered home at 390: `docs/handoffs/screenshots/team-c-home-shell-vs-reference.png` (left original, right render). Also 320/430/768 renders `team-c-home-shell-{320,430,768}.png`. The 375 and 1024 widths were rendered and checked for horizontal overflow only (none, at all six widths).
@@ -22,3 +22,6 @@ Original `docs/design/concept-c/references/mobile-home.png` (390×844) against t
 - `npm run lint`, `npm run typecheck`: clean. `npm test`: 300 passed.
 - Playwright e2e could NOT be run locally: the repo's Playwright wants a browser build that this sandbox lacks (`PW_CHANNEL=chromium` also failed). CI will run it. Screenshots were taken with the sandbox's global Playwright against `next dev`.
 - Owner visual approval: not requested, not given.
+
+## 2026-12-10 refresh
+Re-rendered after merging main: lint, typecheck, 468 unit tests pass locally; no horizontal overflow at 320/375/390/430/768/1024. New comparisons: `team-c-home-shell-vs-reference.png` (vs 5:182) and `team-c-results-shell-vs-reference.png` (vs 5:300). The results render is still the legacy page and shows the full remaining gap; no results work is in this PR.

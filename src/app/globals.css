@@ -167,3 +167,26 @@ h1, h2 { text-wrap: balance; letter-spacing: -.02em; font-family: var(--font-dis
   .trip-date { min-height: 3.5rem; padding: .45rem .8rem; }
   .trip-date strong { font-size: 1rem; white-space: nowrap; }
 }
+
+/* Concept C desktop backdrop (Figma 2:2): cyan aurora, faint grid and sparse stars behind the home composition.
+   Decorative only; fixed behind content so the header and panels sit on it. */
+.concept-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1px 1px at 12% 18%, rgb(245 248 252 / .55), transparent 60%),
+    radial-gradient(1px 1px at 34% 8%, rgb(245 248 252 / .4), transparent 60%),
+    radial-gradient(1.5px 1.5px at 58% 14%, rgb(245 248 252 / .45), transparent 60%),
+    radial-gradient(1px 1px at 81% 6%, rgb(245 248 252 / .5), transparent 60%),
+    radial-gradient(1px 1px at 92% 32%, rgb(245 248 252 / .35), transparent 60%),
+    radial-gradient(1px 1px at 6% 62%, rgb(245 248 252 / .3), transparent 60%),
+    radial-gradient(1.5px 1.5px at 47% 92%, rgb(245 248 252 / .3), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 18% 4%, rgb(0 95 143 / .7), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 62% 0%, rgb(0 191 255 / .14), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 96% 100%, rgb(0 95 143 / .35), transparent 70%),
+    linear-gradient(rgb(79 211 255 / .035) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, rgb(79 211 255 / .035) 1px, transparent 1px) 0 0 / 64px 64px,
+    var(--canvas);
+}
